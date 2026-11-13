@@ -1,0 +1,935 @@
+/* ---------- drawing ---------- */
+function drawStick(c, id, col, ang, walk, swing, t, cos) {
+  const h = HEROES[id], HIP = -22, SH = -42, HEADCY = -52, HEADR = 9, face = Math.cos(ang) >= 0 ? 1 : -1;
+  const sid = skinOf(cos, id), it = sid ? COSMETICS[sid] : null, tint = it ? it.tint : undefined, cp = sid ? conceptOfSkin(sid) : '', now = performance.now();
+  const spec = !!(it && skinIsSpecial(sid)), lux = spec ? (it.lux || 0) : 0;
+  if (cos && cos.col) col = bodyColor(cos, col);
+  let a = ang, reach = 24;
+  if (swing > 0 && h && h.type === 'melee') { if (h.w.thrust) reach = 24 + Math.sin(swing * Math.PI) * 12; else a = ang + (swing - .5) * 2.2 * face; }
+  const ax = Math.cos(a), ay = Math.sin(a);
+  PERSONA_FACE = face;
+  c.save();
+  if (lux >= 3) { c.save(); try { drawSkinLux(c, lux, tint, now, 7, 'back'); } catch (e) {} c.restore(); }
+  if (spec) { try { const mo = skinMotion(sid, now / 1000); c.translate(mo.dx, mo.dy); c.rotate(mo.rot); } catch (e) {} }
+  c.save(); try { if (id === 'dracula') drawDraculaCape(c, -face, 3, SH, tint); if (id === 'kadas') drawKadasBack(c, -face, SH, HIP, t, cp); } catch (e) {} c.restore();
+  const body = () => { c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 5; c.lineCap = 'round'; c.lineJoin = 'round'; };
+  body();
+  const s = Math.sin(walk) * 6;
+  c.beginPath(); c.moveTo(0, HIP); c.lineTo(-7 + s, 0); c.stroke();
+  c.beginPath(); c.moveTo(0, HIP); c.lineTo(7 - s, 0); c.stroke();
+  c.beginPath(); c.moveTo(0, HIP); c.lineTo(0, SH); c.stroke();
+  c.beginPath(); c.arc(0, HEADCY, HEADR, 0, 7); c.fill();
+  c.save(); try { if (WEAPON_PERSONA_NAME[id]) drawWeaponPersona(c, id, 0, HEADCY, HEADR, SH, tint, cp); } catch (e) {} c.restore();
+  body();
+  const hx = ax * reach, hy = SH + 6 + ay * reach;
+  if (id !== 'harald') { c.beginPath(); c.moveTo(0, SH + 6); c.lineTo(hx, hy); c.stroke(); }      // (하랄드 draws both of his bent arms himself, in art/chars.js)
+  if (id === 'kadas') { c.strokeStyle = '#c4182e'; c.beginPath(); c.moveTo(0, SH + 6); c.lineTo(hx, hy); c.stroke(); }
+  c.save(); try { if (id === 'gardener' && typeof drawGardener === 'function') drawGardener(c, { face, ax, ay, hx, hy, swing, t, HEADCY, HEADR, SH, HIP }); else drawHeldWeapon(c, id, ax, ay, hx, hy, swing, cp); } catch (e) {} c.restore();      // (정원사's hat, slingshot and pouch: gardener.js)
+  if (it && it.fx) { c.save(); try { drawSkinFx(c, lux >= 4 ? 'sparkle' : it.fx, lux >= 4 ? auroraHex(now / 1000 * .9, 1) : tint, 0, HEADCY, HEADR * 1.3, now); } catch (e) {} c.restore(); }
+  if (cos && cos.col && COSMETICS[cos.col] && COSMETICS[cos.col].shine) { c.save(); try { drawShineGlints(c, now, 0); } catch (e) {} c.restore(); }
+  c.restore();
+  if (lux >= 3) { c.save(); try { drawSkinLux(c, lux, tint, now, 7, 'front'); } catch (e) {} c.restore(); }
+}
+/* hit flash: the figure is drawn into a small canvas and only that one picture goes through the filter
+   (a filter left on while every line of the figure was drawn made each line its own filtered layer: very slow on phones) */
+let hfCv = null;
+function drawFighter(f, alpha) {
+  const flt = typeof hitFlashFilter === 'function' ? hitFlashFilter(f) : '';
+  if (!flt) return drawFighter0(f, alpha);
+  const main = ctx, m = main.getTransform(), k = Math.hypot(m.a, m.b), S = Math.min(2048, Math.ceil(400 * k)), px = m.a * f.x + m.c * (f.y - 30) + m.e, py = m.b * f.x + m.d * (f.y - 30) + m.f;
+  if (!hfCv) hfCv = document.createElement('canvas');
+  if (hfCv.width < S) hfCv.width = hfCv.height = S;
+  const oc = hfCv.getContext('2d');
+  oc.setTransform(1, 0, 0, 1, 0, 0); oc.clearRect(0, 0, S, S); oc.globalAlpha = 1; oc.globalCompositeOperation = 'source-over';
+  oc.setTransform(m.a, m.b, m.c, m.d, m.e + S / 2 - px, m.f + S / 2 - py);      // same scale as the screen, the fighter in the middle
+  ctx = oc; try { drawFighter0(f, alpha); } finally { ctx = main; }
+  main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.globalAlpha = 1; main.filter = flt;
+  main.drawImage(hfCv, 0, 0, S, S, px - S / 2, py - S / 2, S, S); main.restore();
+}
+function drawFighter0(f, alpha) {
+  const st = f.st, col = B(f, 'ally') ? TC(1 - f.team) : TC(f.team);
+  if (f.form === 'gone' && typeof drawHatThrow === 'function') { drawHatThrow(f); return; }      // (fx.js: the flying top hat)
+  if (f.form === 'gone') { if (st.hat) { ctx.fillStyle = '#16181f'; ctx.fillRect(st.hat.x - 10, st.hat.y - 44, 20, 16); ctx.fillRect(st.hat.x - 16, st.hat.y - 28, 32, 4); } return; }
+  ctx.save(); ctx.translate(f.x, f.y + 16); { const sa = staggerAngle(f); if (sa) ctx.rotate(sa); }
+  if (f._leap && typeof leapLift === 'function') leapLift(f);      // (fx.js: a jump lifts the figure off its shadow)
+  if (f.inv > 0 && Math.sin(time * 30) > 0) alpha *= .45;
+  if (f.form === 'spirit') alpha *= .55;
+  ctx.globalAlpha = alpha;
+  if (f.form === 'sub') { ctx.fillStyle = '#12061f'; ctx.beginPath(); ctx.ellipse(0, 0, 26 + Math.sin(time * 8) * 3, 11, 0, 0, 6.3); ctx.fill(); ctx.strokeStyle = '#9a4cff'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); return; }
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(0, 1, 18, 7, 0, 0, 6.3); ctx.fill();
+  ctx.strokeStyle = f.isPlayer ? '#ffd34d' : col; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, 1, 22, 9, 0, 0, 6.3); ctx.stroke();
+  if (f.spin > 0) { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, -30, (f.h.range || 80) * (f.h.type === 'melee' ? 1 : .3), time * 30, time * 30 + 4.5); ctx.stroke(); }
+  if (f.shield > 0) { ctx.strokeStyle = '#7ef0a8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -30, 40, 0, 6.3); ctx.stroke(); }
+  if (B(f, 'reflect') || B(f, 'sand') || B(f, 'inv') || B(f, 'counter') || B(f, 'guard')) { ctx.strokeStyle = B(f, 'sand') ? '#d8b46a' : '#ffffff'; ctx.globalAlpha = alpha * .6; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -30, 38, 0, 6.3); ctx.stroke(); ctx.globalAlpha = alpha; }
+  if (B(f, 'block') || st.fsh) { ctx.strokeStyle = st.fsh && !B(f, 'block') ? '#ff7a1a' : '#ffd34d'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, -30, 44, f.aim - 1.1, f.aim + 1.1); ctx.stroke(); }
+  if (f.form === 'bat' || f.form === 'dove') {
+    if (f.form === 'dove' && typeof drawDoveFormArt === 'function') { drawDoveFormArt(ctx, col, f); ctx.restore(); ctx.globalAlpha = 1; return; }     // (fx.js: the magician's pigeon)
+    if (f.form === 'bat' && typeof drawBatFormArt === 'function') { drawBatFormArt(ctx, col); ctx.restore(); ctx.globalAlpha = 1; return; }     // (Stickseum's own bat, from fx.js)
+    const w = Math.sin(time * 22) * 10; ctx.translate(0, -34); ctx.fillStyle = f.form === 'bat' ? '#2a0a14' : '#f4f4f4'; ctx.strokeStyle = col; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-26, -8 - w); ctx.lineTo(-14, 6); ctx.lineTo(0, 10); ctx.lineTo(14, 6); ctx.lineTo(26, -8 - w); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 8, 0, 6.3); ctx.fill(); ctx.stroke();
+    if (f.form === 'dove') { ctx.fillStyle = '#16181f'; ctx.fillRect(-6, -18, 12, 9); ctx.fillRect(-9, -10, 18, 3); }
+    ctx.restore(); ctx.globalAlpha = 1; return;
+  }
+  ctx.save(); ctx.scale(1.15, 1.15);
+  if (typeof haraldCtx === 'function') haraldCtx(f);
+  drawStick(ctx, f.h.id, col, f.aim, f.bob, f.swing > 0 ? 1 - f.swing / .22 : 0, time, f.cos);
+  ctx.restore(); ctx.globalAlpha = alpha;
+  if (f.h.id === 'pel') for (let i = 0; i < st.dr; i++) { const an = time * 2 + i * 6.283 / st.dr, x = Math.cos(an) * 34, y = Math.sin(an) * 22 - 56; ctx.fillStyle = '#2b3140'; ctx.strokeStyle = '#7df0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, 9, 5, 0, 0, 6.3); ctx.fill(); ctx.stroke(); }
+  if (st.orb && st.orb.n > 0) for (let i = 0; i < st.orb.n; i++) { const a = time * 3 + i * 6.283 / 5; ctx.fillStyle = '#ff8a2a'; ctx.beginPath(); ctx.arc(Math.cos(a) * 54, Math.sin(a) * 54 - 16, 7, 0, 6.3); ctx.fill(); }
+  ctx.restore(); ctx.globalAlpha = 1;
+  const th = st.thread; if (th && !th.dead) { ctx.strokeStyle = '#ff7bd9'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(f.x, f.y - 30); ctx.lineTo(th.x, th.y - 30); ctx.stroke(); }
+}
+/* outlined text (names, damage numbers, floating words) is drawn once into a small canvas and stamped from there afterwards: stroked text every frame is slow on phones.
+   Centred on x, baseline y, with c's current alpha; false = not stamped (the caller draws it the plain way) */
+const txtSpr = new Map(); let txtG = null;
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => txtSpr.clear());      // a web font arrived: the stamps are made again with it
+function stampText(c, txt, font, fill, stroke, lw, x, y) {
+  const m = c.getTransform(), k = Math.round(Math.hypot(m.a, m.b) * 50) / 50;
+  if (!(k > .05 && k < 8) || m.b || m.c || typeof fill !== 'string' || !txt || txt.length > 40) return false;
+  const key = k + '|' + font + '|' + fill + '|' + stroke + '|' + lw + '|' + txt; let s = txtSpr.get(key);
+  if (!s) {
+    if (txtSpr.size > 200) txtSpr.clear();
+    if (!txtG) txtG = document.createElement('canvas').getContext('2d');
+    txtG.font = font; const mt = txtG.measureText(txt), px = parseFloat((/([\d.]+)px/.exec(font) || [0, 16])[1]);
+    const asc = Math.max(mt.actualBoundingBoxAscent || 0, px * .8) + lw + 1, desc = Math.max(mt.actualBoundingBoxDescent || 0, px * .3) + lw + 1, hw = Math.max(mt.width / 2, mt.actualBoundingBoxLeft || 0, mt.actualBoundingBoxRight || 0) + lw + 2;
+    const cv2 = document.createElement('canvas'); cv2.width = Math.ceil(hw * k) * 2; cv2.height = Math.ceil(asc * k) + Math.ceil(desc * k);
+    const g = cv2.getContext('2d'); g.setTransform(k, 0, 0, k, cv2.width / 2, Math.ceil(asc * k));
+    g.font = font; g.textAlign = 'center'; g.lineJoin = c.lineJoin; g.miterLimit = c.miterLimit; g.lineWidth = lw; g.strokeStyle = stroke; g.strokeText(txt, 0, 0); g.fillStyle = fill; g.fillText(txt, 0, 0);
+    s = { cv: cv2, ax: cv2.width / 2, ay: Math.ceil(asc * k) }; txtSpr.set(key, s);
+  }
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(s.cv, Math.round(m.a * x + m.e - s.ax), Math.round(m.d * y + m.f - s.ay)); c.restore();
+  return true;
+}
+function drawBars(f) {
+  if (f.form === 'gone' || f.form === 'sub') return;
+  const w = 54, x = f.x - w / 2, y = f.y - 72, st = f.st, col = B(f, 'ally') ? TC(1 - f.team) : TC(f.team);
+  ctx.font = '700 14px Rajdhani, "IBM Plex Sans KR", sans-serif'; ctx.textAlign = 'center';
+  ctx.lineWidth = 4; ctx.strokeStyle = '#0c0e13'; ctx.fillStyle = f.isPlayer ? '#ffd34d' : (f.nick && f.cos && f.cos.name ? nameColorFor(f.cos.name) : col);
+  let label = f.nick || f.h0.name;
+  if (f.isPlayer) { const h = f.h.id; if (h === 'gambler') label += ' · 칩 ' + (st.chip || 0); if (h === 'vacuum') label += ' · 스택 ' + (st.stack || 0); if (h === 'pizarro') label += ' · ' + ((st.pz || 0) + 1) + '단계'; if (h === 'pel') label += ' · 드론 ' + st.dr; if (h === 'flamethrower') label += st.over > 0 ? ' · 과열' : ' · 열 ' + Math.round((st.heat || 0) / 9 * 100) + '%'; }
+  if (!stampText(ctx, label, ctx.font, ctx.fillStyle, '#0c0e13', 4, f.x, y - 6)) { ctx.strokeText(label, f.x, y - 6); ctx.fillText(label, f.x, y - 6); }
+  ctx.fillStyle = '#0c0e13'; ctx.beginPath(); ctx.roundRect(x - 2, y - 2, w + 4, 11, 4); ctx.fill();
+  hpGhost(f, x, y, w);      // (fx.js: white trail of the hp just lost)
+  ctx.fillStyle = st.morph ? '#7ef0a8' : (B(f, 'infect') || st.pn) ? '#8dff7c' : col; ctx.beginPath(); ctx.roundRect(x, y, Math.max(0, w * f.hp / f.mhp), 7, 3); ctx.fill();
+  if (f.shield > 0) { ctx.fillStyle = '#7ef0a8'; ctx.fillRect(x, y - 4, w * Math.min(1, f.shield / (50 * SX)), 2); }
+  let s = '';
+  if (B(f, 'stun')) s = '기절'; else if (B(f, 'charm')) s = '조종'; else if (B(f, 'root')) s = '속박'; else if (B(f, 'mute')) s = '봉인'; else if (B(f, 'blind')) s = '실명'; else if (st.pn) s = '독 ' + st.pn; else if (B(f, 'infect')) s = '감염'; else if (B(f, 'slow')) s = '둔화';
+  if (s) { ctx.font = '700 12px "IBM Plex Sans KR", sans-serif'; ctx.fillStyle = '#ffd34d'; if (!stampText(ctx, s, ctx.font, '#ffd34d', '#0c0e13', 4, f.x, y + 22)) { ctx.strokeText(s, f.x, y + 22); ctx.fillText(s, f.x, y + 22); } }
+  if (fighters.some(o => o.st.mark === f)) { ctx.fillStyle = '#ff4d4d'; ctx.beginPath(); ctx.arc(f.x, y - 26, 6, 0, 6.3); ctx.fill(); }
+  if (st.g > 0) { ctx.fillStyle = '#0c0e13'; ctx.fillRect(x - 1, y + 10, w + 2, 6); ctx.fillStyle = st.g >= 1 ? '#ffd34d' : '#e8eaf0'; ctx.fillRect(x, y + 11, w * st.g, 4); }
+  if (st.neck) { const ph = ((time - st.neck) * 1.8) % 2, pos = ph < 1 ? ph : 2 - ph; ctx.fillStyle = '#c4182e'; ctx.fillRect(x - 8, y + 10, w + 16, 7); ctx.fillStyle = '#3fe07a'; ctx.fillRect(x - 8 + (w + 16) * .37, y + 10, (w + 16) * .26, 7); ctx.fillStyle = '#fff'; ctx.fillRect(x - 9 + (w + 16) * pos, y + 8, 3, 11); }
+}
+function drawMinion(m) {
+  const col = TC(m.team), k = m.kind;
+  ctx.save(); ctx.translate(m.x, m.y);
+  if (k === 'guard' || k === 'clone' || k === 'body' || k === 'doll') {
+    ctx.translate(0, 16); if (k === 'body') ctx.globalAlpha = .75; const sc = k === 'doll' ? .55 : k === 'guard' ? .95 : 1.15; ctx.scale(sc, sc);
+    drawStick(ctx, k === 'guard' ? 'guard' : k === 'clone' ? 'tionis' : k === 'body' ? 'medium' : 'puppeteer', k === 'body' ? '#8890a4' : col, m.aim || 0, m.bob || 0, m.sw && time - m.sw < .22 ? (time - m.sw) / .22 : 0, time);
+  } else if (k === 'sunflower' && typeof drawSunflower === 'function') { drawSunflower(m);      // (정원사's turret: gardener.js)
+  } else if (k === 'turret') { ctx.fillStyle = '#3a3f4a'; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 18, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.rotate(m.aim || 0); ctx.fillStyle = '#16181f'; ctx.fillRect(0, -7, 34, 14); }
+  else if (k === 'dragon' && typeof drawFireDragon === 'function') { ctx.restore(); drawDragonMinion(m); return; }
+  else if (k === 'dragon') { const w = Math.sin(time * 9) * 16; ctx.fillStyle = '#b3261e'; ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(-60, -30 - w); ctx.lineTo(-30, 10); ctx.lineTo(0, 24); ctx.lineTo(30, 10); ctx.lineTo(60, -30 - w); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -8, 16, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffd34d'; ctx.beginPath(); ctx.arc(-6, -10, 3, 0, 6.3); ctx.arc(6, -10, 3, 0, 6.3); ctx.fill(); }
+  else if (k === 'crow') { ctx.restore(); drawCrowMinion(m); return; }
+  else if (k === 'crow-old') { const w = Math.sin(time * 26) * 7; ctx.fillStyle = '#0d0f14'; ctx.strokeStyle = '#8dff7c'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-18, -6 - w); ctx.lineTo(-6, 6); ctx.lineTo(6, 6); ctx.lineTo(18, -6 - w); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  else if (k === 'drone') { ctx.fillStyle = '#2b3140'; ctx.strokeStyle = '#7df0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, 0, 11, 6, 0, 0, 6.3); ctx.fill(); ctx.stroke(); }
+  else if (k === 'slot') { ctx.fillStyle = '#7a1f2b'; ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(-20, -52, 40, 60, 6); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillRect(-14, -40, 28, 14); ctx.fillStyle = '#c4182e'; ctx.font = '700 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('7 7 7', 0, -29); }
+  ctx.restore();
+  if (m.hit && k !== 'body') { ctx.fillStyle = '#0c0e13'; ctx.fillRect(m.x - 17, m.y - 66, 34, 6); ctx.fillStyle = col; ctx.fillRect(m.x - 16, m.y - 65, 32 * clamp(m.hp / m.max, 0, 1), 4); }
+}
+const SHAPE_COL = { bullet:'#ffe27a', kdgun:'#b86bff', dronebolt:'#7df0ff', needle:'#f0f0f0', blowgun:'#8dff7c', pellet:'#ffe27a', chip:'#ff5d5d', fireball:'#ff8a2a', cleonorb:'#ff7bd9', potion:'#9a4cff', mask:'#f4f4f4', card:'#ffffff', star:'#cfd3dc', boomerang:'#c98a4b', bomb:'#3a3f4a', rocket:'#cfd3dc', arrow:'#c9a463', quarrel:'#c9a463' };
+function drawBullet(b) {
+  const col = SHAPE_COL[b.shape] || '#ffe27a', big = b.r > 8 ? b.r / 5 : 1, s = b.shape;
+  ctx.save(); ctx.translate(b.x, b.y); ctx.scale(big, big);
+  ctx.lineCap = 'round'; ctx.lineWidth = 2; ctx.strokeStyle = TC(b.team); ctx.fillStyle = col;
+  if (s === 'star' || s === 'boomerang' || s === 'card' || s === 'mask' || s === 'chip') {
+    ctx.rotate(time * 18); ctx.beginPath();
+    if (s === 'star') { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 3 : 9; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); }
+    else if (s === 'boomerang') { ctx.moveTo(-11, 7); ctx.lineTo(0, -6); ctx.lineTo(11, 7); ctx.lineTo(0, 0); ctx.closePath(); }
+    else if (s === 'card') ctx.roundRect(-6, -8, 12, 16, 2);
+    else ctx.arc(0, 0, s === 'mask' ? 8 : 6, 0, 6.3);
+    ctx.fill(); ctx.stroke();
+  } else if (s === 'arrow' || s === 'quarrel' || s === 'needle' || s === 'blowgun') {
+    ctx.rotate(b.ang); ctx.strokeStyle = col; ctx.lineWidth = s === 'needle' || s === 'blowgun' ? 2 : 3;
+    ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(8, 0); ctx.stroke();
+    ctx.fillStyle = TC(b.team); ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(5, -4); ctx.lineTo(5, 4); ctx.closePath(); ctx.fill();
+  } else if (s === 'bomb' || s === 'rocket' || s === 'potion' || s === 'fireball' || s === 'cleonorb') {
+    ctx.rotate(b.ang);
+    if (s === 'rocket') { ctx.beginPath(); ctx.roundRect(-11, -5, 22, 10, 5); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ff8a2a'; ctx.beginPath(); ctx.arc(-13, 0, 4, 0, 6.3); ctx.fill(); }
+    else { if (s !== 'bomb') { ctx.globalAlpha = .35; ctx.beginPath(); ctx.arc(0, 0, 12, 0, 6.3); ctx.fill(); ctx.globalAlpha = 1; } ctx.beginPath(); ctx.arc(0, 0, 7.5, 0, 6.3); ctx.fill(); ctx.stroke(); }
+  } else {
+    ctx.rotate(b.ang); ctx.strokeStyle = TC(b.team); ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(5, 0); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(5, 0); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawTiles(c, c0, c1, r0, r1, pass) {
+  for (let r = r0; r <= r1; r++) for (let cc = c0; cc <= c1; cc++) {
+    const t = tile(cc, r), x = cc * T, y = r * T;
+    if (pass === 0) {
+      c.fillStyle = (r + cc) % 2 ? TH.f1 : TH.f2; c.fillRect(x, y, T + 1, T + 1);
+      if (isSpecialTile(t)) drawSpecialTile(c, t, x, y, cc, r);
+      if (t === 'w') { c.fillStyle = TH.wa; c.fillRect(x, y, T + 1, T + 1); c.strokeStyle = TH.wa2; c.lineWidth = 3; c.lineCap = 'round';
+        const o = Math.sin(time * 2 + cc + r) * 5; c.beginPath(); c.moveTo(x + 12 + o, y + 22); c.lineTo(x + 30 + o, y + 22); c.moveTo(x + 32 - o, y + 44); c.lineTo(x + 52 - o, y + 44); c.stroke(); }
+    } else if (pass === 1 && t === '#') {
+      const tmp = MAP[r][cc] !== '#';
+      if (tile(cc, r + 1) !== '#') { c.fillStyle = tmp ? '#2b6f8a' : TH.ws; c.fillRect(x, y + T - 14, T + 1, 14); }
+      c.fillStyle = tmp ? '#56b4e9' : TH.wt; c.fillRect(x, y - 14, T + 1, T);
+      c.strokeStyle = tmp ? '#2b6f8a' : TH.ws; c.globalAlpha = .55; c.lineWidth = 3; c.strokeRect(x + 7, y - 7, T - 14, T - 14); c.globalAlpha = 1;
+    } else if (pass === 2 && t === 'G' && typeof drawPlantTile === 'function') { drawPlantTile(c, cc, r, x, y);      // (a bush planted by 정원사: gardener.js)
+    } else if (pass === 2 && t === 'g') {
+      const sd = (cc * 7 + r * 13) % 5;
+      if (!bushStamp(c, x, y, sd)) bushShape(c, x, y, sd);
+    }
+  }
+}
+function bushShape(c, x, y, sd) {
+  c.fillStyle = TH.b1; c.beginPath(); c.roundRect(x - 3, y - 9, T + 6, T + 6, 18); c.fill();
+  c.fillStyle = TH.b2; c.beginPath(); c.arc(x + 18 + sd * 2, y + 12, 15, 0, 6.3); c.arc(x + 46 - sd, y + 26 + sd, 13, 0, 6.3); c.arc(x + 22, y + 42 - sd, 12, 0, 6.3); c.fill();
+}
+/* a bush tile is always one of five pictures: each is drawn once (per map colours and zoom) into a small canvas and stamped from there, instead of four shapes per tile every frame */
+const bushSpr = new Map(); let bushK = 0;
+function bushStamp(c, x, y, sd) {
+  const m = c.getTransform(), k = Math.round(Math.hypot(m.a, m.b) * 100) / 100;
+  if (!(k > .05 && k <= 6) || m.b || m.c) return false;
+  if (k !== bushK) { bushSpr.clear(); bushK = k; }
+  const key = TH.b1 + TH.b2 + sd; let s = bushSpr.get(key);
+  if (!s) { s = document.createElement('canvas'); s.width = s.height = Math.ceil(74 * k); const g = s.getContext('2d'); g.setTransform(k, 0, 0, k, 5 * k, 11 * k); bushShape(g, 0, 0, sd); bushSpr.set(key, s); }
+  c.drawImage(s, x - 5, y - 11, s.width / k, s.height / k);
+  return true;
+}
+function renderMapPreview(i, canvas) {
+  const c = canvas.getContext('2d'), sm = MAP, st = TH, tw = new Map(tempWalls), sz = [COLS, ROWS, WW, WH];
+  MAP = MAPS[i].grid; TH = MAPS[i].th; tempWalls.clear();
+  ROWS = MAP.length; COLS = MAP[0].length; WW = COLS * T; WH = ROWS * T;      // maps come in two sizes: draw with this map's own size, then put the loaded one back
+  c.setTransform(canvas.width / WW, 0, 0, canvas.height / WH, 0, 0);
+  for (let p = 0; p < 3; p++) drawTiles(c, 0, COLS - 1, 0, ROWS - 1, p);
+  if (!MAPS[i].big) for (let t = 0; t < 2; t++) { c.fillStyle = TC(t); c.globalAlpha = .55; c.beginPath(); c.roundRect((t ? COLS - 2 : 1) * T + 6, 6 * T, T - 12, 5 * T, 16); c.fill(); c.globalAlpha = 1; }
+  MAP = sm; TH = st; for (const [k, v] of tw) tempWalls.set(k, v); [COLS, ROWS, WW, WH] = sz;
+}
+let specT = null;
+function render() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = '#0c0e13'; ctx.fillRect(0, 0, W, H);
+  const menu = state === 'menu', me = driven();
+  if (menu || !player) { cam.s = Math.max(W / WW, H / WH); cam.x = WW / 2; cam.y = WH / 2; }
+  else {
+    cam.s = Math.min(W, H) / (10.5 * T) * (H > W * 1.15 && W <= 600 ? 1.2 : 1);   // upright phone: zoom in a little so the fighters are bigger
+    const hw = W / 2 / cam.s, hh = H / 2 / cam.s;
+    let ft = me;      // no respawn (solo): once I am out the camera follows somebody who is still alive
+    if (curMode === 'solo' && player.dead && state === 'play') {
+      if (!specT || specT.dead || !fighters.includes(specT)) specT = fighters.filter(f => !f.dead).sort((a, b) => Math.hypot(a.x - cam.x, a.y - cam.y) - Math.hypot(b.x - cam.x, b.y - cam.y))[0] || null;
+      if (specT) ft = specT;
+    } else specT = null;
+    if (typeof hatCamTarget === 'function') ft = hatCamTarget(ft);      // (fx.js: ride along with 마술사's thrown hat)
+    cam.x = WW <= hw * 2 ? WW / 2 : clamp(ft.x, hw, WW - hw);
+    cam.y = WH <= hh * 2 ? WH / 2 : clamp(ft.y, hh, WH - hh);
+  }
+  const sh = lowFx() ? 0 : shake;
+  ctx.translate(W / 2 + rnd(-sh, sh), H / 2 + rnd(-sh, sh)); ctx.scale(cam.s, cam.s); ctx.translate(-cam.x, -cam.y);
+  const c0 = Math.max(0, Math.floor((cam.x - W / 2 / cam.s) / T) - 1), c1 = Math.min(COLS - 1, Math.ceil((cam.x + W / 2 / cam.s) / T));
+  const r0 = Math.max(0, Math.floor((cam.y - H / 2 / cam.s) / T) - 1), r1 = Math.min(ROWS - 1, Math.ceil((cam.y + H / 2 / cam.s) / T));
+  drawTiles(ctx, c0, c1, r0, r1, 0);
+  if (curMode !== 'solo' || menu) for (let t = 0; t < 2; t++) { ctx.fillStyle = TC(t); ctx.globalAlpha = .18; ctx.beginPath(); ctx.roundRect((t ? COLS - 2 : 1) * T + 6, 6 * T, T - 12, 5 * T, 16); ctx.fill(); ctx.globalAlpha = 1; }
+  for (const z of zones) {
+    if (z.hidden && z.team !== VIEW && !menu) continue;
+    if (typeof drawZoneArt === 'function' && drawZoneArt(z, menu)) continue;      // (Stickseum's own zone pictures, from fx.js)
+    ctx.globalAlpha = (z.op || .28) * (z.kind === 'fire' ? .7 + Math.sin(time * 20 + z.x) * .3 : 1) * Math.min(1, z.t * 3);
+    ctx.fillStyle = z.col; ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, 6.3); ctx.fill();
+    ctx.globalAlpha = Math.min(1, z.t * 3) * .8; ctx.strokeStyle = z.key ? TC(z.team) : z.col; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  for (const s of strikes) { const k = 1 - s.t / s.max; ctx.globalAlpha = .18; ctx.fillStyle = s.col; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.3); ctx.fill(); ctx.globalAlpha = .9; ctx.strokeStyle = s.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(s.x, s.y, s.r * k, 0, 6.3); ctx.stroke(); ctx.globalAlpha = 1; }
+
+  drawTiles(ctx, c0, c1, r0, r1, 1);      // walls go under the fighters, so a wall never covers a player
+  const inBush = [];
+  if (me && state === 'play') { if (!drawPreviews(me)) drawBasicGuide(me); }
+  const order = fighters.filter(f => !f.dead).concat(minions.filter(m => m.kind !== 'dragon' && m.kind !== 'crow')).sort((a, b) => a.y - b.y);
+  for (const f of order) {
+    if (f.minion) { drawMinion(f); continue; }
+    if (!menu && !visibleTo(f, VIEW)) continue;
+    if (!menu && bushAt(f.x, f.y)) { inBush.push(f); continue; }
+    drawFighter(f, B(f, 'stealth') && !menu ? .4 : 1);
+  }
+  drawFleet();
+  drawTiles(ctx, c0, c1, r0, r1, 2);
+  for (const f of inBush) drawFighter(f, f.team === VIEW ? .6 : .85);
+  for (const b of bullets) if (!(b.shape === 'seed' && typeof drawSeedShot === 'function' && drawSeedShot(b)) && !drawShot(b)) drawBullet(b);      // shots and swings over walls and bushes, so nothing hides them
+  { const now = performance.now(); drawSwings(Math.min(.05, (now - (render.last || now)) / 1000)); render.last = now; }
+  for (const m of minions) if (m.kind === 'dragon' || m.kind === 'crow') drawMinion(m);
+  for (const p of parts) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.3); ctx.fill(); }
+  drawParticles();
+  if (typeof drawGardenTop === 'function') drawGardenTop();      // (gardener.js: leaves, pollen, forest burst, vines round the feet)
+  for (const g of rings) { const k = 1 - g.life / g.max; ctx.globalAlpha = 1 - k; ctx.strokeStyle = g.color; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(g.x, g.y, g.r * (.4 + .6 * k), 0, 6.3); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  if (!menu) {
+    for (const f of fighters) if (!f.dead && visibleTo(f, VIEW)) drawBars(f);
+    for (const f of fighters) if (f && !f.dead && visibleTo(f, VIEW)) { drawEmoteBubble(f); drawChatBubble(f); }
+    ctx.textAlign = 'center';
+    for (const t of texts) { if (drawDmgText(t)) continue; ctx.font = t.small ? '700 15px "IBM Plex Sans KR", sans-serif' : '700 20px Rajdhani, sans-serif'; ctx.globalAlpha = clamp(t.life / .4, 0, 1); if (stampText(ctx, t.txt, ctx.font, t.color, '#0c0e13', 4, t.x, t.y)) continue; ctx.lineWidth = 4; ctx.strokeStyle = '#0c0e13'; ctx.strokeText(t.txt, t.x, t.y); ctx.fillStyle = t.color; ctx.fillText(t.txt, t.x, t.y); }
+    ctx.globalAlpha = 1;
+  }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (state === 'play' && player && !player.dead && B(player, 'blind')) {
+    const sx = (player.x - cam.x) * cam.s + W / 2, sy = (player.y + BODY - cam.y) * cam.s + H / 2, g = ctx.createRadialGradient(sx, sy, 60 * cam.s, sx, sy, 190 * cam.s);
+    g.addColorStop(0, 'rgba(12,14,19,0)'); g.addColorStop(1, 'rgba(12,14,19,.96)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  if (typeof drawScreenVeil === 'function') drawScreenVeil();      // (fx.js: the dark picture while trapped in an enemy 카다스's lump)
+  drawEnvOverlay();
+  if (!lowFx()) drawSamScreen();
+  /* phones: both sticks are always on screen at their home spots (move bottom left, attack bottom right); a held stick is drawn where the thumb grabbed it */
+  if (state === 'play' && touchUi() && !soloOutShown) {      // (not while only watching after a knock-out)
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    for (const atk of [false, true]) {
+      const s = atk ? stickA : stickM, hm = stickHome(atk), ox = s ? s.ox : hm.x, oy = s ? s.oy : hm.y, on = !!s;
+      ctx.fillStyle = on ? 'rgba(232,234,240,.16)' : 'rgba(232,234,240,.09)'; ctx.beginPath(); ctx.arc(ox, oy, STICK_R, 0, 6.3); ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = atk ? 'rgba(255,211,77,' + (on ? .7 : .4) + ')' : 'rgba(232,234,240,' + (on ? .5 : .28) + ')'; ctx.beginPath(); ctx.arc(ox, oy, STICK_R, 0, 6.3); ctx.stroke();
+      ctx.fillStyle = atk ? 'rgba(255,211,77,' + (on ? .8 : .5) + ')' : 'rgba(232,234,240,' + (on ? .6 : .36) + ')'; ctx.beginPath(); ctx.arc(ox + (s ? s.dx : 0) * 48, oy + (s ? s.dy : 0) * 48, 25, 0, 6.3); ctx.fill();
+    }
+  }
+}
+/* touch layout: on when the device has a coarse pointer or a touch has been seen */
+const STICK_R = 54, coarseMq = matchMedia('(pointer:coarse)');
+let safeIn = { l: 0, r: 0, b: 0 };
+function readSafe() { const p = $('safeProbe'); if (!p) return; const cs = getComputedStyle(p); safeIn = { l: parseFloat(cs.paddingLeft) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0 }; }
+const touchUi = () => touchMode || coarseMq.matches || DEVICE === 'mobile';
+const stickHome = atk => ({ x: atk ? W - 96 - Math.max(0, safeIn.r - 8) : 96 + Math.max(0, safeIn.l - 8), y: H - 96 - safeIn.b });
+function touchUiSync() { document.body.classList.toggle('touchUi', touchUi()); }
+addEventListener('resize', () => { readSafe(); touchUiSync(); });
+
+/* ---------- HUD ---------- */
+const SX = typeof STAT_X === 'number' ? STAT_X : 1;      // the engine's multiplier for health, damage, healing and shields (1 until the engine defines it)
+const $ = id => document.getElementById(id);
+const hud = $('hud'), feed = $('feed'), notice = $('notice'), ultBtn = $('ultBtn'), dashBtn = $('dashBtn'), skBtn = [$('sk1Btn'), $('sk2Btn')], soundBtn = $('soundBtn');
+const nameOf = (d, f) => typeof d.name === 'function' ? d.name(f || { st: {} }) : d.name;
+let lastHud = '', ovtSeen = false, ovtUntil = 0;
+function updateHud() {
+  const p = player; if (!p) return;
+  soloOutCheck(); if (soloOutShown) return;
+  const tl = Math.max(0, Math.ceil(timeLeft)), c = cdInfo(p), pc = (v, m) => Math.round(clamp(1 - v / (m || 1), 0, 1) * 100);
+  const up = pc(c.u, c.uM), dp = pc(c.d, c.dM), sp = [0, 1].map(i => pc(c.s[i], c.sM[i])), sn = c.sn;
+  const oc = modeOutcome(), solo = curMode === 'solo', dead = p.dead ? Math.ceil(p.respawnT) : 0, mine = oc.a, theirs = oc.b;      // solo: my kills and how many are left
+  const ot = inOvertime();
+  if (ot && !ovtSeen) ovtUntil = performance.now() + 2600; ovtSeen = ot;
+  const ovtBanner = ot && !dead && performance.now() < ovtUntil, kl = dead ? p.killer : null, di = dead ? (kl ? { by: kl.i >= 0 ? fighters[kl.i] || null : null, src: kl.src || '' } : deathInfo) : null;
+  const key = [solo, mine, theirs, tl, up, dp, sp, sn, c.un, dead, touchUi(), ot, ovtBanner, di ? (di.by ? fighters.indexOf(di.by) : -1) + di.src : ''].join();
+  if (key === lastHud) return; lastHud = key;
+  $('sb').textContent = mine; $('sr').textContent = theirs; $('sbL').textContent = solo ? '킬' : '블루'; $('srL').textContent = solo ? '생존' : '레드';
+  $('timer').textContent = ot ? '연장전' : Math.floor(tl / 60) + ':' + String(tl % 60).padStart(2, '0');
+  $('timer').classList.toggle('hot', ot || tl <= 15);
+  ultBtn.style.setProperty('--p', up); ultBtn.classList.toggle('ready', up >= 100);
+  $('ultName').textContent = c.un; $('ultHint').textContent = up >= 100 ? (touchUi() ? '궁극기' : 'R') : Math.ceil(c.u) + '초';
+  dashBtn.style.setProperty('--p', dp); dashBtn.classList.toggle('ready', dp >= 100); $('dashHint').textContent = touchUi() ? '' : 'Q';
+  for (let i = 0; i < 2; i++) { skBtn[i].style.setProperty('--p', sp[i]); skBtn[i].classList.toggle('ready', sp[i] >= 100); $('sk' + (i + 1) + 'Name').textContent = sn[i]; $('sk' + (i + 1) + 'Hint').textContent = sp[i] >= 100 ? (touchUi() ? (i + 1) + '스킬' : 'FE'[i]) : Math.ceil(c.s[i]) + '초'; }
+  notice.hidden = !dead && !ovtBanner; notice.textContent = '';
+  if (dead) {
+    const mdN = typeof modeNow === 'function' ? modeNow() : null;      // no countdown once a no-respawn match (duel) is decided
+    if (!(mdN && mdN.respawn === false && score.some(v => v >= mdN.win))) notice.append(dead + '초 뒤에 다시 나갑니다');
+    if (di && (di.by || di.src)) {
+      const kb = document.createElement('span'), sm = document.createElement('small'); kb.className = 'kb';
+      if (di.by) { const b = document.createElement('b'); b.className = di.by.team === VIEW ? 'b' : 'r'; b.textContent = di.by.nick || di.by.h0.name; kb.append('처치 ', b); sm.textContent = [di.by.nick ? di.by.h0.name : '', di.src].filter(Boolean).map(s => ' · ' + s).join(''); }
+      else sm.textContent = di.src + '에 쓰러졌어요';
+      kb.append(sm); notice.append(kb);
+    }
+  } else if (ovtBanner) notice.textContent = '연장전!';
+}
+let deathInfo = null;
+function addFeed(owner, victim, src) {
+  if (victim === player) deathInfo = { by: owner || null, src: src || (victim.killer && victim.killer.src) || '' };
+  evt(['f', owner ? fighters.indexOf(owner) : -1, fighters.indexOf(victim)]);
+  const d = document.createElement('div');
+  const who = f => { const s = document.createElement('span'); s.className = f.team === VIEW ? 'b' : 'r'; s.textContent = f.nick || f.h0.name; return s; };
+  if (owner) d.append(who(owner), ' → ', who(victim)); else d.append(who(victim), ' 쓰러짐');
+  feed.append(d);
+  while (feed.children.length > 3) feed.firstChild.remove();
+  setTimeout(() => d.remove(), 3500);
+}
+function showPlayUi(on) { hud.hidden = feed.hidden = ultBtn.hidden = dashBtn.hidden = skBtn[0].hidden = skBtn[1].hidden = soundBtn.hidden = $('emoteBtn').hidden = $('chatBtn').hidden = $('setBtn').hidden = $('chatFeed').hidden = !on; if (!on) { setOpen(false); notice.hidden = true; emoteWheel(false); chatOpen(false); pvClear(); } }
+function tapBtnUi(b, fn) { b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); }); }
+
+/* ---------- settings window ---------- */
+const setEl = $('settings');
+function setFill() {
+  $('setVol').value = SET.vol; $('setVolV').textContent = SET.vol + '%';
+  $('setAim').value = SET.aim; $('setAimV').textContent = (SET.aim / 100).toFixed(1) + '×';
+  $('setFx').checked = SET.fx;
+}
+function setOpen(on) {
+  if (on === undefined) on = setEl.hidden;
+  if (on) {
+    setFill(); $('setAimRow').hidden = !(touchMode || navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches);
+    for (const k in keys) keys[k] = false; mouse.down = false; emoteWheel(false); chatOpen(false); pvCancelAll();
+  }
+  setEl.hidden = !on;
+}
+function setBeep() {
+  try {
+    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    if (SET.vol <= 0 || muted) return;
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.type = 'triangle'; o.frequency.value = 660; g.gain.setValueAtTime(.07 * SET.vol / 100, t); g.gain.exponentialRampToValueAtTime(.0001, t + .18);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + .18);
+  } catch (e) {}
+}
+function setMusicVol() { try { if (window.SeumMusic && SeumMusic.setVolume) SeumMusic.setVolume(SET.vol / 100 * .5); } catch (e) {} }      // music default is half of the slider: slider 100% = music 0.5
+setMusicVol();
+$('setVol').addEventListener('input', e => { SET.vol = +e.target.value; $('setVolV').textContent = SET.vol + '%'; saveSet(); setMusicVol(); });
+$('setVol').addEventListener('change', setBeep);
+$('setAim').addEventListener('input', e => { SET.aim = +e.target.value; $('setAimV').textContent = (SET.aim / 100).toFixed(1) + '×'; saveSet(); });
+$('setFx').addEventListener('change', e => { SET.fx = e.target.checked; saveSet(); });
+$('setReset').addEventListener('click', () => { SET.vol = 100; SET.aim = 100; SET.fx = false; setFill(); saveSet(); setMusicVol(); });
+$('setClose').addEventListener('click', () => setOpen(false));
+setEl.addEventListener('pointerdown', e => { e.stopPropagation(); if (e.target === setEl) setOpen(false); });
+$('setLobbyBtn').addEventListener('click', () => setOpen(true));
+tapBtnUi($('setBtn'), () => setOpen(true));
+addEventListener('keydown', e => { if (setEl.hidden) return; if (e.code === 'Escape') setOpen(false); e.stopPropagation(); }, true);   // the game does not see keys while the window is open
+
+/* ---------- device (모바일 / 컴퓨터): picked once on the first start, changed in the settings (engine.js DEVICE; net.js reads the same key) ---------- */
+function devFill() { const cur = DEVICE || deviceGuess(); for (const b of document.querySelectorAll('[data-dev]')) { const on = b.dataset.dev === cur; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } document.body.classList.toggle('mob', cur === 'mobile'); }
+function setDevice(v) {
+  DEVICE = v; try { localStorage.setItem('seum_device', v); } catch (e) {}
+  RSCALE = RS_STEPS[0]; resize(); touchUiSync(); devFill(); lastHud = '';
+  try { if (typeof window.netDeviceChanged === 'function') window.netDeviceChanged(); } catch (e) {}
+}
+for (const b of document.querySelectorAll('#setDev [data-dev]')) b.addEventListener('click', () => setDevice(b.dataset.dev));
+devFill();
+if (!DEVICE && $('devPick')) {
+  const dp = $('devPick'); dp.hidden = false;
+  for (const b of dp.querySelectorAll('[data-dev]')) b.addEventListener('click', () => { setDevice(b.dataset.dev); dp.hidden = true; });
+  dp.addEventListener('keydown', e => e.stopPropagation(), true);
+}
+
+/* ---------- lobby ---------- */
+/* game modes: the engine's MODES registry ({id,name,size,maps,ready}) when it exists; until then the same four, with only the current rules playable */
+const MODE_FALLBACK = [{ id: 'team', name: '팀 아웃', size: '3v3' }, { id: 'solo', name: '원 레프트', size: '6명', ready: false }, { id: 'flag', name: '캡쳐 플래그', size: '3v3', ready: false }, { id: 'duel', name: '듀얼 배틀', size: '1v1', ready: false }];
+const MODE_LIST = typeof MODES !== 'undefined' && Array.isArray(MODES) && MODES.length ? MODES : MODE_FALLBACK;
+const MODE_LOOK = { team: ['mi-m-team', '#ff5d5d'], solo: ['mi-m-last', '#ffd34d'], last: ['mi-m-last', '#ffd34d'], flag: ['mi-m-flag', '#3ddbb4'], flag5: ['mi-m-flag5', '#4aa6ff'], duel: ['mi-m-duel', '#b48cff'] };
+let modeSel = typeof modeChoice === 'string' ? modeChoice : MODE_LIST[0].id, modeView = modeSel;
+const modeOk = m => !!m && m.ready !== false;
+const modeCur = () => MODE_LIST.find(m => m.id === modeSel && modeOk(m)) || MODE_LIST.find(modeOk) || MODE_LIST[0];
+const modeMapsOf = m => { const a = (m.maps || []).filter(i => Number.isInteger(i) && MAPS[i]); return a.length ? a : MAPS.map((x, i) => i); };
+const modeMaps = () => modeMapsOf(modeCur());
+let mapByMode = {};      // each mode remembers its own map choice (-1 = random); the current mode's is mapChoice
+const modeMapOf = m => { if (m.id === modeSel) return mapChoice; const i = mapByMode[m.id]; return Number.isInteger(i) && modeMapsOf(m).includes(i) ? i : -1; };
+function modeIcon(el, m) {
+  const lk = MODE_LOOK[m.id] || ['mi-m-team', '#fff'], NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), use = document.createElementNS(NS, 'use');
+  use.setAttribute('href', '#' + lk[0]); svg.setAttribute('aria-hidden', 'true'); svg.append(use);
+  el.textContent = ''; el.style.setProperty('--mc', lk[1]); el.append(svg); return el;
+}
+/* keeps the engine's choice, the stored choice and the map choice in step with the mode */
+function modeApply() {
+  modeSel = modeCur().id;
+  if (typeof modeChoice !== 'undefined') modeChoice = modeSel;
+  if (mapChoice >= 0 && !modeMaps().includes(mapChoice)) mapChoice = -1;
+}
+try { const s = JSON.parse(localStorage.getItem('seumArena') || '{}'); if (HEROES[s.c]) chosen = s.c; if (s.m >= -1 && s.m < MAPS.length) mapChoice = s.m | 0; if (s.l && typeof s.l === 'object') loadouts = s.l; if (typeof s.g === 'string') modeSel = s.g; if (s.mm && typeof s.mm === 'object') mapByMode = s.mm; } catch (e) {}
+const savePrefs = () => { mapByMode[modeSel] = mapChoice; try { localStorage.setItem('seumArena', JSON.stringify({ c: chosen, m: mapChoice, l: loadouts, g: modeSel, mm: mapByMode })); } catch (e) {} if (typeof cloudMark === 'function') cloudMark(); };
+const KIND_LABEL = { melee: '근접', shot: '원거리', flame: '방사', cone: '흡입' }, SK_LABEL = { hit: '공격', move: '이동', buff: '강화' };
+function attackText(h) {
+  const SX = (typeof STAT_X === 'number' ? STAT_X : 1) * (h.xm || 1), rd = v => Math.round(v);      // h.xm: this character's own damage multiplier
+  const tiles = (h.range / T).toFixed(1) + '칸';
+  if (h.type === 'melee') return '데미지 ' + rd(h.dmg * SX) + ' · 쿨타임 ' + h.cd + '초 · 근접 사거리 ' + tiles + (h.w.thrust ? ' · 앞으로 찌르기' : ' · 넓게 휘두르기') + (h.w.kbMult ? ' · 크게 밀쳐 냄' : '');
+  if (h.type === 'flame') return '누르고 있는 동안 화염 방사 · 초당 ' + rd(FLAME_DIRECT_DPS * SX) + ' 피해 · 사거리 ' + tiles + ' · 쏜 시간이 합쳐서 9초가 되면 2초간 과열';
+  if (h.type === 'cone') return '데미지 ' + rd(h.dmg * SX) + ' · 쿨타임 ' + h.cd + '초 · 사거리 ' + tiles;
+  if (h.id === 'tell') return '꾹 눌렀다 놓으면 발사 · 데미지 ' + rd(1 * SX) + '~' + rd(64 * SX) + ' · 최대 사거리 ' + tiles;
+  return '데미지 ' + (h.id === 'gambler' ? rd(4 * SX) + '~' + rd(36 * SX) : h.id === 'bow' ? rd(10 * SX) + '~' + rd(36 * SX) : rd(h.dmg * SX)) + (h.count > 1 ? ' × ' + h.count + '발' : '') + (h.burst > 1 ? ' · ' + h.burst + '연발' : '') + ' · 쿨타임 ' + h.cd + '초 · 사거리 ' + tiles + (h.splash ? ' · 폭발 범위 피해' : '') + (h.pierce ? ' · 한 명 관통' : '');
+}
+const lobby = $('lobby');
+modeApply();
+function showScreen(id) {
+  if (id === 'roomScreen') { const m = modeCur(), el = $('roomMode'), ic = document.createElement('span'), nm = document.createElement('span'); ic.className = 'mIco'; nm.textContent = m.name; el.textContent = ''; el.append(modeIcon(ic, m), nm); }
+  for (const s of lobby.querySelectorAll('.card')) s.classList.toggle('active', s.id === id);
+  const menu = id === 'menuScreen'; if (id === 'weaponScreen') markMastery();
+  $('brandDisplay').classList.toggle('show', menu); $('lobbyChar').classList.toggle('show', menu); $('acct').hidden = !menu; $('karma').hidden = !menu; $('quest').hidden = !menu; $('topRight').hidden = !menu;
+  if (menu) { updatePick(); lobbyCharPlace(); }
+}
+/* the lobby figure stands on the bottom-left corner of the lowest menu button: its feet on the button's bottom edge, its body just left of the corner */
+function lobbyCharPlace() {
+  const box = $('lobbyChar'), cvs = $('lobbyCharCanvas'), btns = [...document.querySelectorAll('#menuScreen .menu-float-btn')];
+  if (!box || !btns.length || !box.classList.contains('show')) return;
+  const rs = btns.map(b => b.getBoundingClientRect()), top = Math.min(...rs.map(r => r.top)), r = rs.reduce((a, b) => b.bottom > a.bottom ? b : a);
+  const narrow = innerWidth <= 640 && innerHeight > 520;
+  cvs.style.width = ''; box.style.visibility = '';
+  if (narrow) {
+    /* phone held upright: the figure stands between the title and the first button, centered; it shrinks to the room that is left (hidden if there is almost none) */
+    const br = $('brandDisplay').getBoundingClientRect(), avail = top - br.bottom - 8, fh = Math.min(130, avail - 40);
+    if (!top || fh < 56) { box.style.visibility = 'hidden'; return; }
+    const dh = fh / .51, dw = Math.round(dh * 360 / 414);
+    cvs.style.width = dw + 'px';
+    const cr = cvs.getBoundingClientRect(); if (!cr.height) return;
+    box.style.bottom = 'auto';
+    box.style.top = Math.round(top - 36 - cr.height * .71) + 'px';
+    box.style.left = Math.round((innerWidth - cr.width) / 2) + 'px';
+    $('lobbyCharName').style.marginTop = Math.round(-(cr.height * .3) + 8) + 'px';
+    return;
+  }
+  const cr = cvs.getBoundingClientRect(); if (!r.height || !cr.height) return;
+  const dw = cr.width, dh = cr.height, feet = dh * .7;
+  box.style.bottom = 'auto';
+  box.style.top = Math.round(r.bottom - feet) + 'px';
+  box.style.left = Math.round(Math.max(80, Math.min(150, innerWidth * .1 + 40)) - dw / 2) + 'px';      // the figure stands near the left edge of the screen (the empty sides of the canvas may run off-screen)
+  $('lobbyCharName').style.marginTop = Math.round(-(dh * .3) + 8) + 'px';
+}
+addEventListener('resize', () => lobbyCharPlace());
+function updatePick() {
+  const el = $('lobbyPick'), h = HEROES[chosen], lo = loadoutOf(chosen); el.textContent = '';
+  const b2 = document.createElement('b'), b3 = document.createElement('b'), m = modeCur();
+  b2.textContent = h.name; b3.textContent = lo.map(n => nameOf(h.skills.find(s => s.n === n))).join(' / ');
+  el.append('캐릭터 ', b2, ' · 스킬 ', b3);
+  modeIcon($('modeChipIco'), m); $('modeChipName').textContent = m.name;
+  $('modeChipMeta').textContent = (m.size ? m.size + ' · ' : '') + (mapChoice < 0 ? '무작위 맵' : MAPS[mapChoice].name);
+  { const m = masteryOf(chosen), nm = $('lobbyCharName'), rk = document.createElement('small'); nm.textContent = h.name; rk.textContent = m.name; rk.style.color = m.col; nm.append(rk); }
+}
+function drawPortrait(canvas, id, breathe) {
+  const c = canvas.getContext('2d'), k = canvas.width / 200;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, canvas.width, canvas.height);
+  c.translate(canvas.width / 2 - (id === 'shade' ? 16 * k : 0), canvas.height * .7); c.scale(1.8 * k, 1.8 * k);
+  if (breathe) { const br = Math.sin(performance.now() / 620); c.scale(1 - .012 * br, 1 + .02 * br); }
+  drawStick(c, id, '#3fe0c5', .3, 0, 0, performance.now() / 1000, myCos(id));
+}
+function drawIcon(canvas, id) {
+  canvas.width = 128; canvas.height = 128;
+  const c = canvas.getContext('2d'); c.translate(54, 112); c.scale(1.55, 1.55);
+  drawStick(c, id, '#cfd3dc', .3, 0, 0, 0, null);
+}
+let viewing = null;
+function buildChars() {
+  const grid = $('weaponGrid');
+  for (const id of ROSTER) {
+    const h = HEROES[id], b = document.createElement('button');
+    b.type = 'button'; b.className = 'wpnCard'; b.dataset.wid = id; b.id = 'char-' + id;
+    const cvs = document.createElement('canvas'); drawIcon(cvs, id);
+    const n = document.createElement('div'); n.className = 'wn'; n.textContent = h.name;
+    const k = document.createElement('div'); k.className = 'wk'; k.textContent = h.wname + ' · ' + KIND_LABEL[h.type];
+    const m = document.createElement('div'), mb = document.createElement('span'), mf = document.createElement('i'); m.className = 'wm'; mb.className = 'wmBar'; mb.append(mf); m.append(document.createElement('b'), mb);
+    b.append(cvs, n, k, m);
+    b.addEventListener('click', () => openDetail(id));
+    grid.append(b);
+  }
+  markSel(); markMastery();
+}
+/* every card of the list: mastery rank with its bar */
+function markMastery() { for (const el of $('weaponGrid').children) { const m = masteryOf(el.dataset.wid); el.style.setProperty('--mc', m.col); el.querySelector('.wm b').textContent = m.name; el.querySelector('.wmBar i').style.width = Math.round(m.into / m.need * 100) + '%'; } }
+function markSel() { for (const el of $('weaponGrid').children) el.classList.toggle('sel', el.dataset.wid === chosen); }
+function renderLoadout(id) {
+  const h = HEROES[id], box = $('weaponLoadout'), lo = loadoutOf(id); box.textContent = '';
+  const head = document.createElement('div'); head.className = 'loHead'; head.textContent = h.skills.length > 2 ? '스킬 ' + h.skills.length + '개 중 2개를 골라 칸에 넣으세요 · 1스킬 칸은 쿨타임 ' + CD1 + '초, 2스킬 칸은 ' + CD2 + '초' : '스킬이 2개뿐이라 어느 칸에 넣을지만 고릅니다 · 1스킬 칸은 쿨타임 ' + CD1 + '초, 2스킬 칸은 ' + CD2 + '초';
+  box.append(head);
+  for (const s of h.skills) {
+    const row = document.createElement('div'); row.className = 'skRow' + (lo.includes(s.n) ? ' on' : '');
+    const t = document.createElement('div'); t.className = 'skText';
+    const nm = document.createElement('b'); nm.textContent = nameOf(s);
+    const tag = document.createElement('i'); tag.textContent = SK_LABEL[s.k];
+    const d = document.createElement('p'); d.textContent = s.d;
+    t.append(nm, tag, d);
+    const btns = document.createElement('div'); btns.className = 'skBtns';
+    for (let slot = 0; slot < 2; slot++) {
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'lo-' + id + '-' + s.n + '-' + (slot + 1); b.textContent = (slot + 1) + '스킬'; b.setAttribute('aria-pressed', String(lo[slot] === s.n));
+      if (slot === 1 && s.only1) { b.disabled = true; b.title = '1스킬 칸에만 넣을 수 있어요'; }
+      b.addEventListener('click', () => { const cur = loadoutOf(id); const nw = cur.slice(); if (cur[1 - slot] === s.n) nw[1 - slot] = cur[slot]; nw[slot] = s.n; loadouts[id] = loadoutValid(h, nw[0], nw[1]); savePrefs(); renderLoadout(id); });
+      btns.append(b);
+    }
+    row.append(t, btns); box.append(row);
+  }
+}
+function openDetail(id) {
+  viewing = id; const h = HEROES[id];
+  $('weaponScreen').classList.add('wDetail');
+  $('weaponPortraitName').textContent = h.name;
+  const d = $('weaponDetail'); d.textContent = '';
+  const line = (label, text) => { const p = document.createElement('p'), s = document.createElement('strong'); s.textContent = label; p.append(s, text); return p; };
+  d.append(line('무기', h.wname + ' · ' + attackText(h)), line('패시브', h.p[0] + ' · ' + h.p[1]), line('궁극기', h.ult.name + ' · ' + h.ult.d + (id === 'medium' ? '' : ' (쿨타임 ' + ULT_CD + '초)')), line('체력', h.hp + ' · 대쉬 쿨타임 ' + (h.dashCd ? h.dashCd({ st: {}, b: {} }) : 1.5) + '초'));
+  { /* mastery of this character: rank, bar, points */
+    const m = masteryOf(id), row = document.createElement('div'), nm = document.createElement('b'), bar = document.createElement('span'), fl = document.createElement('i'), num = document.createElement('small');
+    row.className = 'mRow'; row.style.setProperty('--mc', m.col); nm.textContent = m.name; fl.style.width = Math.round(m.into / m.need * 100) + '%'; bar.className = 'mBar'; bar.append(fl); num.textContent = m.top ? m.mp.toLocaleString('en-US') : m.into + ' / ' + m.need;
+    row.append(nm, bar, num); d.prepend(row);
+    const st = achSt(), rec = line('기록', (st.hg[id] | 0) + '판 · ' + (st.hn[id] | 0) + '승 · ' + (st.hk[id] | 0).toLocaleString('en-US') + '킬 · 최고 ' + (st.hb[id] | 0) + '킬'); rec.className = 'mRec'; row.after(rec);      // this character's own numbers (social.js achMatch counts them)
+  }
+  renderLoadout(id);
+  $('weaponLockBtn').textContent = id === chosen ? '확인' : '이 캐릭터로 정하기'; $('weaponLockBtn').disabled = false;
+  $('weaponScreen').scrollTop = 0;
+}
+function closeDetail() { viewing = null; $('weaponScreen').classList.remove('wDetail'); }
+$('weaponSearch').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  for (const el of $('weaponGrid').children) { const h = HEROES[el.dataset.wid]; el.style.display = (!q || (h.name + ' ' + h.wname + ' ' + h.id).toLowerCase().includes(q)) ? '' : 'none'; }
+});
+$('weaponLockBtn').addEventListener('click', () => { chosen = viewing; savePrefs(); markSel(); closeDetail(); showScreen('menuScreen'); });
+$('weaponBackListBtn').addEventListener('click', closeDetail);
+$('weaponBrowseBackBtn').addEventListener('click', () => { closeDetail(); showScreen('menuScreen'); });
+$('goCharBtn').addEventListener('click', () => { showScreen('weaponScreen'); openDetail(chosen); });       // one button: the picked character's skills first, the list one tap away
+
+let mapIdx = 0, mapList = [-1];        // mapList: -1 (random) followed by the maps of the picked mode
+function showMap() {
+  const cvp = $('mapCarouselPreview'), c = cvp.getContext('2d'), mi = mapList[mapIdx], ms = mapList.slice(1);
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cvp.width, cvp.height);
+  if (mi < 0) {
+    ms.forEach((id, k) => { const t = document.createElement('canvas'); t.width = 250; t.height = 170; renderMapPreview(id, t); c.drawImage(t, 0, 0, 250, 170, k * cvp.width / ms.length, 0, cvp.width / ms.length, cvp.height); });
+    c.fillStyle = 'rgba(12,14,19,.55)'; c.fillRect(0, 0, cvp.width, cvp.height);
+    c.fillStyle = '#ffd34d'; c.font = '700 120px Rajdhani, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', cvp.width / 2, cvp.height / 2);
+    $('mapCarouselName').textContent = '무작위'; $('mapCarouselMeta').textContent = '판마다 맵이 무작위로 나옵니다.';
+  } else { const m = MAPS[mi]; renderMapPreview(mi, cvp); $('mapCarouselName').textContent = m.name; $('mapCarouselMeta').textContent = m.desc; }
+  const dots = $('mapDots'); dots.textContent = '';
+  for (let i = 0; i < mapList.length; i++) { const d = document.createElement('i'); if (i === mapIdx) d.className = 'on'; dots.append(d); }
+  const cur = mi === mapChoice;
+  $('mapPickBtn').textContent = cur ? '선택됨' : '이 맵으로 하기'; $('mapPickBtn').disabled = cur;
+}
+$('goMapBtn').addEventListener('click', () => { mapList = [-1, ...modeMaps()]; mapIdx = Math.max(0, mapList.indexOf(mapChoice)); showMap(); showScreen('mapScreen'); });
+$('mapPrevBtn').addEventListener('click', () => { mapIdx = (mapIdx + mapList.length - 1) % mapList.length; showMap(); });
+$('mapNextBtn').addEventListener('click', () => { mapIdx = (mapIdx + 1) % mapList.length; showMap(); });
+$('mapPickBtn').addEventListener('click', () => { mapChoice = mapList[mapIdx]; savePrefs(); setup(false); showScreen('menuScreen'); });
+
+/* mode picker. PC: a row of event cards, tap one to look at it, the button below (or a double click) confirms.
+   touch or small screens: big posters, a tap picks the mode right away. Each card: mode art, headcount, two rules, the mode's current map */
+const MODE_DARK = { team: '#7a1f2a', solo: '#7a5a10', last: '#7a5a10', flag: '#0f5a4b', flag5: '#173f7a', duel: '#47307a' };
+const MODE_ART = { team: 0, solo: 7, last: 7, flag: 4, duel: 1 };      // map drawn behind the figures while the mode's map is random
+const MODE_FFA = ['#4d9dff', '#ff5d5d', '#ffd34d', '#3ddbb4', '#b48cff', '#ff9a3d'];
+const RULE_ICO = {
+  kill: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+  clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+  crown: '<path d="M4 8l4 4 4-7 4 7 4-4-1.5 10h-13z"/>',
+  flag: '<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>',
+  rounds: '<circle cx="5" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="19" cy="12" r="3"/>'
+};
+const mmss = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+function modeRules(m) {
+  const r = [], solo = m.id === 'solo' || m.id === 'last';
+  if (solo) r.push(['crown', '최후 1인']);
+  else if (isFlagMode(m.id) && m.win) r.push(['flag', '깃발 ' + m.win + '점']);
+  else if (m.id === 'duel' && m.win) r.push(['rounds', m.win + '선승']);
+  else if (m.win) r.push(['kill', m.win + '킬']);
+  if (m.time) r.push(['clock', (m.rounds ? '판당 ' : '') + mmss(m.time)]);
+  return r;
+}
+const modeMapCache = new Map();
+function modeMapArt(i) {      // a big drawing of one map, reused by every card
+  if (!modeMapCache.has(i)) { const c = document.createElement('canvas'); c.width = 1000; c.height = 680; renderMapPreview(i, c); modeMapCache.set(i, c); }
+  return modeMapCache.get(i);
+}
+function modeThumb(cv, m, mi) {
+  const w = cv.width = 84, h = cv.height = 56, g = cv.getContext('2d');
+  if (mi >= 0) { g.drawImage(modeMapArt(mi), 0, 0, w, h); return cv; }
+  const ids = modeMapsOf(m);
+  ids.forEach((id, k) => g.drawImage(modeMapArt(id), 240, 0, 520, 680, k * w / ids.length, 0, w / ids.length + 1, h));
+  g.fillStyle = 'rgba(12,14,19,.55)'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#ffd34d'; g.font = '700 38px Rajdhani, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', w / 2, h / 2 + 2);
+  return cv;
+}
+/* the mode's map with stick fighters posed for the mode (cx: where the group stands, 0..1 of the width) */
+function modeScene(cv, m, mi, cx) {
+  const r = cv.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1), w = cv.width = Math.max(1, Math.round(r.width * k)), h = cv.height = Math.max(1, Math.round(r.height * k)), g = cv.getContext('2d');
+  const pool = modeMapsOf(m), ai = mi >= 0 ? mi : pool.includes(MODE_ART[m.id]) ? MODE_ART[m.id] : pool[0], src = modeMapArt(ai), sc = Math.max(w / 1000, h / 680) * 1.3;
+  g.drawImage(src, (w - 1000 * sc) / 2, (h - 680 * sc) / 2, 1000 * sc, 680 * sc);
+  const v = g.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(10,12,18,.15)'); v.addColorStop(1, 'rgba(10,12,18,.55)'); g.fillStyle = v; g.fillRect(0, 0, w, h);
+  const s = Math.min(h / 190, w / 300), x0 = w * cx, base = h * .8, B = TEAM[0], R = TEAM[1];
+  const fig = (id, col, x, y, sz, face, sw) => {
+    if (!HEROES[id]) return;
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y + 2, 16 * sz, 5.6 * sz, 0, 0, 7); g.fill();
+    g.save(); g.translate(x, y); g.scale(sz, sz); drawStick(g, id, col, face < 0 ? Math.PI : 0, 0, sw, 1.3, null); g.restore();
+  };
+  const flag = (x, y, sz, col) => { g.save(); g.translate(x, y); g.scale(sz, sz); g.lineCap = 'round'; g.strokeStyle = '#e8eaf0'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -46); g.stroke(); g.fillStyle = col; g.beginPath(); g.moveTo(0, -46); g.lineTo(30, -38); g.lineTo(0, -28); g.closePath(); g.fill(); g.restore(); };
+  if (m.id === 'solo' || m.id === 'last') {
+    const zr = Math.min(w, h) * .62;
+    g.save(); g.beginPath(); g.rect(0, 0, w, h); g.arc(x0, h * .55, zr, 0, 7, true); g.fillStyle = 'rgba(160,40,90,.35)'; g.fill('evenodd'); g.restore();
+    g.strokeStyle = '#ffd34d'; g.lineWidth = 3 * k; g.setLineDash([10 * k, 7 * k]); g.beginPath(); g.arc(x0, h * .55, zr, 0, 7); g.stroke(); g.setLineDash([]);
+    ['sword', 'pistol', 'magiccard', 'kadas', 'rifle', 'shade'].forEach((id, n) => { const x = x0 + (n - 2.5) * 46 * s, y = base - (n % 2) * 22 * s; fig(id, MODE_FFA[n], x, y, s * .92, x < x0 ? 1 : -1, .3); });
+  } else if (isFlagMode(m.id)) {
+    fig('bow', B, x0 - 110 * s, base - 22 * s, s * .9, 1, .4);
+    fig('sword', B, x0 - 30 * s, base, s * 1.1, 1, .2); flag(x0 - 48 * s, base - 30 * s, s * 1.05, R);
+    fig('rifle', R, x0 + 70 * s, base - 14 * s, s, -1, .5); flag(x0 + 135 * s, base - 30 * s, s * .9, B);
+  } else if (m.id === 'duel') {
+    fig('sword', B, x0 - 62 * s, base, s * 1.25, 1, .6); fig('magiccard', R, x0 + 62 * s, base, s * 1.25, -1, .6);
+    g.save(); g.translate(x0, base - 44 * s); g.globalCompositeOperation = 'lighter';
+    const rg = g.createRadialGradient(0, 0, 0, 0, 0, 30 * s); rg.addColorStop(0, 'rgba(255,240,200,.95)'); rg.addColorStop(1, 'rgba(180,140,255,0)'); g.fillStyle = rg; g.beginPath(); g.arc(0, 0, 30 * s, 0, 7); g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 2 * k; for (let n = 0; n < 8; n++) { const a = n * Math.PI / 4 + .2, l = (n % 2 ? 18 : 26) * s; g.beginPath(); g.moveTo(Math.cos(a) * 8 * s, Math.sin(a) * 8 * s); g.lineTo(Math.cos(a) * l, Math.sin(a) * l); g.stroke(); }
+    g.restore();
+  } else {
+    [['bow', -1.55, -18], ['wizard', -.5, -26], ['sword', -1, 0]].forEach(([id, dx, dy]) => fig(id, B, x0 + dx * 60 * s, base + dy * s, s, 1, .4));
+    [['shotgun', 1.55, -18], ['shuriken', .5, -26], ['harald', 1, 0]].forEach(([id, dx, dy]) => fig(id, R, x0 + dx * 60 * s, base + dy * s, s, -1, .4));
+  }
+}
+const modeTouchLayout = () => touchUi() || innerWidth < 900 || innerHeight < 560;
+function modeMark() {      // which card is being looked at, which mode is picked, and the confirm button
+  for (const b of $('modeGrid').children) {
+    const id = b.dataset.mode; b.setAttribute('aria-pressed', id === modeView ? 'true' : 'false');
+    b.querySelector('.mTick').hidden = id !== modeSel;
+  }
+  const cur = modeView === modeSel;
+  $('modePickBtn').textContent = cur ? '선택됨' : '이 모드로 하기'; $('modePickBtn').disabled = cur;
+}
+function modePick() {
+  if (modeView !== modeSel) {
+    mapByMode[modeSel] = mapChoice; modeSel = modeView;
+    const m = modeCur(), i = mapByMode[m.id]; mapChoice = Number.isInteger(i) && modeMapsOf(m).includes(i) ? i : -1;
+    modeApply(); savePrefs(); setup(false);
+  }
+  showScreen('menuScreen');
+}
+function showModes() {
+  const scr = $('modeScreen'), g = $('modeGrid'), ph = modeTouchLayout(), NS = 'http://www.w3.org/2000/svg';
+  scr.classList.toggle('ph', ph); scr.classList.toggle('pc', !ph); g.textContent = ''; g.classList.toggle('n5', MODE_LIST.length === 5);
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const icon = (d, cls) => { const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); if (cls) s.setAttribute('class', cls); s.innerHTML = d; return s; };
+  const arts = [];
+  for (const m of MODE_LIST) {
+    const ok = modeOk(m), mi = modeMapOf(m), lk = MODE_LOOK[m.id] || ['mi-m-team', '#fff'];
+    const b = el('button', 'modeCard'), inn = el('span', 'mIn'), art = el('canvas', 'mArt'), top = el('span', 'mTop'), ic = el('span', 'mIco solid'), sz = el('span', 'mSz'), rl = el('span', 'mRules'), mp = el('span', 'mMap');
+    b.type = 'button'; b.dataset.mode = m.id; b.style.setProperty('--c', lk[1]); b.style.setProperty('--d', MODE_DARK[m.id] || '#2a2f3c');
+    top.append(modeIcon(ic, m), el('b', 'mN', m.size && m.name.endsWith(' ' + m.size) ? m.name.slice(0, -m.size.length - 1) : m.name));      // the size has its own big label on the card
+    if (m.size) sz.append(el('span', 'mSize', m.size));
+    if (m.teams && m.per) {
+      const p = el('span', 'mPips' + (m.teams * m.per > 6 ? ' many' : '')), dots = (n, col) => { const w = el('b'); for (let j = 0; j < n; j++) { const d = el('i'); d.style.background = col; w.append(d); } return w; };
+      if (m.teams === 2) p.append(dots(m.per, TEAM[0]), el('em', '', 'vs'), dots(m.per, TEAM[1]));
+      else { const w = el('b'); for (let j = 0; j < m.teams * m.per; j++) { const d = el('i'); d.style.background = MODE_FFA[j % MODE_FFA.length]; w.append(d); } p.append(w); }
+      sz.append(p);
+    }
+    for (const [k, t] of modeRules(m)) { const r = el('span', 'mRule'); const s = icon(RULE_ICO[k]); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2.2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); r.append(s, t); rl.append(r); }
+    mp.append(modeThumb(el('canvas'), m, mi), el('span', '', mi < 0 ? '무작위' : MAPS[mi].name));
+    const mark = icon('<use href="#' + lk[0] + '"/>', 'mMark'), tick = el('span', 'mTick'); tick.append(icon('<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>'));
+    inn.append(art, el('span', 'mTint'), mark, top, sz, rl, mp); b.append(inn, tick);
+    b.setAttribute('aria-label', [m.name, m.size, ...modeRules(m).map(r => r[1]), mi < 0 ? '무작위 맵' : MAPS[mi].name].filter(Boolean).join(', '));
+    if (!ok) { b.disabled = true; b.setAttribute('aria-label', m.name + ' (잠김)'); const l = icon('<use href="#mi-m-lock"/>', 'mLock'); b.append(l); }
+    b.addEventListener('click', () => { if (!modeOk(m)) return; modeView = m.id; if ($('modeScreen').classList.contains('ph')) modePick(); else modeMark(); });
+    b.addEventListener('dblclick', () => { if (modeOk(m) && !$('modeScreen').classList.contains('ph')) { modeView = m.id; modePick(); } });
+    g.append(b); arts.push([art, m, mi]);
+  }
+  modeMark();
+  requestAnimationFrame(() => { for (const [cv, m, mi] of arts) modeScene(cv, m, mi, ph ? .72 : .5); });      // after layout, so each picture is drawn at its real size
+}
+let modeResizeT = 0;
+addEventListener('resize', () => { if (!$('modeScreen').classList.contains('active')) return; clearTimeout(modeResizeT); modeResizeT = setTimeout(showModes, 150); });
+$('modeChip').addEventListener('click', () => { modeView = modeSel; showScreen('modeScreen'); showModes(); });
+$('modePickBtn').addEventListener('click', modePick);
+$('modeBackBtn').addEventListener('click', () => showScreen('menuScreen'));
+$('karma').addEventListener('click', () => { showScreen('karmaScreen'); renderKarma(); });
+$('karmaBackBtn').addEventListener('click', () => showScreen('menuScreen'));
+$('quest').addEventListener('click', () => { showScreen('questScreen'); questTab(attOpen() || dqOpen() ? 'd' : wqOpen() ? 'w' : achOpen() ? 'a' : 'd'); });
+$('qTabD').addEventListener('click', () => questTab('d')); $('qTabW').addEventListener('click', () => questTab('w')); $('qTabA').addEventListener('click', () => questTab('a'));
+for (const id of ['acctId', 'acctIcon']) $(id).addEventListener('click', () => { showScreen('profScreen'); renderProfile(); });
+$('profBackBtn').addEventListener('click', () => showScreen('menuScreen'));
+$('questBackBtn').addEventListener('click', () => showScreen('menuScreen'));
+$('mapBackBtn').addEventListener('click', () => showScreen('menuScreen'));
+
+function enterPlay() {
+  { const c = document.getElementById('diceBannerContainer'); if (c) c.textContent = ''; }
+  state = 'play'; feed.textContent = ''; lastHud = '';
+  soloOutAt = 0; soloOutShown = false; $('specBack').hidden = true;
+  mouse.down = false; stickM = stickA = pendingFire = null; wantUlt = wantDash = false; wantSk = [false, false]; pvClear();
+  lobby.hidden = true; cv.classList.remove('inLobby'); showPlayUi(true);
+}
+function startMatch(humans) { setup(true, humans); enterPlay(); }
+/* the best fighter of the match, shown big for a moment before the result (head.html #mvpFx): the best of the winning team (of everyone on a draw), in solo the one left standing. A tap puts it away */
+const mvpVal = f => (f.kos || 0) * 100 + (f.dealt || 0) / (10 * SX) - (f.deaths || 0) * 30;
+function matchMvp(win, draw) {
+  const fs = fighters.filter(f => !f.minion && f.h0); if (fs.length < 2) return null;
+  if (curMode === 'solo') return state === 'play' ? null : fs.find(f => f.team === RD.win) || null;
+  const pool = draw ? fs : fs.filter(f => f.team === (win ? VIEW : 1 - VIEW)), m = pool.length ? pool.reduce((a, b) => mvpVal(b) > mvpVal(a) ? b : a) : null;
+  return m && mvpVal(m) > 0 ? m : null;
+}
+let mvpRun = 0, mvpTimer = 0;
+function mvpFx(win, draw) {
+  const fx = $('mvpFx'), f = matchMvp(win, draw), run = ++mvpRun; clearTimeout(mvpTimer); fx.classList.remove('out'); fx.hidden = !f; if (!f) return;
+  const cvs = fx.querySelector('canvas'), c = cvs.getContext('2d'), wid = f.h0.id, sk = skinOf(f.cos, wid), tint = sk ? COSMETICS[sk].tint : undefined, col = bodyColor(f.cos, f.team === VIEW ? TEAM[0] : TEAM[1]);
+  const nm = fx.querySelector('.mvName'); nm.textContent = f.nick || f.h0.name; nm.style.color = f === player ? '#ffd34d' : '';
+  fx.querySelector('.mvStat').textContent = (f.kos || 0) + '킬 · ' + Math.round(f.dealt || 0).toLocaleString('en-US');
+  const close = () => { if (run !== mvpRun) return; mvpRun++; clearTimeout(mvpTimer); fx.classList.add('out'); mvpTimer = setTimeout(() => { fx.hidden = true; fx.classList.remove('out'); }, 220); };
+  fx.onclick = close; mvpTimer = setTimeout(close, 2400);
+  [523, 659, 784, 1047].forEach((n, i) => setTimeout(() => { try { if (run === mvpRun) sfx(n, .2, 'triangle', .06); } catch (e) {} }, i * 110));
+  (function fr(now) {
+    if (run !== mvpRun) return;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cvs.width, cvs.height); c.translate(cvs.width / 2, cvs.height - 40); c.scale(2.7, 2.7);
+    c.shadowColor = col; c.shadowBlur = 10; c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 5; c.lineCap = 'round'; c.lineJoin = 'round';
+    try { drawWinPose(c, (f.cos && f.cos.pose) || 'pose_cheer', now / 1000, wid, tint); } catch (e) {}
+    requestAnimationFrame(fr);
+  })(performance.now());
+}
+/* result table: every fighter's kills/deaths and damage dealt; the MVP is the best fighter of the winning team (of everyone on a draw) */
+function buildOverStats(win, draw) {
+  const box = $('overStats'); box.textContent = ''; box.classList.remove('noDmg');
+  const fs = fighters.filter(f => !f.minion && f.h0); if (fs.length < 2) return;
+  const val = f => (f.kos || 0) * 100 + (f.dealt || 0) / (10 * SX) - (f.deaths || 0) * 30;
+  const pool = draw ? fs : fs.filter(f => f.team === (win ? VIEW : 1 - VIEW)), mvp = pool.length ? pool.reduce((a, b) => val(b) > val(a) ? b : a) : null;
+  const top = Math.max(1, ...fs.map(f => f.dealt || 0));
+  box.classList.toggle('noDmg', !fs.some(f => f.dealt > 0));
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const head = el('div', 'osHead'); head.append(el('span', '', '이름'), el('span', '', '킬/데스'), el('span', '', '딜량')); box.append(head);
+  const solo = curMode === 'solo', rank = f => f.team === RD.win ? 0 : RD.out.includes(f.team) ? fs.length - RD.out.indexOf(f.team) : 1;      // solo: one list in finishing order
+  for (const team of solo ? [-1] : [VIEW, 1 - VIEW]) {
+    if (!solo && team !== VIEW) box.append(el('div', 'osGap'));
+    for (const f of solo ? fs.slice().sort((a, b) => rank(a) - rank(b)).filter(f => state !== 'play' || RD.out.includes(f.team)) : fs.filter(f => f.team === team).sort((a, b) => val(b) - val(a))) {
+      const r = el('div', 'osRow ' + (f.team === VIEW ? 'b' : 'r') + (f === player ? ' me' : '')), nm = el('span', 'on');
+      if (solo) nm.append(el('span', 'rk', String(fs.slice().sort((a, b) => rank(a) - rank(b)).indexOf(f) + 1)));
+      else if (f === mvp && val(f) > 0) nm.append(el('span', 'mvp', 'MVP'));
+      nm.append(f.nick || f.h0.name); if (f.nick) nm.append(el('small', '', f.h0.name));
+      const dl = el('span', 'od'), bar = el('i'); bar.style.width = Math.round((f.dealt || 0) / top * 100) + '%'; dl.append(bar, el('em', '', String(Math.round(f.dealt || 0))));
+      if (f.taken > 0 || f.healed > 0) r.title = '받은 피해 ' + Math.round(f.taken || 0) + ' · 회복 ' + Math.round(f.healed || 0);
+      r.append(nm, el('span', 'ok', (f.kos || 0) + ' / ' + (f.deaths || 0)), dl); box.append(r);
+    }
+  }
+}
+/* solo (원 레프트): being knocked out ends the match for that player right away as a loss. A host with other people in the room only gets the result screen laid over the match, which keeps running for them until it is really over */
+let soloOutAt = 0, soloOutShown = false;
+function soloOutCheck() {
+  if (curMode !== 'solo' || state !== 'play' || !player || !player.dead || soloOutShown) { if (!player || !player.dead) soloOutAt = 0; return; }
+  if (!soloOutAt) soloOutAt = performance.now();
+  if (performance.now() - soloOutAt < 1400) return;      // long enough to see what happened
+  if (fighters.filter(f => !f.dead).length < 2) return;      // the match is ending anyway
+  endGame(true);      // the match goes on (it can be watched): only this player's result is shown
+}
+/* watching on after being knocked out: the result screen is put away, the camera follows the ones still alive (render), a small button brings the result back */
+function soloWatch(on) { lobby.hidden = on; cv.classList.toggle('inLobby', !on); $('specBack').hidden = !on; if (!on) showScreen('overScreen'); }
+function endGame(keepRunning) {
+  if (keepRunning !== true) { state = 'over'; if (NET.role === 'guest' && NET.stats) applyMatchStats(NET.stats); hostEnd(); }
+  if (soloOutShown) {      // this player already got the result screen (and the pay) when knocked out: now the match is really over, so the whole table is known
+    showPlayUi(false); buildOverStats(false, false); $('specBtn').hidden = true; soloWatch(false); mvpFx(false, false); return;
+  }
+  if (curMode === 'solo' && player && player.dead) soloOutShown = true;
+  showPlayUi(false);
+  const oc = modeOutcome(), solo = curMode === 'solo', mine = oc.a, theirs = oc.b;
+  const win = oc.win, draw = oc.draw, rt = $('resultText');
+  rt.textContent = draw ? '무승부' : win ? '승리' : '패배';
+  document.querySelector('#overScreen .final').classList.toggle('solo', solo);
+  rt.className = draw ? 'draw' : win ? 'win' : 'lose';
+  $('fb').textContent = solo ? oc.place + '등' : mine; $('fr').textContent = theirs;
+  $('mine').textContent = player ? MAPS[curMap].name + ' · ' + player.h0.name + ' · ' + player.kos + '킬 ' + player.deaths + '데스' : MAPS[curMap].name;
+  buildOverStats(win, draw);
+  { /* what the match pays (social.js matchPay): gold, karma, mastery points for the character played, player xp */
+    const pay = player ? matchPay({ mode: curMode, win, draw, kills: player.kos || 0, place: oc.place }) : null, hid = player ? player.h0.id : null;
+    if (pay) { const sk = streakStep(win, draw, solo ? oc.place : 0); pay.karma += sk.karma; pay.gold = Math.round(pay.gold * sk.gm); }
+    $('goldGain').hidden = !pay;
+    if (pay) {
+      COS.gold += pay.gold; COS.karma += pay.karma; COS.xp += pay.xp; addMp(hid, pay.mp); dqMatch({ mode: curMode, win, kills: player.kos || 0, place: solo ? oc.place : 0, hero: hid, dealt: player.dealt || 0 }); achMatch({ mode: curMode, win, kills: player.kos || 0, deaths: player.deaths || 0, hero: hid, n: fighters.length }); saveCos(); goldUi();
+      $('goldGainN').textContent = '+' + pay.gold; $('karmaGain').hidden = !pay.karma; $('karmaGainN').textContent = '+' + pay.karma; $('mpGainN').textContent = '+' + pay.mp; $('xpGainN').textContent = '+' + pay.xp;
+      $('mpGain').style.color = masteryOf(hid).col;
+    }
+  }
+  $('specBtn').hidden = !(soloOutShown && state === 'play'); $('specBack').hidden = true;
+  lobby.hidden = false; cv.classList.add('inLobby'); showScreen('overScreen');
+  emoteWheel(false); chatOpen(false);
+  winScreen(win, draw); mvpFx(win, draw);
+}
+function toMenu() { mvpRun++; $('mvpFx').hidden = true; netReset(); VIEW = 0; state = 'menu'; setup(false); showPlayUi(false); lobby.hidden = false; cv.classList.add('inLobby'); showScreen('menuScreen'); }
+$('startBtn').addEventListener('click', startOnline);
+$('againBtn').addEventListener('click', () => { netReset(); if (state !== 'menu') { VIEW = 0; state = 'menu'; setup(false); } startOnline(); });
+$('lobbyBtn').addEventListener('click', toMenu);
+$('specBtn').addEventListener('click', () => { if (state === 'play' && soloOutShown) soloWatch(true); });
+$('specBack').addEventListener('click', () => soloWatch(false));
+$('roomCancelBtn').addEventListener('click', () => { netReset(); showScreen('menuScreen'); });
+$('goCosBtn').addEventListener('click', () => { showScreen('cosScreen'); renderCos(); });
+$('cosBackBtn').addEventListener('click', () => showScreen('menuScreen'));
+$('acctBtn').addEventListener('click', () => { const A = window.FFAuth; if (!A) return; try { if (PROF.guest) A.openLogin(); else A.openProfile(); } catch (e) {} });
+tapBtnUi($('emoteBtn'), () => emoteWheel());
+tapBtnUi($('chatBtn'), () => chatOpen(true));
+$('chatSend').addEventListener('click', () => { sendChat($('chatInput').value); chatOpen(false); });
+$('emoteWheel').addEventListener('pointerdown', e => e.stopPropagation());
+
+/* ---------- input ---------- */
+addEventListener('keydown', e => {
+  if (state !== 'play') return;
+  if (e.target && e.target.id === 'chatInput') {
+    if (e.key === 'Enter') { if (!e.isComposing) { sendChat(e.target.value); chatOpen(false); } e.preventDefault(); }
+    else if (e.key === 'Escape') chatOpen(false);
+    return;
+  }
+  if (e.code === 'Enter' || e.code === 'NumpadEnter') { chatOpen(true); e.preventDefault(); return; }
+  if (e.code === 'KeyV' && !e.repeat) { emoteWheel(); return; }
+  const dg = /^Digit([1-8])$/.exec(e.code); if (dg && !$('emoteWheel').hidden) { const l = COS.emo.length ? COS.emo : [0, 1, 2, 3, 4, 5, 6, 7], i = l[+dg[1] - 1]; if (i != null) wantEmote(i); emoteWheel(false); return; }
+  if (e.code === 'Escape') { pvCancelAll(); return; }
+  if (PV_KEYS[e.code]) { if (e.code === 'Space') e.preventDefault(); if (!e.repeat) pvKeyDown(e.code); return; }      // press = show the picture, release = fire
+  keys[e.code] = true;
+  if (e.repeat) return;
+  if (e.code.startsWith('Arrow')) e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.code] = false; pvKeyUp(e.code); });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; pvCancelAll(); for (const c in PV.codes) pvKeyUp(c); });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+function setStick(s, e) { const k = s === stickA ? SET.aim / 100 : 1; let dx = (e.clientX - s.ox) * k / 48, dy = (e.clientY - s.oy) * k / 48; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } s.dx = dx; s.dy = dy; }
+cv.addEventListener('pointerdown', e => {
+  if (state !== 'play') return;
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  if (e.pointerType === 'touch') {
+    touchMode = true;
+    const atk = e.clientX >= W / 2, hm = stickHome(atk), grab = Math.hypot(e.clientX - hm.x, e.clientY - hm.y) < STICK_R * 1.5;      // a touch on or near the drawn stick uses its centre; anywhere else on that half the stick comes to the thumb
+    const s = { id: e.pointerId, ox: grab ? hm.x : e.clientX, oy: grab ? hm.y : e.clientY, dx: 0, dy: 0, sx: e.clientX, sy: e.clientY, t0: performance.now() };
+    if (!document.body.classList.contains('touchUi')) touchUiSync();
+    if (!atk) { if (!stickM) { stickM = s; if (grab) setStick(s, e); } } else if (!stickA) stickA = s;      // the attack stick does not aim until the thumb actually moves, so an off-centre tap stays an auto-aim shot
+  } else {
+    touchMode = false; mouse.x = e.clientX; mouse.y = e.clientY;
+    if (e.button === 0) { mouse.down = true; mouseRel = false; } else if (e.button === 2) { if (mouse.down) { mouse.down = false; mouseRel = false; } else if (pvAny()) pvCancelAll(); else wantUlt = true; }      // right click while aiming a basic attack cancels it
+  }
+});
+cv.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch') {
+    if (stickM && stickM.id === e.pointerId) setStick(stickM, e);
+    else if (stickA && stickA.id === e.pointerId) { if (!stickA.moved && Math.hypot(e.clientX - stickA.sx, e.clientY - stickA.sy) < 12) return; stickA.moved = true; setStick(stickA, e); }
+  } else { mouse.x = e.clientX; mouse.y = e.clientY; if ((e.buttons & 2) && mouse.down) { mouse.down = false; mouseRel = false; } }      // right button pressed while aiming: browsers report it as a move, cancel the shot
+});
+function pointerEnd(e) {
+  if (e.pointerType === 'touch') {
+    if (stickM && stickM.id === e.pointerId) stickM = null;
+    else if (stickA && stickA.id === e.pointerId) {
+      const l = Math.hypot(stickA.dx, stickA.dy);
+      const tap = Math.hypot(e.clientX - stickA.sx, e.clientY - stickA.sy) < 12 && performance.now() - stickA.t0 < 300;      // a quick tap anywhere on the stick, even off its centre, is still the auto-aim shot
+      if (state === 'play' && e.type === 'pointerup') pendingFire = l > .3 && !tap ? { ang: Math.atan2(stickA.dy, stickA.dx), len: l } : { auto: true };      // len: how far a bomb goes (engine readLocal)
+      stickA = null;
+    }
+  } else if (e.button === 0 || e.type === 'pointercancel') { if (mouse.down && e.type === 'pointerup' && e.button === 0 && state === 'play') mouseRel = true; mouse.down = false; }
+}
+cv.addEventListener('pointerup', pointerEnd); cv.addEventListener('pointercancel', pointerEnd);
+const tapBtn = (b, fn) => b.addEventListener('pointerdown', e => { e.preventDefault(); if (e.pointerType === 'touch') touchMode = true; fn(); });
+for (const [b, t] of [[ultBtn, ['u']], [dashBtn, ['d']], [skBtn[0], ['s', 0]], [skBtn[1], ['s', 1]]]) {
+  b.addEventListener('pointerdown', e => { e.preventDefault(); if (e.pointerType === 'touch') touchMode = true; pvTouchStart(t, b, e); });
+  b.addEventListener('pointermove', e => { const p = PV.touch, k = SET.aim / 100; if (p && k !== 1 && p.id === e.pointerId) pvTouchMove({ pointerId: e.pointerId, clientX: p.ox + (e.clientX - p.ox) * k, clientY: p.oy + (e.clientY - p.oy) * k }); else pvTouchMove(e); }); b.addEventListener('pointerup', pvTouchEnd); b.addEventListener('pointercancel', pvTouchEnd);
+}
+soundBtn.addEventListener('click', () => { muted = !muted; soundBtn.textContent = muted ? '소리 끔' : '소리 켬'; });
+
+readSafe(); touchUiSync();
+/* ---------- loop ---------- */
+/* mobile: when a phone can not keep up (frames slower than ~45 a second over 2 s of play) the canvas goes one step down in pixel ratio (1.25 > 1 > .8);
+   after about 10 s of smooth play it goes one step back up */
+const RS_STEPS = [1.25, 1, .8];
+let rsT0 = 0, rsN = 0, rsLast = 0, rsGood = 0;
+function rsWatch(now) {
+  if (state !== 'play' || !mobileMode() || now - rsLast > 250) { rsT0 = now; rsN = 0; rsLast = now; return; }      // (a pause, a hidden tab or the lobby does not count)
+  rsLast = now; rsN++;
+  const el = now - rsT0; if (el < 2000) return;
+  const ms = el / rsN, i = Math.max(0, RS_STEPS.indexOf(RSCALE)); rsT0 = now; rsN = 0;
+  if (ms > 22 && i < RS_STEPS.length - 1) { RSCALE = RS_STEPS[i + 1]; rsGood = 0; resize(); }
+  else if (ms < 18 && i > 0) { if (++rsGood >= 5) { RSCALE = RS_STEPS[i - 1]; rsGood = 0; resize(); } }
+  else rsGood = 0;
+}
+let last = performance.now(), stillAt = 0, stillW = '';
+function frame(now) {
+  lastFrameAt = performance.now();
+  rsWatch(now);
+  const dt = Math.min(.033, (now - last) / 1000); last = now;
+  const still = state === 'menu' && !DED && mobileMode();      // mobile: the match behind the lobby stands still (drawn again once a second), so the lobby costs a phone almost nothing
+  if (NET.role === 'guest' && state === 'play') { if (dt > 0) guestStep(dt); }
+  else if (state !== 'over' && dt > 0 && !(performance.now() < hitStopUntil) && !still) step(dt);
+  netTick(dt);
+  if (DED) { requestAnimationFrame(frame); return; }      // a dedicated host (net.js) only runs the match: nothing is drawn
+  if (state === 'play') updateHud();
+  if (!still || now - stillAt > 1000 || stillW !== cv.width + 'x' + cv.height) { render(); stillAt = now; stillW = cv.width + 'x' + cv.height; }
+  if (!lobby.hidden) {
+    if ($('menuScreen').classList.contains('active')) drawPortrait($('lobbyCharCanvas'), chosen, true);
+    else if (viewing) drawPortrait($('weaponPortraitCanvas'), viewing, true);
+  }
+  requestAnimationFrame(frame);
+}
+/* a host whose tab is in the background still has to run the match for the others: timers keep it going (throttled, so it catches up in steps) */
+let bgLast = performance.now(), lastFrameAt = performance.now();
+setInterval(() => {
+  const now = performance.now(), el = Math.min(1, (now - bgLast) / 1000); bgLast = now;
+  if (NET.role !== 'host' || now - lastFrameAt < 250) return;      // the page stopped drawing (hidden tab, minimised window): keep the match going
+  for (let t = el; t > 0; t -= .033) { if (state === 'play') step(Math.min(.033, t)); netTick(Math.min(.033, t)); }
+}, 50);
+addEventListener('beforeunload', () => netReset());
+buildChars(); updatePick(); setup(false); loadAccount(); if (achScan()) saveCos(); setTimeout(() => achSync(true), 2500);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => lobbyCharPlace());
+setTimeout(lobbyCharPlace, 60);
+for (let i = 0; i < 90; i++) step(.033);
+requestAnimationFrame(frame);
+window.__arena = { modes: MODE_LIST, ACHS, achMatch, achScan, achSt, renderAch, questTab, setAchRates(r) { achRates = r; }, dqList, dqMatch, dqState, renderQuests, wqList, wqState, attSt, attTake, dealIds, cosPrice, TITLES, renderProfile, renderCos, rewardFx, matchMvp, endGame, goldUi, matchPay, masteryOf, levelOf, KARMA_ROAD, MASTERY, giveReward, COSMETICS, skinPrice, get COS() { return COS; }, get state() { return state; }, get score() { return score; }, get player() { return player; }, get fighters() { return fighters; }, step, MAPS, ROSTER, HEROES, useSkill, useUlt, render,
+  setChar(id) { chosen = id; }, setMap(i) { mapChoice = i; }, auto(v) { AUTO = v; }, nearest, angTo, get NET() { return NET; }, get VIEW() { return VIEW; }, get PV() { return { sk: PV.sk, ult: PV.ult, dash: PV.dash }; }, get bullets() { return bullets; }, offline() { netReset(); startMatch(null); } };
+})();
+</script>

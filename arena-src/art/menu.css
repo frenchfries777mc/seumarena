@@ -1,0 +1,19 @@
+  /* lobby menu buttons: slanted plates with the two team colours on the sides (blue left, red right) */
+  #menuScreen .menu-float-btn{
+    position:relative; display:flex; align-items:center; justify-content:center; gap:10px;
+    min-height:52px; margin-bottom:14px; padding:0 22px; border:0; border-radius:3px; overflow:visible;
+    font:400 20px 'Black Han Sans','IBM Plex Sans KR',sans-serif; font-weight:400; letter-spacing:.06em; color:#fff; text-shadow:0 2px 0 rgba(0,0,0,.35);
+    background:linear-gradient(100deg,var(--blue) 0 12px,#1c2230 12px calc(100% - 12px),var(--red) calc(100% - 12px));
+    box-shadow:0 5px 12px rgba(0,0,0,.45); transform:skewX(-12deg);
+    transition:transform .12s ease, filter .12s ease;
+  }
+  #menuScreen .menu-float-btn > *{ transform:skewX(12deg); }
+  #menuScreen .menu-float-btn .mi{ width:20px; height:20px; flex:none; }
+  #menuScreen .menu-float-btn.go{
+    min-height:60px; font-size:24px;
+    background:linear-gradient(100deg,var(--blue),#8a5cf0 52%,var(--red));
+  }
+  #menuScreen .menu-float-btn:hover{ transform:skewX(-12deg) translateX(-6px); filter:brightness(1.18); }
+  #menuScreen .menu-float-btn:active{ transform:skewX(-12deg) translateX(-2px) scale(.98); }
+  #menuScreen .menu-float-btn:focus-visible{ outline:2px solid #fff; outline-offset:3px; }
+  @media (prefers-reduced-motion: reduce){ #menuScreen .menu-float-btn{ transition:none; } }
