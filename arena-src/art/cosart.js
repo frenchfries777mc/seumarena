@@ -503,6 +503,7 @@ function drawItemPreview(cv,id,nowMs){
     if(it.char==='shade'){ c.save(); c.lineWidth=3; c.beginPath(); c.moveTo(40,62); c.lineTo(50,70); c.stroke(); c.translate(50,70); c.scale(0.5,0.5); drawHeldWeapon(c,it.char,0.5,-0.866,0,0,0,it.concept); c.restore(); }
     if(it.fx) drawSkinFx(c,(it.lux>=4?'sparkle':it.fx),(it.lux>=4?auroraHex(nowT/1000*0.9,1):it.tint),40,50,it.lux?13:10,nowT);
     if(it.lux){ c.save(); c.translate(40,79); c.scale(0.55,0.55); drawSkinLux(c,it.lux,it.tint,nowT,id.length,'front'); c.restore(); }   // (and in front of it)
+    if(it.guild && typeof gsPreviewOver==='function') gsPreviewOver(c,id);      // guild shop skins: shield / flags (gshop.js)
     c.restore();
   } else if(it.cat==='bcol'){
     const col=bodyShineColor(id, nowT, 0);
