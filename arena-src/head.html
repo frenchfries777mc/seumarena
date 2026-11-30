@@ -1412,6 +1412,34 @@ body #topRight > #ptBtn{order:4!important}body #topRight > #quest{order:5!import
 #prBar .prT i{font-style:normal;background:#3fe0c8;color:#0d1f1c;border-radius:8px;padding:3px 8px;font-size:13px}
 #prBar .prEx{height:40px;border-radius:12px;border:1px solid #7a3a3a;background:rgba(20,22,28,.85);color:#ff9a9a;font:700 14px 'IBM Plex Sans KR',sans-serif;display:flex;align-items:center;gap:6px;padding:0 12px;cursor:pointer}
 @media (max-height:520px){#prBar{top:calc(env(safe-area-inset-top,0px) + 8px);gap:6px}#prBar .prT,#prBar .prEx{height:34px;font-size:13px;padding:0 9px}#prBar .prT{padding-left:5px}}
+
+/* 모드 선택창 D안 (modesel.js) */
+#modeScreen.dsel{padding:0!important;background:#0e0a1c!important;border:0!important;border-radius:0!important;position:fixed!important;inset:0!important;width:auto!important;height:auto!important;min-height:0!important;margin:0!important;transform:none!important;z-index:5;max-height:none!important}
+#modeScreen.dsel #modeReset{background:rgba(14,10,28,.75);border-radius:999px;padding:6px 14px;color:#e6dcff;margin-left:auto}
+#modeScreen.dsel .msHead{position:absolute;z-index:3;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 14px) max(20px,env(safe-area-inset-right,0px)) 0 max(20px,env(safe-area-inset-left,0px))}
+#modeScreen.dsel .msFoot{display:none}
+#modeScreen.dsel #modeGrid{position:absolute;inset:0;display:block;padding:0}
+.msdHero{position:absolute;inset:0;width:100%;height:100%;display:block}
+.msdShade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(14,10,28,.92) 0,rgba(14,10,28,.55) 45%,rgba(14,10,28,0) 70%),linear-gradient(0deg,rgba(14,10,28,.85),transparent 40%)}
+.msdTxt{position:absolute;z-index:2;left:max(40px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 46px);width:44%;display:flex;flex-direction:column;align-items:flex-start;gap:12px;font-family:'IBM Plex Sans KR',sans-serif}
+.msdName{font:400 64px/1 'Black Han Sans','IBM Plex Sans KR',sans-serif;letter-spacing:.02em}
+.msdDesc{font-size:18px;color:#e6dcff;font-weight:600}
+.msdRules{display:flex;gap:8px;flex-wrap:wrap}
+.msdChip{display:inline-flex;align-items:center;white-space:nowrap;border-radius:999px;padding:5px 12px;font:700 13px 'IBM Plex Sans KR',sans-serif;background:rgba(255,255,255,.14);color:#fbf3e4}
+.msdChip.op{background:#3fe0c5;color:#10302b}.msdChip.ev{background:#e8892e;color:#2a1405}.msdChip.rk{background:#a68cff;color:#1d1440}
+.msdTxt #modePickBtn{width:70%;height:58px;border-radius:14px;font:900 22px 'IBM Plex Sans KR',sans-serif;background:#3fe0c5;color:#0f2a26;clip-path:none;transform:none;margin:0}
+.msdTxt #modePickBtn:disabled{opacity:.55}
+.msdRail{position:absolute;z-index:2;right:max(22px,env(safe-area-inset-right,0px));top:76px;bottom:22px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.msdIt{display:flex;align-items:center;justify-content:flex-end;gap:10px;background:none;border:0;padding:0;cursor:pointer;color:#fff;font:800 14px 'IBM Plex Sans KR',sans-serif}
+.msdIt span{opacity:.75;text-shadow:0 2px 4px #000;white-space:nowrap}
+.msdIt canvas{width:56px;height:56px;border-radius:16px;display:block;box-shadow:0 0 0 3px var(--c);transition:width .15s,height .15s}
+.msdIt.sel span{opacity:1;font-size:16px}.msdIt.sel canvas{width:72px;height:72px;box-shadow:0 0 0 5px #3fe0c5}
+.msdIt:hover span{opacity:1}
+@media (max-height:520px){
+ .msdTxt{left:max(20px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 16px);gap:6px}.msdName{font-size:36px}.msdDesc{font-size:12px}.msdChip{font-size:11px;padding:3px 8px}
+ .msdTxt #modePickBtn{height:44px;font-size:17px}
+ .msdRail{right:max(12px,env(safe-area-inset-right,0px));top:48px;bottom:8px;gap:4px}.msdIt{font-size:10px;gap:6px}.msdIt canvas{width:34px;height:34px;border-radius:10px}.msdIt.sel canvas{width:42px;height:42px}.msdIt.sel span{font-size:11px}
+}
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1639,7 +1667,7 @@ body #topRight > #ptBtn{order:4!important}body #topRight > #quest{order:5!import
     <canvas id="winCanvas" width="520" height="190"></canvas>
     <div class="final"><span class="b" id="fb">0</span><span>:</span><span class="r" id="fr">0</span><span id="fq"></span></div>
     <p id="mine"></p>
-    <p id="goldGain" hidden><span id="karmaGain"><svg aria-hidden="true"><use href="#mi-karma"/></svg><b id="karmaGainN"></b></span><span><i class="coin"></i><b id="goldGainN"></b></span><span id="tlGain" hidden><i class="ic-leg"></i><b id="tlGainN">+0</b></span><span id="crGain" hidden><i class="ic-cr"></i><b>+3</b></span><span id="mpGain"><i class="rwI ic-xpC"></i><b id="mpGainN"></b></span><span id="xpGain"><i class="rwI ic-xpP"></i><b id="xpGainN"></b></span><span id="streakGain" hidden></span></p>
+    <p id="goldGain" hidden><span id="karmaGain"><svg aria-hidden="true"><use href="#mi-karma"/></svg><b id="karmaGainN"></b></span><span><i class="coin"></i><b id="goldGainN"></b></span><span id="gcGain" hidden><i class="gcoin"></i><b></b></span><span id="tlGain" hidden><i class="ic-leg"></i><b id="tlGainN">+0</b></span><span id="crGain" hidden><i class="ic-cr"></i><b>+3</b></span><span id="mpGain"><i class="rwI ic-xpC"></i><b id="mpGainN"></b></span><span id="xpGain"><i class="rwI ic-xpP"></i><b id="xpGainN"></b></span><span id="streakGain" hidden></span></p>
     <div id="mpCard" hidden><canvas id="mpLogo" width="128" height="128"></canvas><div class="mpI"><small id="mpHero"></small><b id="mpRank"></b><div class="mpBar"><i id="mpOld"></i><i id="mpNew"></i></div></div><b id="mpCardN"></b><p id="mpUp" hidden></p></div>
     <div id="overStats"></div>
     <button class="btn-primary btn-full" id="againBtn" type="button">다시 하기</button>
