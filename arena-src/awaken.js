@@ -5,7 +5,8 @@
      - each hero's CONDITION  -> AW_COND below. Every row is a TEMP placeholder (damage dealt) so that the frame can be seen at all.
      - each hero's BOOST      -> AW_BOOST below. Every row is EMPTY on purpose: for now an awakened hero only LOOKS awakened.
    engine.js hooks: damage() -> awGain, kill() -> awGain 'ko', step() -> awStep, respawn() clears. tail.js: drawFighter0 -> awCol / awDraw, frame() -> awHud. */
-const AWAKE_SEC = 8;      // user 2026-11-25: 5 s + 3 s. One place to change.
+const AWAKE_SEC = 10;      // user 2026-11-25: 5 s + 3 s; 2026-11-29: +2 s (TEMP). One place to change.
+const AW_CHG = 2;      // user 2026-11-29: while awakened, skill + ult cooldowns tick 2x (TEMP)
 const AW_GOLDS = ['#ffd34d', '#ffb020', '#fff2b0', '#ffc21a'];
 function awGold(c) { if (typeof c !== 'string') return c; let h = 0; for (let i = 0; i < c.length; i++) h = (h * 31 + c.charCodeAt(i)) | 0; return AW_GOLDS[Math.abs(h) % 4]; }      // every effect colour made by an awakened fighter turns gold (user 2026-11-25)
 const AW_PREVIEW = true;      // true: every hero uses AW_COND so the frame can be tried. false: only heroes with a decided row awaken.
@@ -41,11 +42,11 @@ AW_BOOST.magiccard = {
   shot(f, o) {
     if (o.skill) { if (o.shape === 'redball') { const R = 155 * 1.4; o.splash = R; o.onBoom = (x, y) => { fxPlay('rose', Math.round(x), Math.round(y), R); awPetals(f, x, y, R); }; } return o; }      // 궁극기: blast radius x1.4 (TEMP) + petals
     if (f.st.flower) { o.count = 5; o.fan = .6; o.pierce = 1; return o; }      // 4 꽃 마술: 5 flowers (it already threw 3), pierce 1 (TEMP)
-    o.count = 5; o.fan = (f.h.fan || .3) * 2; return o;      // 일반 공격: 5 cards, same gap between cards as the 3-card fan (user)
+    o.count = f.st.c4 ? 4 : 5; o.fan = (f.h.fan || .3) * (o.count - 1) / 2; return o;      // 일반 공격: 5 cards, same gap between cards as the 3-card fan (user)
   },
   run(f, i, def) {
-    if (def.n === 1) { const got = new Map(); seq(f, 5, .16, () => emit(f, f.aim, { skill: 1, skin: 1, count: 3, fan: .45, dmg: 8, onHit: e => { const n = (got.get(e) || 0) + 1; got.set(e, n); if (n === 8) { buff(e, 'stun', .8); fxAt(e, 'combo'); } } })); return true; }      // 1: 3-card fan x 5 volleys (user); stun at 8 cards on one enemy (TEMP)
-    if (def.n === 5) { seq(f, 5, .15, () => emit(f, f.aim)); return true; }      // 5: 5 volleys instead of 3, .15 s apart instead of .25 (TEMP)
+    if (def.n === 1) { const got = new Map(); seq(f, 3, .16, () => emit(f, f.aim, { skill: 1, skin: 1, count: 3, fan: .45, dmg: 8, onHit: e => { const n = (got.get(e) || 0) + 1; got.set(e, n); if (n === 8) { buff(e, 'stun', .8); fxAt(e, 'combo'); } } })); return true; }      // 1: 3-card fan x 3 volleys (user 2026-11-29, was x 5); stun at 8 cards on one enemy (TEMP)
+    if (def.n === 5) { f.st.c4 = 1; seq(f, 4, .15, () => emit(f, f.aim)); later(.15 * 4 + .05, () => { f.st.c4 = 0; }, f); return true; }      // 5: 4 cards x 4 volleys (user 2026-11-29), .15 s apart instead of .25 (TEMP)
   },
   dove(f, e) { withSrc('각성: 비둘기 변신', () => { damage(e, 30, f, {}); knock(e, f.x, f.y, 320); buff(e, 'stun', 1.4); }); },      // 2: damage + knockback + stun (user; numbers TEMP)
   sk(f, i, ang, def) {
