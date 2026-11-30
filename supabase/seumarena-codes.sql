@@ -50,21 +50,7 @@ end $$;
 revoke all on function public.seumarena_redeem(text) from public, anon;
 grant execute on function public.seumarena_redeem(text) to authenticated;
 
--- 4) 코드 12개: 코인 500 + 에픽상자 3개, 코드마다 딱 1명만
-insert into public.seumarena_codes(code, rewards, max_uses) values
-  ('4UQAKL', '[["g",500],["ebox",3]]', 1),
-  ('4ZKBFN', '[["g",500],["ebox",3]]', 1),
-  ('8SCSHA', '[["g",500],["ebox",3]]', 1),
-  ('AZPDS8', '[["g",500],["ebox",3]]', 1),
-  ('DCKM92', '[["g",500],["ebox",3]]', 1),
-  ('DSFVAM', '[["g",500],["ebox",3]]', 1),
-  ('EMYDVM', '[["g",500],["ebox",3]]', 1),
-  ('EVMVCA', '[["g",500],["ebox",3]]', 1),
-  ('HVATZ7', '[["g",500],["ebox",3]]', 1),
-  ('M47DU2', '[["g",500],["ebox",3]]', 1),
-  ('RZ6Q6X', '[["g",500],["ebox",3]]', 1),
-  ('VXQ59L', '[["g",500],["ebox",3]]', 1)
-on conflict (code) do nothing;
+-- 4) 실제 코드 값은 공개 저장소에 두지 않음 (SQL Editor에서 직접 추가)
 
 -- 코드 더 만들기: insert into public.seumarena_codes(code, rewards, max_uses) values ('ABC123', '[["g",500]]', 100);
 -- 사용 현황: select code, uses, max_uses from public.seumarena_codes;
