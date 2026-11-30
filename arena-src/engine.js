@@ -982,7 +982,7 @@ function moveSpeed(f) { const h = f.h; return SPEED * V(f, 'haste', 1) * V(f, 's
 function updateFighter(f, dt) {
   if (f.dead) { if (!modeNow().respawn && !(curMode === 'duo' && f.respawnT > 0)) return; f.respawnT -= dt; if (f.respawnT <= 0) respawn(f); return; }
   const h = f.h;
-  f.inv = Math.max(0, f.inv - dt); f.fireCd -= dt; f.ucd -= dt; f.dcd -= dt; f.scd[0] -= dt; f.scd[1] -= dt; f.tapT -= dt;
+  f.inv = Math.max(0, f.inv - dt); f.fireCd -= dt; { const aw = f.awT > 0 ? AW_CHG : 1; f.ucd -= dt * aw; f.scd[0] -= dt * aw; f.scd[1] -= dt * aw; } f.dcd -= dt; f.tapT -= dt;
   f.swing = Math.max(0, f.swing - dt); f.spin = Math.max(0, f.spin - dt);
   for (const k of Object.keys(f.b)) { const o = f.b[k]; if (o && o.t > 0) { o.t -= dt; if (o.t <= 0 && o.end) withSrc(o.src, () => o.end(f)); if (f.dead) return; } }       // an end() can kill the fighter (kill() swaps f.b for a fresh {}): do not read the old keys from the new object
   while (f.recent.length && time - f.recent[0][0] > 3) f.recent.shift();
@@ -1252,10 +1252,7 @@ function flagStep(dt) {
 function flagGoal(f) {
   if (!isFlagMode(curMode) || FLAGS.length !== 2 || f.dead || B(f, 'charm')) return null;
   const mine = FLAGS[f.team], theirs = FLAGS[1 - f.team], me = fighters.indexOf(f), bd = f.ai.bd || 1e9;
-  if (theirs.by === me) {       // carrying: go home; if our own flag is away (we can't score) go get it back instead of standing on the base
-    if (mine.home) return pathTo(f, mine.hx, mine.hy);
-    const c = mine.by >= 0 ? fighters[mine.by] : null; return c ? pathTo(f, c.x, c.y) : pathTo(f, mine.x, mine.y);
-  }
+  if (theirs.by === me) return pathTo(f, mine.hx, mine.hy);       // carrying: straight home to score (user 2026-11-28: scoring does not need our own flag at home, same as players)
   if (bd < 6 * T) return null;
   if (mine.by >= 0) { const c = fighters[mine.by]; return c ? pathTo(f, c.x, c.y) : null; }
   if (!mine.home && Math.hypot(mine.x - f.x, mine.y - f.y) < 9 * T) return pathTo(f, mine.x, mine.y);
