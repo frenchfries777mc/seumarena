@@ -13,6 +13,7 @@ function drawStick(c, id, col, ang, walk, swing, t, cos) {
   c.save();
   if (lux >= 3) { c.save(); try { drawSkinLux(c, lux, tint, now, 7, 'back'); } catch (e) { quietErr(e); } c.restore(); }
   if (cp === 'tk') { c.save(); try { tkBack(c, id, now / 1000, face, TK_DRAW_AW); } catch (e) { quietErr(e); } c.restore(); }
+  if (it && it.guild) { try { gsFighterMark(c, sid, cos, 'back', face); } catch (e) { quietErr(e); } }      // guild skins (gshop.js)
   if (spec) { try { const mo = skinMotion(sid, now / 1000); c.translate(mo.dx, mo.dy); c.rotate(mo.rot); } catch (e) { quietErr(e); } }
   const body = () => { c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 5; c.lineCap = 'round'; c.lineJoin = 'round'; };
   body();
@@ -33,6 +34,7 @@ function drawStick(c, id, col, ang, walk, swing, t, cos) {
     body(); c.globalAlpha *= .82; c.beginPath(); c.moveTo(ox, SH + 7); c.lineTo(bx, by); c.stroke(); c.globalAlpha /= .82; drawHeldWeapon(c, id, ax, ay, bx, by, swing, cp); } catch (e) { quietErr(e); } c.restore(); }
   if (cp === 'tk' && (id === 'herbal' || id === 'shieldman' || id === 'gardener')) { c.save(); try { tkPersona(c, id, 0, HEADCY, HEADR, SH); tkHeld(c, id, ax, ay, hx, hy, swing); } catch (e) { quietErr(e); } c.restore(); } else {
   c.save(); try { if (id === 'herbal' && typeof drawHerbal === 'function') drawHerbal(c, { face, ax, ay, hx, hy, swing, t, HEADCY, HEADR, SH, HIP, tint }); else if (id === 'shieldman' && typeof drawShieldman === 'function') drawShieldman(c, { face, ax, ay, hx, hy, swing, t: now / 1000, HEADCY, HEADR, SH, HIP, tint, raise: 0 }); else if (id === 'gardener' && typeof drawGardener === 'function') drawGardener(c, { face, ax, ay, hx, hy, swing, t, HEADCY, HEADR, SH, HIP, tint }); else if (id === 'chef' && typeof drawChef === 'function') drawChef(c, { face, ax, ay, hx, hy, swing, t, HEADCY, HEADR, SH, HIP, tint }); else if (id !== 'plain') drawHeldWeapon(c, id, ax, ay, hx, hy, swing, cp); } catch (e) { quietErr(e); } c.restore(); }      // (정원사's hat, slingshot and pouch: gardener.js)
+  if (it && it.guild) { try { gsFighterMark(c, sid, cos, 'front', face); } catch (e) { quietErr(e); } }
   if (it && it.fx) { c.save(); try { drawSkinFx(c, lux >= 4 ? 'sparkle' : it.fx, lux >= 4 ? auroraHex(now / 1000 * .9, 1) : tint, 0, HEADCY, HEADR * 1.3, now); } catch (e) { quietErr(e); } c.restore(); }
   if (cos && cos.col && COSMETICS[cos.col] && COSMETICS[cos.col].shine) { c.save(); try { drawShineGlints(c, now, 0); } catch (e) { quietErr(e); } c.restore(); }
   c.restore();
@@ -833,6 +835,7 @@ function modeScene(cv, m, mi, cx) {
 function starIcon(g, x, y, r) { g.save(); g.fillStyle = '#ffd34d'; g.strokeStyle = '#7a5a10'; g.lineWidth = Math.max(1, r * .18); g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fill(); g.stroke(); g.restore(); }
 const modeTouchLayout = () => touchUi() || innerWidth < 900 || innerHeight < 560;
 function modeMark() {      // which card is being looked at, which mode is picked, and the confirm button
+  if (typeof modeMarkD === 'function') return modeMarkD();
   for (const b of $('modeGrid').children) {
     const id = b.dataset.mode; b.setAttribute('aria-pressed', id === modeView ? 'true' : 'false');
     b.querySelector('.mTick').hidden = id !== modeSel;
@@ -848,6 +851,7 @@ function modePick() {
   showScreen('menuScreen');
 }
 function showModes() {
+  if (typeof showModesD === 'function') return showModesD();      // (modesel.js: the D layout)
   const scr = $('modeScreen'), g = $('modeGrid'), ph = modeTouchLayout(), NS = 'http://www.w3.org/2000/svg';
   scr.classList.toggle('ph', ph); scr.classList.toggle('pc', !ph); g.textContent = ''; const shown = MODE_LIST.filter(m => m.id !== 'gw').filter(m => modeOk(m) || (typeof modeLockText === 'function' && modeLockText(m))).sort((a, b) => (MODE_TOP[b.id] | 0) - (MODE_TOP[a.id] | 0));      g.classList.toggle('n5', shown.length === 5);      // 랭크전 and 길드 대항전 first; they show locked with the reason      // modes not drawn today are not shown at all (user 2026-11-15)
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -1008,6 +1012,7 @@ function endGame(keepRunning) {
     if (pay) {
       const m0 = masteryOf(hid); COS.gold += pay.gold; if (win && !draw) COS.cr = (COS.cr | 0) + WIN_CR;      // 승리마다 크리스탈 +3 (user 2026-11-16)
        COS.karma += pay.karma; COS.xp += pay.xp; addMp(hid, pay.mp);
+       { const e = $('gcGain'); if (e) e.hidden = true; } if (win && !draw && typeof gcWin === 'function') try { gcWin(); } catch (e) { quietErr(e); }      // 길드 코인 / 길드 XP (gshop.js)
        if (curMode === 'turkey') COS.tl = (COS.tl | 0) + (player.tk | 0);      // 칠면조 다리: one per turkey this player caught
        if (isDuelMode(curMode) && DUEL.line && DUEL.line[player.team]) { const li = DUEL.li[player.team] | 0; new Set(DUEL.line[player.team].slice(0, li + 1)).forEach(id => { if (id && id !== hid) addMp(id, pay.mp); }); }      // 듀얼: every character that came out gets the mastery, not only the last one (user 2026-11-23)
        dqMatch({ mode: curMode, win, kills: player.kos || 0, place: solo ? oc.place : 0, hero: hid, dealt: player.dealt || 0 }); achMatch({ mode: curMode, win, first: oc.win, kills: player.kos || 0, deaths: player.deaths || 0, hero: hid, n: fighters.length, mvp: matchMvp(first, draw) === player }); saveCos(); goldUi();

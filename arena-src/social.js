@@ -611,9 +611,9 @@ function cleanCos(c, hero) {       // what a fighter wears, checked (it also com
   c = c || {};
   const sk = cosOk(c.skin, 'skin') && COSMETICS[c.skin].char === hero ? c.skin : null;
   return { skin: sk, col: cosOk(c.col, 'bcol') ? c.col : null, name: cosOk(c.name, 'name') ? c.name : null, kfx: cosOk(c.kfx, 'kfx') ? c.kfx : null,
-    pose: cosOk(c.pose, 'pose') ? c.pose : 'pose_cheer', emo: Array.isArray(c.emo) ? c.emo.filter(i => Number.isInteger(i) && i >= 0 && i < EMOTES.length).slice(0, 8) : [0, 1, 2, 3, 4, 5, 6, 7] };
+    pose: cosOk(c.pose, 'pose') ? c.pose : 'pose_cheer', emo: Array.isArray(c.emo) ? c.emo.filter(i => Number.isInteger(i) && i >= 0 && i < EMOTES.length).slice(0, 8) : [0, 1, 2, 3, 4, 5, 6, 7], gcl: Number.isInteger(c.gcl) && c.gcl >= 0 && c.gcl < 8 ? c.gcl : null };      // gcl: guild colour for guild skins (gshop.js)
 }
-const myCos = hero => cleanCos({ skin: skinOwned(COS.skin[hero]) ? COS.skin[hero] : null, col: cosLocked(COS.col) ? null : COS.col, name: cosLocked(COS.name) ? null : COS.name, kfx: cosLocked(COS.kfx) ? null : COS.kfx, pose: COS.pose, emo: COS.emo }, hero);
+const myCos = hero => cleanCos({ skin: skinOwned(COS.skin[hero]) ? COS.skin[hero] : null, col: cosLocked(COS.col) ? null : COS.col, name: cosLocked(COS.name) ? null : COS.name, kfx: cosLocked(COS.kfx) ? null : COS.kfx, pose: COS.pose, emo: COS.emo, gcl: typeof GUILD !== 'undefined' && GUILD.g ? GUILD.g.color | 0 : null }, hero);
 const COS_IDS = cat => Object.keys(COSMETICS).filter(id => COSMETICS[id].cat === cat);
 /* ---------- free season pass: a season is a game version (GAME_VER). Only change GAME_VER when the user says so; the pass, its season XP and its limited skins follow it.
    SEASONS[ver]: { skins: [mid skin, last skin] } (limited: not sold, not in boxes or deals). A version not listed gets the next unused season skins.
@@ -625,7 +625,7 @@ const SEASONS = { '1.0': { skins: ['skin_sword_s1', 'skin_pistol_zeus'], col: ['
 const passCol = () => SEASONS[GAME_VER] && SEASONS[GAME_VER].col || ['#e0a82e', '#ffe58a', '#3a2608', '#120a03'];
 const PASS_STEP = 200, PASS_N = 30;
 const PASS_SKINS = (() => { const all = Object.values(SEASONS).flatMap(s => s.skins), spare = COS_IDS('skin').filter(id => COSMETICS[id].seasonOnly && !COSMETICS[id].turkey && HEROES[COSMETICS[id].char] && !all.includes(id)).sort(); if (!SEASONS[GAME_VER]) SEASONS[GAME_VER] = { skins: spare.slice(0, 2) }; return new Set(Object.values(SEASONS).flatMap(s => s.skins)); })();
-const passLimited = id => (PASS_SKINS.has(id) || !!(COSMETICS[id] && COSMETICS[id].turkey)) && !skinOwned(id);      // pass skins and the turkey season skins (season.js) are never sold or dropped
+const passLimited = id => (PASS_SKINS.has(id) || !!(COSMETICS[id] && (COSMETICS[id].turkey || COSMETICS[id].guild))) && !skinOwned(id);      // (+ guild shop skins, gshop.js)      // pass skins and the turkey season skins (season.js) are never sold or dropped
 const PASS = (() => { const sk = SEASONS[GAME_VER].skins, out = [];
   for (let i = 1; i <= PASS_N; i++) {
     if (i === 15 && sk[0]) out.push([i, 'ps', sk[0], 1]); else if (i === PASS_N && sk[1]) out.push([i, 'ps', sk[1], 1]);
