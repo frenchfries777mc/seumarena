@@ -42,7 +42,7 @@ async function guildLoad() {
   if (GUILD.busy) return; GUILD.busy = true;
   try {
     const r = await sbRpc('seumarena_guild_mine', {});
-    if (r && r.r === 'ok') { GUILD.g = r.g; GUILD.role = r.role | 0; GUILD.members = r.members || []; GUILD.reqs = r.reqs || []; GUILD.loaded = true; await gwLoad(); }
+    if (r && r.r === 'ok') { GUILD.g = r.g; GUILD.role = r.role | 0; GUILD.members = r.members || []; GUILD.reqs = r.reqs || []; GUILD.loaded = true; await gwLoad(); if (typeof gxpCall === 'function') await gxpCall('get'); }
     else if (r && r.r === 'none') { GUILD.g = null; GUILD.role = 0; GUILD.members = []; GUILD.reqs = []; GUILD.myReqs = r.reqs || []; GUILD.loaded = true; }
   } finally { GUILD.busy = false; }
   guildTile(); if (state === 'menu') try { updatePick(); } catch (e) { quietErr(e); }
@@ -87,7 +87,7 @@ function guildRender() {
     body.append(box); return;
   }
   if (!GUILD.loaded) { body.append(gEl('div', 'gEmpty', '불러오는 중…')); return; }
-  const tabs = GUILD.g ? [['chat', '채팅'], ['mem', '멤버' + (GUILD.role >= 1 && GUILD.reqs.length ? ' •' : '')], ['war', '대항전' + (GW.claim ? ' •' : '')], ['top', '순위']].concat(GUILD.role >= 1 ? [['set', '설정']] : [])
+  const tabs = GUILD.g ? [['chat', '채팅'], ['mem', '멤버' + (GUILD.role >= 1 && GUILD.reqs.length ? ' •' : '')], ['war', '대항전' + (GW.claim ? ' •' : '')], ['shop', '상점'], ['top', '순위']].concat(GUILD.role >= 1 ? [['set', '설정']] : [])
     : [['find', '찾기'], ['make', '만들기'], ['code', '초대 코드'], ['top', '순위']];
   if (!tabs.some(t => t[0] === GTAB)) GTAB = tabs[0][0];
   const wrap = gEl('div', GUILD.g ? 'gWrap' : 'gWrap one'), side = gEl('aside', 'gSide'), main = gEl('section', 'gMain'), tb = gEl('div', 'gTabs'), pane = gEl('div', 'gPane');
@@ -102,7 +102,8 @@ function guildRender() {
     wrap.append(side);
   }
   main.append(tb, pane); wrap.append(main); body.append(wrap);
-  ({ chat: gChat, mem: gMembers, war: gWar, top: gRank, set: gSettings, find: gFind, make: gMake, code: gCode })[GTAB](pane);
+  if (typeof gcUi === 'function') gcUi();
+  ({ shop: gShop, chat: gChat, mem: gMembers, war: gWar, top: gRank, set: gSettings, find: gFind, make: gMake, code: gCode })[GTAB](pane);
 }
 /* a confirm step inside the page (no browser dialogs): the first tap arms the button, the second within 3 s does it */
 function confirmIn(host, txt) { const now = Date.now(); if (confirmIn.at && now - confirmIn.at < 3000 && confirmIn.txt === txt) { confirmIn.at = 0; return true; } confirmIn.at = now; confirmIn.txt = txt; gToast(txt + ' (한 번 더 누르면 돼요)'); return false; }
@@ -312,7 +313,7 @@ body.mob #topRight:not([hidden]){position:fixed!important;top:auto!important;rig
   b.addEventListener('click', guildOpen);
   // the screen
   const scr = document.createElement('div'); scr.className = 'card'; scr.id = 'guildScreen';
-  scr.innerHTML = '<header class="gHead"><button class="gBack" id="guildBackBtn" type="button" aria-label="뒤로">&lsaquo;</button><h2>길드</h2><span class="gPill"><i class="coin"></i><b class="goldN">0</b></span></header><div id="gBody"></div>';
+  scr.innerHTML = '<header class="gHead"><button class="gBack" id="guildBackBtn" type="button" aria-label="뒤로">&lsaquo;</button><h2>길드</h2><span class="gPill"><i class="coin"></i><b class="goldN">0</b></span><span class="gPill gc"><i class="gcoin"></i><b class="gcN">0</b></span></header><div id="gBody"></div>';
   const prof = $('profScreen'); prof.parentNode.insertBefore(scr, prof.nextSibling);
   const t = document.createElement('div'); t.id = 'gToast'; t.hidden = true; document.body.append(t);
   $('guildBackBtn').addEventListener('click', () => { clearInterval(gChatT); showScreen('menuScreen'); });
