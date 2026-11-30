@@ -118,7 +118,7 @@ for k,i in enumerate(ids):
   L.append('| 스킨 | 가격 | 얻는 곳 | 이펙트 | 고급도 | 전용 모양 | 화려함(1~7) |')
   L.append('|---|---|---|---|---|---|---|')
   for s in sorted(h['skins'],key=flash):
-    src='시즌 한정' if s.get('seasonOnly') else ('랭크 '+s['tier']) if s.get('tier') else '프리미엄' if s.get('premium') else '상점' if s.get('price') else '기타(가격 0: 보상/뽑기 등, 확인 못 함)'
+    src=('길드 상점 '+str(s['gprice'])+' 길드 코인') if s.get('guild') else '시즌 한정' if s.get('seasonOnly') else ('랭크 '+s['tier']) if s.get('tier') else '프리미엄' if s.get('premium') else '상점' if s.get('price') else '기타(가격 0: 보상/뽑기 등, 확인 못 함)'
     L.append(f"| {s['name']} | {s.get('price') or '-'} | {src} | {s.get('fx') or '없음'} | {s.get('lux') or 0} | {s.get('concept') or '없음'} | {flash(s)} |")
 OUTS='\n'.join(L)+'\n'
 OUTS=OUTS.replace("## 셰프 (chef)","## 셰프 (chef)",1)
