@@ -7065,6 +7065,7 @@ function syncAccount() {
   else { PROF.guest = true; PROF.uid = null; PROF.name = guestName(); }
   accountUi(); if (typeof updatePick === 'function') updatePick();
   if (typeof cloudAuth === 'function') cloudAuth();
+  if (typeof achHub === 'function') achHub();
 }
 /* the game is always dark (user 2026-11-26): the site's shared scripts (ff-lang.js via ff-auth.js) put html[data-ff-theme=light] and light --bg/--panel/--text/--line
    for people who picked the light theme on the hub, and the game's windows read those same variables. Keep the page on dark whatever the hub setting is. */
@@ -7563,6 +7564,7 @@ function achPid() {
   return p;
 }
 function achSync(force) {
+  achHub();
   const now = Date.now(); if (!force && now - achSyncAt < 60000) return; achSyncAt = now;
   if (typeof fetch !== 'function') return;
   try {
@@ -7572,6 +7574,17 @@ function achSync(force) {
         achRates = { players: +r.players, ach: r.ach }; try { localStorage.setItem('seumArenaAchRates', JSON.stringify(achRates)); } catch (e) { quietErr(e); }
         const el = document.getElementById('achList'); if (el && !el.hidden) renderAch();
       }).catch(() => {});
+  } catch (e) { quietErr(e); }
+}
+/* signed in with a frenchfries777 account: the same ids also go to the account, so they show in the hub's achievement window and profile card (ff_sync_achievements, shared with the other games) */
+let achHubKey = '';
+function achHub() {
+  try {
+    const A = window.FFAuth, u = A && A.user && A.user(), sb = A && A.client && A.client(); if (!u || !sb || !sb.rpc || !COS.ach) return;
+    const ids = ACHS.filter(a => COS.ach[a.id]).map(a => a.id), key = u.id + ':' + ids.join(','); if (key === achHubKey) return; achHubKey = key;
+    sb.rpc('ff_sync_achievements', { p_game: 'seumarena', p_ids: ids, p_total: ACHS.length }).then(r => {
+      if (r && r.error) { achHubKey = ''; return sb.rpc('ff_set_achievements', { p_game: 'seumarena', p_done: ids.length, p_total: ACHS.length }); }
+    }, () => { achHubKey = ''; });
   } catch (e) { quietErr(e); }
 }
 function achRate(id) { if (!achRates) return ''; const p = Math.min(100, Math.max(0, (+achRates.ach[id] || 0) / achRates.players * 100)); return (p > 0 && p < 1 ? p.toFixed(1) : Math.round(p)) + '%'; }
