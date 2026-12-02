@@ -111,7 +111,7 @@ for k,i in enumerate(ids):
   if vs: A('- 이렇게 상대해요: '+', '.join(vs))
   A('\n### 스킨\n'); A('| 스킨 | 얻는 곳 | 효과 | 화려함 |'); A('|---|---|---|---|')
   for s in sorted(h['skins'],key=flash):
-    src=('길드 상점 · 길드 코인 '+str(s['gprice'])) if s.get('guild') else '시즌 한정' if s.get('seasonOnly') else ('랭크 '+s['tier']) if s.get('tier') else ('프리미엄 · '+str(s['price'])) if s.get('premium') else ('상점 · '+str(s['price'])) if s.get('price') else '보상'
+    src=('숙련도 '+['마스터 I','그랜드마스터 I','챔피언'][s['mr']-1]+' 보상') if s.get('mr') else ('길드 상점 · 길드 코인 '+str(s['gprice'])) if s.get('guild') else '시즌 한정' if s.get('seasonOnly') else ('랭크 '+s['tier']) if s.get('tier') else ('프리미엄 · '+str(s['price'])) if s.get('premium') else ('상점 · '+str(s['price'])) if s.get('price') else '보상'
     A(f"| {s['name']} | {src} | {FX.get(s.get('fx'),'')} | {'★'*flash(s)} |")
 A('\n*화려함: 기본 ★1, 효과가 있으면 +1, 고급 스킨 등급만큼 +1~4, 전용 모양이 있으면 +1*')
 open('/mnt/project-files/seumarena/docs/characters-ai.md','w').write('\n'.join(L)+'\n')
