@@ -41,6 +41,7 @@ function syncAccount() {
   else { PROF.guest = true; PROF.uid = null; PROF.name = guestName(); }
   accountUi(); if (typeof updatePick === 'function') updatePick();
   if (typeof cloudAuth === 'function') cloudAuth();
+  if (typeof achHub === 'function') achHub();
 }
 /* the game is always dark (user 2026-11-26): the site's shared scripts (ff-lang.js via ff-auth.js) put html[data-ff-theme=light] and light --bg/--panel/--text/--line
    for people who picked the light theme on the hub, and the game's windows read those same variables. Keep the page on dark whatever the hub setting is. */
@@ -352,6 +353,7 @@ function rewardFx(got, step) {
     fx.classList.remove('shake'); void fx.offsetWidth; fx.classList.add('open');
     if (got.kind === 'su') { setIcon('su'); const s = HEROES[got.hero].skills.find(x => x.n === got.sk); txt.textContent = HEROES[got.hero].name + ' · ' + (s ? nameOf(s) : '') + ' 해금'; }
     else if (got.kind === 'hero') { ic.hidden = true; cvs.hidden = false; try { const g = cvs.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cvs.width, cvs.height); g.translate(cvs.width / 2 - 8, cvs.height * .9); g.scale(cvs.width / 80, cvs.width / 80); drawStick(g, got.hero, '#ffd34d', .3, 0, 0, 0, null); } catch (e) { quietErr(e); } txt.textContent = '새 캐릭터 ' + HEROES[got.hero].name + ' 획득!'; }      // (셰프 from the season draw: season.js)
+    else if (got.kind === 'title') { cvs.hidden = true; ic.hidden = false; ic.className = 'rwIc rwTitle'; ic.textContent = got.name; txt.textContent = '칭호 획득'; }      // mastery titles (mastery.js)
     else if (got.skin) { ic.hidden = true; cvs.hidden = false; try { drawItemPreview(cvs, got.skin, performance.now()); } catch (e) { quietErr(e); } txt.textContent = HEROES[got.hero].name + ' · ' + COSMETICS[got.skin].name; }
     else {
       setIcon(got.kind); flyGo(got, ic); const pre = (got.hero ? HEROES[got.hero].name + ' ' : '') + '+', n = got.n | 0, t0 = performance.now();
@@ -444,8 +446,8 @@ const cosPrice = id => { const p = skinPrice(id); return p > 0 && dealIds().incl
 /* ---------- titles: an achievement reached gives a title to wear under the name. COS.title = the achievement's id ---------- */
 const TITLES = { modes: '탐험가', k100: '사냥꾼', w10: '승부사', mk7: '연쇄 처치', nd1: '무결점', solo1: '최후의 1인', duel5: '결투가', flag5: '깃발 도둑', silver: '실버', lv10: '베테랑',
   k1000: '학살자', w100: '백전노장', mk10: '폭풍', solo10: '원 레프트 고수', allhero: '만능', dia: '다이아', karma1k: '카르마 부자', k10000: '전설의 학살자', w1000: '불패 신화', mk15: '재앙', soloall: '원 레프트 지배자', champ: '챔피언' };
-const titleOk = id => !!(id && TITLES[id] && COS.ach && COS.ach[id]);
-const myTitle = () => titleOk(COS.title) ? TITLES[COS.title] : '';
+const titleOk = id => !!(id && (String(id).startsWith('mt:') ? Array.isArray(COS.mt) && COS.mt.includes(id) : TITLES[id] && COS.ach && COS.ach[id]));      // (mt: = mastery titles, mastery.js)
+const myTitle = () => titleOk(COS.title) ? (String(COS.title).startsWith('mt:') ? mtName(COS.title) : TITLES[COS.title]) : '';
 /* ---------- the profile card: level, lifetime numbers, the character played most, titles to pick ---------- */
 function favHero() { const st = achSt(); let best = null, bv = 0; for (const h of Object.keys(HEROES)) { const v = (st.hg[h] | 0) * 1e6 + mpOf(h); if (v > bv) { bv = v; best = h; } } return best || (HEROES[chosen] ? chosen : Object.keys(HEROES)[0]); }
 function renderProfile() {
@@ -453,7 +455,7 @@ function renderProfile() {
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }, num = v => typeof v === 'number' ? v.toLocaleString('en-US') : v;
   const stick = (cvs, id, sc, foot) => { const c = cvs.getContext('2d'), cos = myCos(id); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cvs.width, cvs.height); c.translate(cvs.width * .4, cvs.height - foot); c.scale(sc, sc); try { drawStick(c, id, bodyColor(cos, '#cfd3dc'), .3, 0, 0, 0, cos); } catch (e) { quietErr(e); } };
   $i('profName').textContent = PROF.name; $i('profName').style.color = nameColorFor(COS.name) || '#ffb84d';
-  { const t = $i('profTitle'), a = ACHS.find(x => x.id === COS.title); t.textContent = myTitle(); t.hidden = !myTitle(); if (a) t.style.setProperty('--tc', tier[a.t]); }
+  { const t = $i('profTitle'), a = ACHS.find(x => x.id === COS.title); t.textContent = myTitle(); t.hidden = !myTitle(); if (a) t.style.setProperty('--tc', tier[a.t]); else if (String(COS.title).startsWith('mt:')) t.style.setProperty('--tc', '#ffd34d'); }
   $i('profLv').textContent = l.lv; $i('profRing').style.background = 'conic-gradient(#4aa6ff 0 ' + Math.round(l.into / l.need * 100) + '%,#2a3456 0)';
   { const e = $i('profHero'), i = el('i', '', ms.name); i.style.color = ms.col; e.textContent = '주력 · ' + HEROES[h].name + ' '; e.append(i); }
   stick($i('profCv'), h, 3.4, 40);
@@ -473,11 +475,13 @@ function renderProfile() {
   const hb = $i('profHeroes'); hb.textContent = '';
   const ids = (typeof ACTIVE_HEROES !== 'undefined' ? ACTIVE_HEROES.concat(HEROES.gardener ? ['gardener'] : []) : Object.keys(HEROES)).filter(x => HEROES[x]);
   ids.sort((a, b) => ((st.hg[b] | 0) - (st.hg[a] | 0)) || (mpOf(b) - mpOf(a))).slice(0, 8).forEach(id => {
-    const m = masteryOf(id), d = el('div', 'pfH'), cv = el('canvas'), rk = el('div', 'rk', m.name); cv.width = 160; cv.height = 150; d.style.borderColor = m.col + '55'; rk.style.background = m.col;
+    const m = masteryOf(id), d = el('div', 'pfH'), cv = el('canvas'), rk = el('div', 'rk', m.name); cv.width = 160; cv.height = 150; d.style.borderColor = m.col + '55'; rk.style.background = m.col; d.dataset.h = id; if (mrOpen(id)) d.classList.add('mrDot');
     d.append(el('div', 'hn', HEROES[id].name), cv, el('div', 'hs', (st.hg[id] | 0) + '판 · ' + (st.hk[id] | 0) + '킬'), rk); hb.append(d); stick(cv, id, 1.5, 18); });
   const tb = $i('profTitles'); tb.textContent = '';
   for (const a of ACHS) { if (!TITLES[a.id]) continue; const b = el('button', '', TITLES[a.id]); b.type = 'button'; b.style.setProperty('--c', tier[a.t]); b.disabled = !titleOk(a.id); b.setAttribute('aria-pressed', String(COS.title === a.id));
     b.addEventListener('click', () => { COS.title = COS.title === a.id ? null : a.id; saveCos(); renderProfile(); accountUi(); }); tb.append(b); }
+  for (const id of (Array.isArray(COS.mt) ? COS.mt : [])) { const b = el('button', '', mtName(id)); b.type = 'button'; b.style.setProperty('--c', '#ffd34d'); b.setAttribute('aria-pressed', String(COS.title === id));      // mastery titles (mastery.js)
+    b.addEventListener('click', () => { COS.title = COS.title === id ? null : id; saveCos(); renderProfile(); accountUi(); }); tb.append(b); }
   goldUi();
 }
 const PF_MODE_COL = { team: '#4aa6ff', solo: '#ff5d6c', flag: '#5dffb0', duel: '#ffb84d', hot4: '#c17bff', duo: '#6fe0d0', star: '#ffd34d', ko3: '#ff6b8a' };
@@ -539,6 +543,7 @@ function achPid() {
   return p;
 }
 function achSync(force) {
+  achHub();
   const now = Date.now(); if (!force && now - achSyncAt < 60000) return; achSyncAt = now;
   if (typeof fetch !== 'function') return;
   try {
@@ -548,6 +553,17 @@ function achSync(force) {
         achRates = { players: +r.players, ach: r.ach }; try { localStorage.setItem('seumArenaAchRates', JSON.stringify(achRates)); } catch (e) { quietErr(e); }
         const el = document.getElementById('achList'); if (el && !el.hidden) renderAch();
       }).catch(() => {});
+  } catch (e) { quietErr(e); }
+}
+/* signed in with a frenchfries777 account: the same ids also go to the account, so they show in the hub's achievement window and profile card (ff_sync_achievements, shared with the other games) */
+let achHubKey = '';
+function achHub() {
+  try {
+    const A = window.FFAuth, u = A && A.user && A.user(), sb = A && A.client && A.client(); if (!u || !sb || !sb.rpc || !COS.ach) return;
+    const ids = ACHS.filter(a => COS.ach[a.id]).map(a => a.id), key = u.id + ':' + ids.join(','); if (key === achHubKey) return; achHubKey = key;
+    sb.rpc('ff_sync_achievements', { p_game: 'seumarena', p_ids: ids, p_total: ACHS.length }).then(r => {
+      if (r && r.error) { achHubKey = ''; return sb.rpc('ff_set_achievements', { p_game: 'seumarena', p_done: ids.length, p_total: ACHS.length }); }
+    }, () => { achHubKey = ''; });
   } catch (e) { quietErr(e); }
 }
 function achRate(id) { if (!achRates) return ''; const p = Math.min(100, Math.max(0, (+achRates.ach[id] || 0) / achRates.players * 100)); return (p > 0 && p < 1 ? p.toFixed(1) : Math.round(p)) + '%'; }
@@ -619,13 +635,13 @@ const COS_IDS = cat => Object.keys(COSMETICS).filter(id => COSMETICS[id].cat ===
    SEASONS[ver]: { skins: [mid skin, last skin] } (limited: not sold, not in boxes or deals). A version not listed gets the next unused season skins.
    Season XP from matches (passMatch) and quests; COS.sx[ver] = season XP, COS.sk = taken steps as 'ver:step' ---------- */
 const GAME_VER = '1.0';      // season key (The key of Turkey = 1.0); the release number is APP_VER
-const APP_VER = '1.0.1';      // release number (repo VERSION file, site version list)
+const APP_VER = '1.0.2';      // release number (repo VERSION file, site version list)
 const SEASONS = { '1.0': { skins: ['skin_sword_s1', 'skin_pistol_zeus'], col: ['#e0a82e', '#ffe58a', '#3a2608', '#120a03'] } };
 /* each version's own pass colours are set in SEASONS[ver].col by the user: [main, light, background tint top, bottom] */
 const passCol = () => SEASONS[GAME_VER] && SEASONS[GAME_VER].col || ['#e0a82e', '#ffe58a', '#3a2608', '#120a03'];
 const PASS_STEP = 200, PASS_N = 30;
 const PASS_SKINS = (() => { const all = Object.values(SEASONS).flatMap(s => s.skins), spare = COS_IDS('skin').filter(id => COSMETICS[id].seasonOnly && !COSMETICS[id].turkey && HEROES[COSMETICS[id].char] && !all.includes(id)).sort(); if (!SEASONS[GAME_VER]) SEASONS[GAME_VER] = { skins: spare.slice(0, 2) }; return new Set(Object.values(SEASONS).flatMap(s => s.skins)); })();
-const passLimited = id => (PASS_SKINS.has(id) || !!(COSMETICS[id] && (COSMETICS[id].turkey || COSMETICS[id].guild))) && !skinOwned(id);      // (+ guild shop skins, gshop.js)      // pass skins and the turkey season skins (season.js) are never sold or dropped
+const passLimited = id => (PASS_SKINS.has(id) || !!(COSMETICS[id] && (COSMETICS[id].turkey || COSMETICS[id].guild || COSMETICS[id].mr))) && !skinOwned(id);      // (+ guild shop skins, gshop.js)      // pass skins and the turkey season skins (season.js) are never sold or dropped
 const PASS = (() => { const sk = SEASONS[GAME_VER].skins, out = [];
   for (let i = 1; i <= PASS_N; i++) {
     if (i === 15 && sk[0]) out.push([i, 'ps', sk[0], 1]); else if (i === PASS_N && sk[1]) out.push([i, 'ps', sk[1], 1]);

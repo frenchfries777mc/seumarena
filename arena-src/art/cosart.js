@@ -489,7 +489,7 @@ function drawSkinLux(c, lux, tint, now, seed, layer){
   c.restore();
 }
 function drawItemPreview(cv,id,nowMs){
-  const it=COSMETICS[id], big=!!(it.cat==='skin' && it.lux); cv.width=big?112:80; cv.height=big?112:80;      // a tier skin gets a larger picture: the show reaches far beyond the figure
+  const it=COSMETICS[id], big=!!(it.cat==='skin' && (it.lux||it.mr)); cv.width=big?112:80; cv.height=big?112:80;      // a tier skin gets a larger picture: the show reaches far beyond the figure
   const c=cv.getContext('2d'); c.lineCap='round'; c.lineJoin='round';
   if(big) c.translate(16,16);                                                                                 // (the figure is still drawn in the old 80 x 80 frame)
   const nowT=(nowMs===undefined)?700:nowMs;
@@ -497,6 +497,7 @@ function drawItemPreview(cv,id,nowMs){
   if(it.cat==='skin'){
     const mo=skinIsSpecial(id)?skinMotion(id,nowT/1000):null; c.save(); if(mo){ c.translate(40+mo.dx,79+mo.dy); c.rotate(mo.rot); c.translate(-40,-79); }
     if(it.lux){ c.save(); c.translate(40,79); c.scale(0.55,0.55); drawSkinLux(c,it.lux,it.tint,nowT,id.length,'back'); c.restore(); c.strokeStyle='#cfd3dc'; c.fillStyle='#cfd3dc'; c.lineWidth=4; }   // (the show behind the little figure)
+    if(it.mr && typeof mrPreview==='function'){ mrPreview(c,id,'back',nowT); c.strokeStyle='#cfd3dc'; c.fillStyle='#cfd3dc'; c.lineWidth=4; }      // mastery skins (mastery.js)
     c.beginPath(); c.arc(40,50,10,0,7); c.fill();
     c.beginPath(); c.moveTo(40,60); c.lineTo(40,78); c.stroke();
     drawWeaponPersona(c,it.char,40,50,10,60,it.tint,it.concept);
@@ -504,6 +505,7 @@ function drawItemPreview(cv,id,nowMs){
     if(it.fx) drawSkinFx(c,(it.lux>=4?'sparkle':it.fx),(it.lux>=4?auroraHex(nowT/1000*0.9,1):it.tint),40,50,it.lux?13:10,nowT);
     if(it.lux){ c.save(); c.translate(40,79); c.scale(0.55,0.55); drawSkinLux(c,it.lux,it.tint,nowT,id.length,'front'); c.restore(); }   // (and in front of it)
     if(it.guild && typeof gsPreviewOver==='function') gsPreviewOver(c,id);      // guild shop skins: shield / flags (gshop.js)
+    if(it.mr && typeof mrPreview==='function') mrPreview(c,id,'front',nowT);
     c.restore();
   } else if(it.cat==='bcol'){
     const col=bodyShineColor(id, nowT, 0);
