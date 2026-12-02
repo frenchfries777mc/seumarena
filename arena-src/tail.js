@@ -14,6 +14,7 @@ function drawStick(c, id, col, ang, walk, swing, t, cos) {
   if (lux >= 3) { c.save(); try { drawSkinLux(c, lux, tint, now, 7, 'back'); } catch (e) { quietErr(e); } c.restore(); }
   if (cp === 'tk') { c.save(); try { tkBack(c, id, now / 1000, face, TK_DRAW_AW); } catch (e) { quietErr(e); } c.restore(); }
   if (it && it.guild) { try { gsFighterMark(c, sid, cos, 'back', face); } catch (e) { quietErr(e); } }      // guild skins (gshop.js)
+  if (it && it.mr) { try { mrMark(c, it.mr, 'back', face); } catch (e) { quietErr(e); } }      // mastery skins (mastery.js)
   if (spec) { try { const mo = skinMotion(sid, now / 1000); c.translate(mo.dx, mo.dy); c.rotate(mo.rot); } catch (e) { quietErr(e); } }
   const body = () => { c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 5; c.lineCap = 'round'; c.lineJoin = 'round'; };
   body();
@@ -35,6 +36,7 @@ function drawStick(c, id, col, ang, walk, swing, t, cos) {
   if (cp === 'tk' && (id === 'herbal' || id === 'shieldman' || id === 'gardener')) { c.save(); try { tkPersona(c, id, 0, HEADCY, HEADR, SH); tkHeld(c, id, ax, ay, hx, hy, swing); } catch (e) { quietErr(e); } c.restore(); } else {
   c.save(); try { if (id === 'herbal' && typeof drawHerbal === 'function') drawHerbal(c, { face, ax, ay, hx, hy, swing, t, HEADCY, HEADR, SH, HIP, tint }); else if (id === 'shieldman' && typeof drawShieldman === 'function') drawShieldman(c, { face, ax, ay, hx, hy, swing, t: now / 1000, HEADCY, HEADR, SH, HIP, tint, raise: 0 }); else if (id === 'gardener' && typeof drawGardener === 'function') drawGardener(c, { face, ax, ay, hx, hy, swing, t, HEADCY, HEADR, SH, HIP, tint }); else if (id === 'chef' && typeof drawChef === 'function') drawChef(c, { face, ax, ay, hx, hy, swing, t, HEADCY, HEADR, SH, HIP, tint }); else if (id !== 'plain') drawHeldWeapon(c, id, ax, ay, hx, hy, swing, cp); } catch (e) { quietErr(e); } c.restore(); }      // (정원사's hat, slingshot and pouch: gardener.js)
   if (it && it.guild) { try { gsFighterMark(c, sid, cos, 'front', face); } catch (e) { quietErr(e); } }
+  if (it && it.mr) { try { mrMark(c, it.mr, 'front', face); } catch (e) { quietErr(e); } }
   if (it && it.fx) { c.save(); try { drawSkinFx(c, lux >= 4 ? 'sparkle' : it.fx, lux >= 4 ? auroraHex(now / 1000 * .9, 1) : tint, 0, HEADCY, HEADR * 1.3, now); } catch (e) { quietErr(e); } c.restore(); }
   if (cos && cos.col && COSMETICS[cos.col] && COSMETICS[cos.col].shine) { c.save(); try { drawShineGlints(c, now, 0); } catch (e) { quietErr(e); } c.restore(); }
   c.restore();
@@ -606,7 +608,7 @@ function updatePick() {
   modeIcon($('modeChipIco'), m); $('modeChipName').textContent = m.name;
   $('modeChipMeta').textContent = (m.size ? m.size + ' · ' : '') + (mapChoice < 0 ? '무작위 맵' : MAPS[mapChoice].name);
   if (typeof modeChipExtra === 'function') modeChipExtra(m);      // 랭크전: tier and points instead of the map (rank.js)
-  { const m = masteryOf(chosen), nm = $('lobbyCharName'), rk = document.createElement('small'); nm.textContent = h.name; if (isDuelMode(modeSel)) { const no = document.createElement('b'); no.className = 'ldNo'; no.textContent = '1'; nm.prepend(no); } rk.textContent = m.name; rk.style.color = m.col; nm.append(rk); }
+  { const m = masteryOf(chosen), nm = $('lobbyCharName'), rk = document.createElement('small'); nm.textContent = h.name; if (isDuelMode(modeSel)) { const no = document.createElement('b'); no.className = 'ldNo'; no.textContent = '1'; nm.prepend(no); } rk.textContent = m.name; rk.style.color = m.col; rk.dataset.h = chosen; nm.append(rk); mrDots(); }
 }
 function drawPortrait(canvas, id, breathe) {
   const c = canvas.getContext('2d'), k = canvas.width / 200;
