@@ -1675,5 +1675,14 @@
 "🔥 내가 해냈어요!": ["🔥 I did it!","🔥 J'ai réussi !","🔥 ¡Lo logré!","🔥 やりました!","🔥 我做到了！"],
 "🧪 시험 모드": ["🧪 Test mode","🧪 Mode test","🧪 Modo de prueba","🧪 テストモード","🧪 测试模式"],
 "🪙 뒷면!": ["🪙 Tails!","🪙 Pile !","🪙 ¡Cruz!","🪙 裏!","🪙 反面！"],
-"🪙 앞면!": ["🪙 Heads!","🪙 Face !","🪙 ¡Cara!","🪙 表!","🪙 正面！"]
+"🪙 앞면!": ["🪙 Heads!","🪙 Face !","🪙 ¡Cara!","🪙 表!","🪙 正面！"],
+"고수": ["Expert", "Expert", "Experto", "達人", "高手"],
+"장인": ["Artisan", "Artisan", "Artesano", "匠", "匠师"],
+"스킬 해금": ["Skill Unlock", "Compétence débloquée", "Habilidad desbloqueada", "スキル解放", "技能解锁"],
+"챔피언 세트": ["Champion Set", "Pack Champion", "Pack Campeón", "チャンピオンセット", "冠军套装"],
+"랜덤 스킨": ["Random Skin", "Skin aléatoire", "Skin aleatoria", "ランダムスキン", "随机皮肤"],
+"전용": ["Exclusive", "Exclusif", "Exclusivo", "専用", "专属"],
+"칭호 획득": ["Title Earned", "Titre obtenu", "Título obtenido", "称号獲得", "获得称号"],
+"#-#-# · 업데이트": ["#-#-# · Update", "#-#-# · Mise à jour", "#-#-# · Actualización", "#-#-# · アップデート", "#-#-# · 更新"],
+"캐릭터 마스터리 보상: 티어마다 보상, 전용 스킨, 칭호": ["Character mastery rewards: a reward for every tier, exclusive skins, titles", "Récompenses de maîtrise : une récompense par rang, skins exclusifs, titres", "Recompensas de maestría: una recompensa por rango, skins exclusivas, títulos", "キャラクターマスタリー報酬：ティアごとの報酬、専用スキン、称号", "角色精通奖励：每个段位都有奖励、专属皮肤、称号"]
 }
