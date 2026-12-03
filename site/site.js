@@ -56,10 +56,16 @@ function siteChrome(page) {
 function playLinks() {
   document.querySelectorAll('[data-play]').forEach(a => { a.href = SITE.game; a.target = '_blank'; a.rel = 'noopener'; });
   const sel = $('#verSel'), go = $('#verGo');
+  if (sel) { sel.textContent = ''; VERSIONS.forEach((v, i) => { const o = document.createElement('option'); o.value = v.v; o.textContent = 'v' + v.v + ' · ' + v.date + (i ? '' : ' · 최신'); sel.append(o); }); }
   if (sel && go) go.onclick = () => { const v = VERSIONS.find(x => x.v === sel.value) || VERSIONS[0]; window.open(v.url || SITE.game, '_blank', 'noopener'); };
 }
-/* version list: only the newest (1.0.2) for now; 1.0.0 had no kept build of its own, so it was replaced. Add an entry (newest first) with url = that version's own game file when an older build is kept. */
-const VERSIONS = [{ v: '1.0.2', date: '2026-12-02', url: '' }];
+/* version list, newest first. The newest plays the live game; each older one has its own copy at /seumarena/versions/v<ver>/
+   (made by tools/version-snapshot.js on every version bump: offline bot matches, its own save, no account, so it never touches the live game or the real save) */
+const VERSIONS = [
+  { v: '1.0.2', date: '2026-12-02', url: '' },
+  { v: '1.0.1', date: '2026-11-28', url: 'https://frenchfries777.com/seumarena/versions/v1.0.1/' },
+  { v: '1.0.0', date: '2026-11-23', url: 'https://frenchfries777.com/seumarena/versions/v1.0.0/' }
+];
 
 /* login state in the header (FFAuth from frenchfries777.com; missing = guest, the site still works) */
 function siteAuth(onChange) {
