@@ -68,7 +68,8 @@ function nnPal(cp){      // 네온's colours: the mint of the base figure, or on
 }
 function drawWeaponPersona(c,wid,hx,hy,r,shy,tint,concept){
   c.save();
-  if(concept==='tk' && typeof tkPersona==='function' && tkPersona(c,wid,hx,hy,r,shy)){ c.restore(); return; }      // 칠면조 스킨 (art/tkart.js)
+  if(concept==='tk' && typeof tkPersona==='function' && tkPersona(c,wid,hx,hy,r,shy)){ c.restore(); return; }
+  if(concept==='nt' && typeof ntPersona==='function' && ntPersona(c,wid,hx,hy,r,shy)){ c.restore(); return; }      // 밤 스킨 (season 1.1)      // 칠면조 스킨 (art/tkart.js)
   switch(wid){
     case 'guard': drawSpacePersona(c,wid,hx,hy,r,shy,tint); break;
     case 'tionis': drawSpacePersona(c,wid,hx,hy,r,shy,tint);
@@ -347,7 +348,8 @@ function drawHaraldAxes(now) {                          // the thrown axe, then 
   }
 }
 function drawHeldWeapon(c, weaponId, ax, ay, hx, hy, swingProg, concept){
-  if(concept==='tk' && typeof tkHeld==='function' && tkHeld(c, weaponId, ax, ay, hx, hy, swingProg)) return;      // 칠면조 스킨 (art/tkart.js)
+  if(concept==='tk' && typeof tkHeld==='function' && tkHeld(c, weaponId, ax, ay, hx, hy, swingProg)) return;
+  if(concept==='nt' && typeof ntHeld==='function' && ntHeld(c, weaponId, ax, ay, hx, hy, swingProg)) return;      // 밤 스킨 (season 1.1)      // 칠면조 스킨 (art/tkart.js)
   if(SPACE_HELD[weaponId]){ drawSpaceHeld(c, weaponId, ax, ay, hx, hy); return; }
   const w = WEAPONS[weaponId] || WEAPONS.pistol;
   if(w.shape==='axe'){ drawHaraldBody(c, ax, ay); return; }
