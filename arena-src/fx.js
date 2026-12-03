@@ -277,7 +277,7 @@ function drawShot(b) {          // a projectile in the original art, turned alon
     ctx.save(); ctx.globalAlpha = .28 + .2 * s; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 30, 11 * s, 4.5 * s, 0, 0, 7); ctx.fill(); ctx.restore();
     y = b.y - A.h; vy -= A.dh * sp;                             // (the bomb turns along the arc: nose up, then down)
   }
-  const sk0 = red ? null : shotSkin(b), sk = sk0 && (!b.gold || conceptOfSkin(sk0) === 'tk') ? sk0 : null, cp = sk ? conceptOfSkin(sk) : '';
+  const sk0 = red ? null : shotSkin(b), sk = sk0 && (!b.gold || conceptOfSkin(sk0) === 'tk' || conceptOfSkin(sk0) === 'nt') ? sk0 : null, cp = sk ? conceptOfSkin(sk) : '';
   const o = { x: b.x, y, vx: vx || Math.cos(b.ang), vy: vy || Math.sin(b.ang), wid, life: 1, life0: 1, color: red ? '#e8222b' : b.gold ? '#ffd34d' : (CONCEPT_COLOR[cp] || TC(b.team)), big: red, ult: b.r > 8, scale: b.r > 8 ? b.r / 6 : 1, owner: 'x', src: b.src, aw: (b.owner && b.owner.awT > 0) || (b.oi != null && fighters[b.oi] && fighters[b.oi].awT > 0), sk: sk || undefined, sx: Math.round((b.ang || 0) * 100), sy: 0 };
   ctx.save();
   try { if (!(cp && drawConceptProjectile(o, cp))) { drawProjectileBase(o); if (sk) { ctx.restore(); ctx.save(); drawBulletSkinFx(o); } } } catch (e) { ctx.restore(); return false; }

@@ -1346,6 +1346,11 @@ body #mapTitle{padding-inline:64px;line-height:1.15;overflow-wrap:anywhere}
   body #modeScreen.ph .mIn{padding:3px 12px;row-gap:0}
   body #modeScreen.ph .mN{font-size:17px} body #modeScreen.ph .mSize{font-size:16px} body #modeScreen.ph .mTop .mIco{width:22px;height:22px}
 }
+/* ---- season Knight of Night (2026-12-03): 별 조각 icon, night colours over the old turkey season styles ---- */
+.ic-star{background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZD0iTTI0IDMgMjkgMTkgNDUgMjQgMjkgMjkgMjQgNDUgMTkgMjkgMyAyNCAxOSAxOXoiIGZpbGw9IiNmZmUzOWEiLz48cGF0aCBkPSJNMjQgMyAyOSAxOSA0NSAyNCAyNCAyNHoiIGZpbGw9IiNmZmY2ZDAiLz48L3N2Zz4=) center/contain no-repeat;display:inline-block;width:1em;height:1em;vertical-align:-.15em}
+#seasonBtn{border-color:#8a5cf0!important;background:linear-gradient(180deg,#3a2470,#140d2e)!important;box-shadow:0 4px 0 #0a0720!important;color:#e9d8ff!important}#seasonBtn .sT small{color:#e9d8ff!important}
+#tkScreen{background:radial-gradient(ellipse at 30% 0,#3a2470 0,#140d2e 55%,#0a0720 100%)!important;border-color:#8a5cf0!important}#tkScreen .tkHead h2{color:#e9d8ff;font:italic 900 34px 'Rajdhani',sans-serif;transform:none}#tkScreen .tkHead h2 i{display:inline-block;width:.55em;height:.55em;border-radius:50%;background:#ffcf6b;box-shadow:inset .2em -.13em 0 0 #2e1c5e;margin:0 .04em;vertical-align:.06em}
+#tkScreen .tkHead .sub{color:#b9a8e0}#tkScreen .tkBal span{background:#0d0a22}#tkScreen .tkBox{background:rgba(10,7,32,.65)}#tkScreen .tkBox h3{color:#e9d8ff}#tkScreen .tkBall{background:linear-gradient(160deg,#5a3aa8,#24164a)}#tkScreen .tkBtn{background:linear-gradient(180deg,#a47cff,#6a3fd0);color:#fff;box-shadow:0 3px 0 #2e1c5e}#tkScreen .tkBtn.alt{background:#221844;color:#c9b8ff;box-shadow:0 3px 0 #0a0720}#tkScreen .tkOdds .bar{background:#221844}#tkScreen .tkSk{background:#0d0a22}#tkScreen .tkSk canvas{background:radial-gradient(circle at 50% 60%,#b98cff44,transparent 60%),linear-gradient(180deg,#2a1d5e,#0d0a22)}#tkScreen .tkSk .nm small{color:#b9a8e0}#tkScreen .tkNew,#tkScreen .tkNote{background:linear-gradient(90deg,#2a1d5e,#3a2470);color:#d9ccff}
 /* ---- season "The key of Turkey" (turkey.js, season.js; 2026-11-25) ---- */
 .ic-leg{background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PGcgdHJhbnNmb3JtPSJyb3RhdGUoLTQwIDI0IDI0KSI+PHJlY3QgeD0iMjEiIHk9IjIyIiB3aWR0aD0iNiIgaGVpZ2h0PSIyMCIgcng9IjMiIGZpbGw9IiNmM2VhZDgiLz48Y2lyY2xlIGN4PSIyMCIgY3k9IjQyIiByPSI0IiBmaWxsPSIjZjNlYWQ4Ii8+PGNpcmNsZSBjeD0iMjgiIGN5PSI0MiIgcj0iNCIgZmlsbD0iI2YzZWFkOCIvPjxwYXRoIGQ9Ik0yNCAyYzkgMCAxNCA3IDE0IDE0IDAgNi00IDEwLTggMTBoLTEyYy00IDAtOC00LTgtMTAgMC03IDUtMTQgMTQtMTR6IiBmaWxsPSIjYjg2NjJlIi8+PHBhdGggZD0iTTE4IDdjMy0yIDctMiA5LTEtNCAxLTcgNC04IDgtMi0xLTItNS0xLTd6IiBmaWxsPSIjZDk4YTQ2Ii8+PHJlY3QgeD0iMTYiIHk9IjIyIiB3aWR0aD0iMTYiIGhlaWdodD0iNCIgcng9IjIiIGZpbGw9IiM4ZjRhMWYiLz48L2c+PC9zdmc+) center/contain no-repeat} i.ic-leg{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
 #tkHud{margin:6px auto 0;width:max-content;display:flex;align-items:center;gap:6px;padding:4px 12px 4px 10px;border-radius:999px;background:rgba(20,12,6,.82);color:#ffe0b0;font:800 13px 'IBM Plex Sans KR',sans-serif}
@@ -1583,19 +1588,19 @@ body #topRight > #ptBtn{order:4!important}body #topRight > #quest{order:5!import
   </div>
 
   <div class="card" id="tkScreen">
-    <div class="tkHead"><button class="msBack" id="tkBackBtn" type="button" aria-label="뒤로가기"><span aria-hidden="true">&lsaquo;</span></button><div><h2>The key of Turkey</h2><div class="sub" id="tkLeft"></div></div><div class="tkBal"><span aria-label="칠면조 다리"><i class="ic-leg"></i><b id="tkLegN">0</b></span><span aria-label="뽑기권"><b>🎟️</b><b id="tkTixN">0</b></span></div></div>
+    <div class="tkHead"><button class="msBack" id="tkBackBtn" type="button" aria-label="뒤로가기"><span aria-hidden="true">&lsaquo;</span></button><div><h2>Knight <i></i>f Night</h2><div class="sub" id="tkLeft"></div></div><div class="tkBal"><span aria-label="별 조각"><i class="ic-star"></i><b id="tkLegN">0</b></span><span aria-label="뽑기권"><b>🎟️</b><b id="tkTixN">0</b></span></div></div>
     <div class="tkGrid">
       <div class="tkBox"><h3>시즌 뽑기</h3>
         <div class="tkGacha"><div class="tkBall" id="tkBall"></div><div class="tkBtns">
           <button class="tkBtn" id="tkDraw" type="button"><span>뽑기권으로 1회 뽑기</span><span>🎟️ 1</span></button>
-          <button class="tkBtn alt" id="tkBuy1" type="button"><span>뽑기권 1장 사기</span><span><i class="ic-leg"></i><b class="p"></b></span></button>
-          <button class="tkBtn alt" id="tkBuy5" type="button"><span>뽑기권 5장 사기</span><span><i class="ic-leg"></i><b class="p"></b></span></button>
+          <button class="tkBtn alt" id="tkBuy1" type="button"><span>뽑기권 1장 사기</span><span><i class="ic-star"></i><b class="p"></b></span></button>
+          <button class="tkBtn alt" id="tkBuy5" type="button"><span>뽑기권 5장 사기</span><span><i class="ic-star"></i><b class="p"></b></span></button>
         </div></div>
         <div id="tkGot"></div>
         <div class="tkOdds" id="tkOdds"></div>
         <div class="tkNew" id="tkNew"></div>
       </div>
-      <div class="tkBox"><h3>한정 칠면조 스킨</h3><div class="tkSkins" id="tkSkins"></div>
+      <div class="tkBox"><h3>한정 밤 스킨</h3><div class="tkSkins" id="tkSkins"></div>
         <div class="tkNote" id="tkHow"></div>
       </div>
     </div>

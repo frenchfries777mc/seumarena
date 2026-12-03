@@ -1,56 +1,26 @@
 /* lobby background: the season's still illustration (The Key of Turkey), painted once instead of the live map */
-function paintLobby(W,H){const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');const L={drawStick,COSMETICS,drawTurkeyArt};
-let sd=7;const R=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
-const S=W/1920; c.scale(S,S); const w=1920,h=1080;
-const el=(x,y,rx,ry,col,a)=>{c.fillStyle=col;c.beginPath();c.ellipse(x,y,rx,ry,a||0,0,7);c.fill();};
-// sky: flat bands
-['#1b1734','#231b3d','#2d2044','#3a2548','#4c2c4a','#6a3a48','#8a4c44'].forEach((col,i)=>{c.fillStyle=col;c.fillRect(0,i*95,w,h);});
-// stars
-for(let i=0;i<70;i++){const x=R()*w,y=R()*380;el(x,y,1.6+R()*1.6,1.6+R()*1.6,'rgba(255,240,215,'+(.4+R()*.5)+')');}
-// moon with flat halo rings
-const mx=560,my=250;[[250,'rgba(243,230,196,.06)'],[205,'rgba(243,230,196,.08)'],[170,'rgba(243,230,196,.1)']].forEach(([r,col])=>el(mx,my,r,r,col));
-el(mx,my,138,138,'#f3e6c4');el(mx+38,my-30,26,24,'#e4d4ad');el(mx-44,my+40,18,16,'#e4d4ad');el(mx+10,my+60,12,11,'#e4d4ad');el(mx-60,my-50,14,13,'#ebdcb8');
-// clouds across the moon
-c.fillStyle='#3f2a4c';[[mx-230,my+95,90,22],[mx-140,my+80,70,26],[mx+170,my+130,110,24],[mx+260,my+118,60,20],[1350,180,120,26],[1440,166,80,24]].forEach(([x,y,rx,ry])=>el(x,y,rx,ry,'#3f2a4c'));
-// far hills
-c.fillStyle='#3e2742';c.beginPath();c.moveTo(0,620);for(let x=0;x<=w;x+=40)c.lineTo(x,600-Math.sin(x*.004)*60-Math.sin(x*.011)*25);c.lineTo(w,h);c.lineTo(0,h);c.fill();
-// far tree line (round canopies)
-for(let x=-20;x<w+40;x+=46){const y=610-Math.sin(x*.004)*60-Math.sin(x*.011)*25;el(x,y,34,30,['#5a2f3c','#6a3838','#523046'][Math.floor(R()*3)]);}
-// mid hills (rust)
-c.fillStyle='#6e3b30';c.beginPath();c.moveTo(0,720);for(let x=0;x<=w;x+=40)c.lineTo(x,700-Math.sin(x*.003+1)*50);c.lineTo(w,h);c.lineTo(0,h);c.fill();
-// field rows (harvest stripes)
-c.fillStyle='#8a5430';c.beginPath();c.moveTo(0,800);for(let x=0;x<=w;x+=40)c.lineTo(x,790-Math.sin(x*.0025+2)*30);c.lineTo(w,h);c.lineTo(0,h);c.fill();
-c.fillStyle='rgba(60,30,20,.22)';for(let i=0;i<9;i++){c.beginPath();c.moveTo(0,820+i*32);c.quadraticCurveTo(w/2,800+i*30,w,812+i*34);c.lineTo(w,822+i*34);c.quadraticCurveTo(w/2,810+i*30,0,830+i*32);c.fill();}
-// moonlight path on the field
-c.fillStyle='rgba(243,230,196,.08)';c.beginPath();c.moveTo(mx-40,790);c.lineTo(mx+40,790);c.lineTo(mx+260,h);c.lineTo(mx-260,h);c.fill();
-// autumn trees (big, both sides)
-const lbTree=(x,y,s,cols)=>{c.fillStyle='#4a2a1e';c.fillRect(x-10*s,y-10*s,20*s,140*s);c.beginPath();c.moveTo(x,y+40*s);c.lineTo(x-50*s,y-20*s);c.lineTo(x-42*s,y-26*s);c.lineTo(x,y+20*s);c.fill();
- [[0,-60,110,96,0],[-80,-20,80,70,1],[78,-26,84,72,1],[0,-130,84,74,2],[-40,-90,60,52,2],[50,-96,58,50,0]].forEach(([dx,dy,rx,ry,k])=>el(x+dx*s,y+dy*s,rx*s,ry*s,cols[k]));};
-lbTree(150,560,1.25,['#b8452a','#d0652a','#e8902e']);lbTree(1830,600,1.15,['#c9762a','#e8a33a','#a8402a']);lbTree(1560,650,.8,['#8a3a2a','#b8452a','#d0652a']);
-// corn stalks (left foreground)
-const corn=(x,y,s)=>{c.fillStyle='#8a7a3a';c.fillRect(x-3*s,y-170*s,6*s,170*s);c.fillStyle='#a89548';[[-1,-60],[1,-95],[-1,-125],[1,-40]].forEach(([d,yy])=>{c.beginPath();c.moveTo(x,y+yy*s);c.quadraticCurveTo(x+d*50*s,y+(yy-30)*s,x+d*80*s,y+(yy+10)*s);c.quadraticCurveTo(x+d*44*s,y+(yy-12)*s,x,y+(yy+8)*s);c.fill();});
- el(x+10*s,y-110*s,9*s,26*s,'#f2c14e',-.3);c.fillStyle='#a8b048';c.beginPath();c.moveTo(x+4*s,y-86*s);c.lineTo(x+22*s,y-120*s);c.lineTo(x+14*s,y-84*s);c.fill();};
-[[60,1000,1.2],[130,1030,1.35],[220,1010,1.1],[300,1050,1.25]].forEach(a=>corn(...a));
-// hay bales and pumpkins
-const hay=(x,y,s)=>{c.fillStyle='#c9a24a';c.beginPath();c.roundRect(x-60*s,y-46*s,120*s,46*s,8*s);c.fill();c.fillStyle='#dbb85e';c.fillRect(x-60*s,y-46*s,120*s,10*s);c.fillStyle='#a8823a';c.fillRect(x-30*s,y-46*s,6*s,46*s);c.fillRect(x+24*s,y-46*s,6*s,46*s);};
-const pumpkin=(x,y,s)=>{el(x,y+4*s,34*s,8*s,'rgba(0,0,0,.25)');[[-16,'#d9682a'],[16,'#d9682a'],[0,'#ee8030']].forEach(([dx,col])=>el(x+dx*s,y-18*s,20*s,22*s,col));c.fillStyle='#5a6a2a';c.fillRect(x-3*s,y-48*s,6*s,12*s);};
-hay(470,930,1.1);hay(1470,880,.9);pumpkin(390,950,1.1);pumpkin(560,960,.8);pumpkin(1380,900,.9);pumpkin(1700,960,1.2);pumpkin(1760,980,.75);
-// picnic table with pie, corn and turkey legs
-const tx=760,ty=880;el(tx,ty+70,190,22,'rgba(0,0,0,.25)');c.fillStyle='#6a3a22';c.fillRect(tx-150,ty,14,70);c.fillRect(tx+136,ty,14,70);c.fillStyle='#9a5a2e';c.beginPath();c.roundRect(tx-180,ty-24,360,30,6);c.fill();c.fillStyle='#e8d6b0';c.fillRect(tx-170,ty-26,340,8);
-// checked cloth (flat) -> plain cream runner
-el(tx-70,ty-34,50,14,'#f2e6cc');el(tx-70,ty-40,42,12,'#c97a3a');el(tx-70,ty-44,40,10,'#e0a050');for(let i=0;i<6;i++){c.fillStyle='#8a4a24';c.fillRect(tx-100+i*12,ty-46,3,10);}
-el(tx+10,ty-36,28,10,'#f2e6cc');el(tx+4,ty-44,10,22,'#f2c14e',1.3);el(tx+22,ty-42,9,20,'#e8b23e',1.2);
-const leg=(x,y,a)=>{c.save();c.translate(x,y);c.rotate(a);el(0,0,18,13,'#b8602a');el(-4,-4,9,6,'#d98040');c.fillStyle='#f2e6cc';c.fillRect(14,-3,22,6);el(38,-5,5,5,'#f2e6cc');el(38,5,5,5,'#f2e6cc');c.restore();};
-leg(tx+90,ty-40,-.4);leg(tx+120,ty-36,.3);
-// characters in turkey skins around the table + the turkey
-const fig=(id,x,y,s,a,sw)=>{c.save();c.translate(x,y);c.scale(s,s);try{L.drawStick(c,id,'#3fe0c5',a,0,sw||0,1.2,{skin:Object.keys(L.COSMETICS).find(k=>L.COSMETICS[k].char===id&&L.COSMETICS[k].concept==='tk')});}catch(e){}c.restore();};
-fig('sword',tx-250,ty+60,2.3,.4);fig('bow',tx+260,ty+64,2.3,Math.PI-.5);fig('pistol',tx-20,ty+110,2.4,-.9,.5);
-c.save();c.translate(1120,950);try{L.drawTurkeyArt(c,70,2,false);}catch(e){}c.restore();
-// falling leaves
-const leaf=(x,y,s,a,col)=>{c.save();c.translate(x,y);c.rotate(a);c.fillStyle=col;c.beginPath();c.moveTo(-14*s,0);c.quadraticCurveTo(0,-10*s,14*s,0);c.quadraticCurveTo(0,10*s,-14*s,0);c.fill();c.fillStyle='rgba(0,0,0,.18)';c.fillRect(-12*s,-.8*s,24*s,1.6*s);c.restore();};
-const LC=['#e8902e','#d0652a','#b8452a','#f2c14e','#c9762a'];
-for(let i=0;i<55;i++){const x=R()*w,y=60+R()*700;if(x>1180&&x<1920&&R()<.6)continue;leaf(x,y,1+R()*1.2,R()*6,LC[Math.floor(R()*5)]);}
-for(let i=0;i<70;i++){const x=R()*w,y=930+R()*150;leaf(x,y,1.2+R()*.8,R()*6,LC[Math.floor(R()*5)]);}
+function paintLobby(W,H){const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+/* lobby background: season 1.1 "Knight of Night" still illustration + text logo (user 2026-12-03) */
+let sd=13;const R=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
+c.scale(W/480,H/270);const C=(f,x,y,r)=>{c.fillStyle=f;c.beginPath();c.arc(x,y,r,0,6.3);c.fill();};
+const g=c.createLinearGradient(0,0,0,270);g.addColorStop(0,'#0a0620');g.addColorStop(1,'#3b1f6e');c.fillStyle=g;c.fillRect(0,0,480,270);
+for(let i=0;i<180;i++){const x=R()*480,y=R()*240,b=R();c.fillStyle=b>.85?'#fff7d6':b>.5?'#c9b8ff':'#6f5fae';c.beginPath();c.arc(x+.5,y+.5,.18+R()*.22,0,6.3);c.fill();if(b>.96){c.fillStyle='rgba(255,247,214,.45)';c.fillRect(x-1.2,y+.42,3.4,.16);c.fillRect(x+.42,y-1.2,.16,3.4);}}
+const shoot=(x,y,l)=>{const s=c.createLinearGradient(x,y,x+l,y-l*.45);s.addColorStop(0,'rgba(255,250,235,1)');s.addColorStop(1,'rgba(233,216,255,0)');c.strokeStyle=s;c.lineWidth=.5;c.lineCap='round';c.beginPath();c.moveTo(x,y);c.lineTo(x+l,y-l*.45);c.stroke();C('#fffaf0',x,y,.5);};
+shoot(30,20,14);shoot(120,34,17);shoot(210,28,20);shoot(420,70,18);
+const mx=300,my=95,r=62;{const h=c.createRadialGradient(mx,my,r*.6,mx,my,r*2);h.addColorStop(0,'rgba(185,140,255,.3)');h.addColorStop(1,'rgba(185,140,255,0)');c.fillStyle=h;c.beginPath();c.arc(mx,my,r*2,0,6.3);c.fill();}
+{const SC=6,o=document.createElement('canvas');o.width=o.height=(r*2+4)*SC;const q=o.getContext('2d');q.scale(SC,SC);q.fillStyle='#fff7d6';q.beginPath();q.arc(r+2,r+2,r,0,6.3);q.fill();q.fillStyle='#e9dcb0';q.beginPath();q.arc(r+2+r*.55,r+2+r*.35,r*.12,0,6.3);q.fill();q.beginPath();q.arc(r+2+r*.7,r+2-r*.3,r*.08,0,6.3);q.fill();q.globalCompositeOperation='destination-out';q.beginPath();q.arc(r+2-r*.42,r+2-r*.22,r*.88,0,6.3);q.fill();c.drawImage(o,mx-r-2,my-r-2,r*2+4,r*2+4);}
+const tower=(x,base,w,h,col,win)=>{c.fillStyle=col;c.fillRect(x,base-h,w,h);for(let i=0;i<w;i+=4)c.fillRect(x+i,base-h-3,2,3);c.beginPath();c.moveTo(x-2,base-h-3);c.lineTo(x+w+2,base-h-3);c.lineTo(x+w/2,base-h-3-w*1.1);c.fill();if(win){c.fillStyle=win;c.fillRect(x+w/2-1,base-h+6,2,4);}};
+c.fillStyle='rgba(0,0,0,.25)';c.fillRect(0,240,480,30);c.fillStyle='#120b2a';c.fillRect(0,246,480,24);for(let x=0;x<480;x+=24){c.fillStyle='#1c1340';c.fillRect(x,246,22,2);}
+tower(10,246,22,110,'#120b2a','#b98cff');tower(448,246,22,130,'#120b2a','#b98cff');
+/* text logo: "Knight of Night" with a gold crescent as the o */
+const lx=232,ly=196,F='800 17px "Inter","Rajdhani","IBM Plex Sans KR",sans-serif';c.font=F;const w=s=>c.measureText(s).width;const x0=lx-(w('Knight ')+9+w('f ')+2+w('Night'))/2;
+const txt=q=>{q.font=F;q.fillText('Knight',x0,ly);const x2=x0+w('Knight ')+9;q.fillText('f',x2,ly);q.fillText('Night',x2+w('f ')+2,ly);};
+const ox=x0+w('Knight ')+3.8,oy=ly-5.6;const moon=q=>{q.beginPath();q.arc(ox,oy,5.1,0,6.3);q.fill();q.globalCompositeOperation='destination-out';q.beginPath();q.arc(ox-2.3,oy-1.7,4.5,0,6.3);q.fill();q.globalCompositeOperation='source-over';};
+const lay=(fn,fill,blur,dy)=>{const o=document.createElement('canvas');o.width=W;o.height=H;const q=o.getContext('2d');q.scale(W/480,H/270);fn(q);q.globalCompositeOperation='source-in';q.setTransform(1,0,0,1,0,0);q.fillStyle=fill(q);q.fillRect(0,0,W,H);c.save();c.setTransform(1,0,0,1,0,0);if(blur){c.filter='blur('+(blur*W/1920)+'px)';c.globalAlpha=.8;}c.drawImage(o,0,(dy||0)*W/480);c.restore();};
+const sx=W/480,sy=H/270;
+lay(txt,()=> '#2b1a5e',6,4);lay(moon,()=> '#2b1a5e',6,4);
+lay(txt,q=>{const t=q.createLinearGradient(0,(ly-17)*sy,0,ly*sy);t.addColorStop(0,'#ffffff');t.addColorStop(1,'#e9d8ff');return t;});
+lay(moon,q=>{const t=q.createLinearGradient(0,(oy-5)*sy,0,(oy+5)*sy);t.addColorStop(0,'#ffe39a');t.addColorStop(1,'#f0a93a');return t;});
 return cv;};
 
 let LOBBY_ART = null;
@@ -60,7 +30,7 @@ function drawLobbyArt(g) {        // true when the lobby picture was drawn (rend
   if (!cv.classList.contains('artBg')) cv.classList.add('artBg');      // (the picture is shown sharp and bright, not blurred and darkened like the map was)
   const phone = W > H && H <= 520 && touchUi();
   let s = Math.max(W / 1920, H / 1080), x, y;
-  if (phone) { s *= 1.2; x = (W - 1920 * s) / 2; y = H - 1080 * s; }      // phone sideways: bigger and lifted, so the bottom button row does not hide the table
+  if (phone) { s *= 1.2; x = Math.max(W - 1920 * s, Math.min((W - 1920 * s) / 2, W * .5 - 1190 * s)); y = H - 1080 * s; }      // (2026-12-03: slid left so the Knight of Night logo is not under the menu buttons)      // phone sideways: bigger and lifted, so the bottom button row does not hide the table
   else { x = (W - 1920 * s) / 2; y = (H - 1080 * s) / 2; }
   g.imageSmoothingEnabled = true; g.drawImage(LOBBY_ART, x, y, 1920 * s, 1080 * s);
   return true;

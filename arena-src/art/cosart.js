@@ -313,6 +313,46 @@ COSMETICS.skin_samurai_turkey={cat:'skin', char:'samurai', name:'칠면조 사�
 COSMETICS.skin_harald_turkey={cat:'skin', char:'harald', name:'칠면조 바이킹', price:0, tint:'#e8892e', fx:'sparkle', lux:1, seasonOnly:true, turkey:1, concept:'tk'};
 COSMETICS.skin_shade_turkey={cat:'skin', char:'shade', name:'칠면조 네온', price:0, tint:'#ff8a2a', fx:'sparkle', lux:1, seasonOnly:true, turkey:1, concept:'tk'};
 COSMETICS.skin_tionis_turkey={cat:'skin', char:'tionis', name:'칠면조 티오니스', price:0, tint:'#8f5028', fx:'sparkle', lux:1, seasonOnly:true, turkey:1, concept:'tk'};
+// season 1.1 "Knight of Night" limited skins (user 2026-12-03 "밤 컨셉 스킨은 다 적용"): concept 'nt', one material each (moon, constellation, shadow, fireflies, aurora)
+COSMETICS.skin_sword_night={cat:'skin', char:'sword', name:'월광 기사', price:0, tint:'#e8ecff', fx:'sparkle', lux:1, seasonOnly:true, turkey:1, concept:'nt'};
+COSMETICS.skin_bow_night={cat:'skin', char:'bow', name:'별자리 궁수', price:0, tint:'#bfe8ff', fx:'sparkle', lux:1, seasonOnly:true, turkey:1, concept:'nt'};
+COSMETICS.skin_shuriken_night={cat:'skin', char:'shuriken', name:'그림자 닌자', price:0, tint:'#6a6f8c', fx:'sparkle', lux:1, seasonOnly:true, turkey:1, concept:'nt'};
+COSMETICS.skin_pistol_night={cat:'skin', char:'pistol', name:'반딧불 제임스', price:0, tint:'#e9ff8a', fx:'sparkle', lux:1, seasonOnly:true, turkey:1, concept:'nt'};
+COSMETICS.skin_rifle_night={cat:'skin', char:'rifle', name:'오로라 군인', price:0, tint:'#8c78ff', fx:'sparkle', lux:1, seasonOnly:true, turkey:1, concept:'nt'};
+function ntStar4(c,x,y,r,col){c.fillStyle=col;c.beginPath();c.moveTo(x,y-r);c.lineTo(x+r*.25,y-r*.25);c.lineTo(x+r,y);c.lineTo(x+r*.25,y+r*.25);c.lineTo(x,y+r);c.lineTo(x-r*.25,y+r*.25);c.lineTo(x-r,y);c.lineTo(x-r*.25,y-r*.25);c.closePath();c.fill();}
+function ntCres(c,x,y,r,col,a){c.save();c.translate(x,y);c.rotate(a||0);c.fillStyle=col;c.beginPath();c.arc(0,0,r,0,7);c.arc(r*.45,-r*.2,r*.85,0,7,true);c.fill('evenodd');c.restore();}
+function ntPersona(c,wid,hx,hy,r,shy){
+  const f=(typeof PERSONA_FACE!=='undefined'&&PERSONA_FACE)||1,t=performance.now()/1000,AW=typeof TK_AW!=='undefined'&&TK_AW;
+  if(AW&&NT_IDS[wid]!==undefined){ const C=NT_PAL[NT_IDS[wid]][1]; c.shadowColor=C[0]; c.shadowBlur=12; for(let i=0;i<5;i++){ const a=t*1.4+i*1.2566; ntStar4(c,hx+Math.cos(a)*r*1.9,hy-r*.2+Math.sin(a)*r*1.3,r*.28,C[i%5]); } }      // awakened: a glow and a ring of stars in the skin's bright colours
+  switch(wid){
+    case 'sword': ntCres(c,hx,hy,r*1.08,AW?'#fff4c8':'#e8ecff',-.5*f); for(let i=0;i<3;i++) ntCres(c,hx-f*(r*1.6+i*r*.9),shy+4+i*r*1.1,r*.45,'rgba(232,236,255,'+(.7-i*.2)+')',-.4); return true;
+    case 'bow': { const p=[[-.6,-.5],[.3,-.2],[.7,.4],[-.2,.6]].map(([a,b])=>[hx+a*r*f,hy+b*r]); c.strokeStyle='rgba(223,244,255,.85)'; c.lineWidth=.7; c.beginPath(); p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y)); c.stroke(); p.forEach(([x,y])=>ntStar4(c,x,y,r*.24,'#dff4ff')); return true; }
+    case 'shuriken': c.fillStyle='#0d0f14'; c.fillRect(hx-r*1.05,hy-r*.25,r*2.1,r*.5); c.fillStyle='#f2f4ff'; c.beginPath(); c.arc(hx+f*r*.3,hy,r*.14,0,7); c.arc(hx+f*r*.75,hy,r*.14,0,7); c.fill();
+      c.fillStyle='#0d0f14'; c.beginPath(); c.moveTo(hx-f*r,hy-r*.2); c.lineTo(hx-f*r*2.4,hy-r*.75+Math.sin(t*6)*1.5); c.lineTo(hx-f*r*2.6,hy-r*.1); c.lineTo(hx-f*r,hy+r*.25); c.fill();
+      for(let i=0;i<5;i++){ c.fillStyle='rgba(14,14,22,.55)'; c.beginPath(); c.arc(hx+Math.sin(t*2+i*1.7)*r*.9,shy+14+i*3,r*(.5+.15*Math.sin(t*3+i)),0,7); c.fill(); } return true;
+    case 'pistol': c.fillStyle='#1d3a24'; c.beginPath(); c.ellipse(hx,hy-r*.7,r*1.15,r*.38,0,0,7); c.fill(); c.fillStyle='#2a4a2e'; c.beginPath(); c.roundRect(hx-r*.6,hy-r*1.55,r*1.2,r*.85,[r*.4,r*.4,0,0]); c.fill();
+      for(let i=0;i<4;i++){ const a=t*1.6+i*1.57, x=hx+Math.cos(a)*r*2, y=hy-r*.3+Math.sin(a*1.3)*r*1.2; c.fillStyle='rgba(220,255,120,.25)'; c.beginPath(); c.arc(x,y,r*.4,0,7); c.fill(); c.fillStyle='#e9ff8a'; c.beginPath(); c.arc(x,y,r*.16,0,7); c.fill(); } return true;
+    case 'rifle': { const g=c.createLinearGradient(hx-f*r*3,0,hx,0); g.addColorStop(0,'rgba(80,255,190,0)'); g.addColorStop(1,'rgba(140,120,255,.75)'); c.fillStyle=g; c.beginPath(); c.moveTo(hx,shy); c.quadraticCurveTo(hx-f*r*1.8,shy+2+Math.sin(t*3)*2,hx-f*r*3.2,shy+r*1.1); c.quadraticCurveTo(hx-f*r*1.6,shy+r*.6,hx,shy+r*.8); c.fill(); return true; }
+  }
+  return false;
+}
+function ntHeld(c,wid,ax,ay,hx,hy,swing){ c.save(); try { return ntHeld0(c,wid,ax,ay,hx,hy,swing); } finally { c.restore(); } }
+function ntHeld0(c,wid,ax,ay,hx,hy,swing){
+  const ang=Math.atan2(ay,ax),fl=ax<0?-1:1,AW=typeof TK_AW!=='undefined'&&TK_AW;
+  if(AW&&NT_IDS[wid]!==undefined){ c.shadowColor=NT_PAL[NT_IDS[wid]][1][0]; c.shadowBlur=14; }
+  if(wid==='bow'){ c.save(); c.translate(hx,hy); c.scale(fl,1); c.lineCap='round'; c.strokeStyle='#1d4f7a'; c.lineWidth=3.2; c.beginPath(); c.moveTo(-2,-20); c.quadraticCurveTo(14,0,-2,20); c.stroke();
+    c.strokeStyle='#bfe8ff'; c.lineWidth=1; c.beginPath(); c.moveTo(-2,-20); c.lineTo(-4,0); c.lineTo(-2,20); c.stroke(); c.fillStyle='#dff4ff'; c.fillRect(-4,-.8,28,1.6); ntStar4(c,25,0,4,'#ffffff'); ntStar4(c,-2,-21,2.6,'#dff4ff'); ntStar4(c,-2,21,2.6,'#dff4ff'); c.restore(); return true; }
+  if(wid==='shuriken'){ c.save(); c.translate(hx+Math.cos(ang)*6,hy+Math.sin(ang)*6); c.rotate(performance.now()/300); ntStar4(c,0,0,8,AW?'#5a2fa8':'#0d0f14'); c.fillStyle=AW?'#e0d2ff':'#c9cfe0'; c.beginPath(); c.arc(0,0,2,0,7); c.fill(); c.restore(); return true; }
+  const w=WEAPONS[wid]; if(!w) return false;
+  c.save(); c.translate(hx,hy); c.rotate(ang); if(fl<0) c.scale(1,-1); c.lineCap='round'; let ok=true;
+  switch(wid){
+    case 'sword': c.fillStyle='#2a2f6e'; c.fillRect(-6,-1.6,8,3.2); c.fillStyle='#c9b8ff'; c.fillRect(1,-6,3,12); c.fillStyle=AW?'#ffe39a':'#e8ecff'; c.beginPath(); c.moveTo(4,-3); c.lineTo(36,-2.5); c.lineTo(42,0); c.lineTo(36,2.5); c.lineTo(4,3); c.closePath(); c.fill(); c.fillStyle='#ffffff'; c.fillRect(4,-.8,34,1.6); ntCres(c,-8,0,3,'#fff4c8',0); break;
+    case 'pistol': c.fillStyle='#2a3a24'; c.fillRect(-2,-3,20,5); c.fillStyle='#a5d65a'; c.save(); c.rotate(1.2); c.fillRect(-1,-2,9,4); c.restore(); c.fillStyle='rgba(220,255,120,.3)'; c.beginPath(); c.arc(19,-.5,4,0,7); c.fill(); c.fillStyle='#e9ff8a'; c.beginPath(); c.arc(19,-.5,1.6,0,7); c.fill(); break;
+    case 'rifle': { const g=c.createLinearGradient(-6,0,44,0); g.addColorStop(0,'#50ffbe'); g.addColorStop(.5,'#8c78ff'); g.addColorStop(1,'#ff78c8'); c.fillStyle=g; c.fillRect(-6,-3,48,5); c.fillStyle='#12233a'; c.fillRect(10,-6,8,3); c.save(); c.rotate(1.1); c.fillRect(-1,-2,9,4); c.restore(); break; }
+    default: ok=false;
+  }
+  c.restore(); return ok;
+}
 COSMETICS.skin_portalgun_turkey={cat:'skin', char:'portalgun', name:'오븐 차원여행자', price:0, tint:'#c0582a', fx:'sparkle', lux:1, seasonOnly:true, turkey:1, concept:'tk'};
 COSMETICS.skin_gardener_turkey={cat:'skin', char:'gardener', name:'호박밭 정원사', price:0, tint:'#8a5a22', fx:'sparkle', lux:1, seasonOnly:true, turkey:1, concept:'tk'};
 COSMETICS.skin_herbal_turkey={cat:'skin', char:'herbal', name:'크랜베리 약초꾼', price:0, tint:'#c0582a', fx:'sparkle', lux:1, seasonOnly:true, turkey:1, concept:'tk'};
