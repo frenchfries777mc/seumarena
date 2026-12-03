@@ -25,7 +25,8 @@ const HEROES = [
   ['grenade', '폭발광', '집속탄', ['폭발 점프', '폭격', '끈끈이 폭탄', '강력한 폭탄']],
   ['shotgun', '보안관', '삼연발', ['충격파', '올가미 줄', '집속 발사', '분노의 질주', '무법자']],
   ['portalgun', '차원여행자', '포탈 연결', ['포탈 파괴', '차원 도약', '반사 구체', '차원 균열', '차원 이탈']],
-  ['gardener', '정원사', '숲 폭발', ['덤불 심기', '가시 넝쿨', '해바라기 포탑']],["gloves","복서","연타 러시",["어퍼컷","가드","잽 연타","클린치","훅 돌진"]],["samurai","사무라이","쌍검 난무",["십자 베기","거합","검 던지기","흘려 베기"]],["bazooka","중화기병","유도탄",["3연발","연막 로켓","화염 로켓","전기 로켓"]],["chef","셰프","거대 뒤집개",["후라이팬","간 보기","서빙","데코레이션"]],["herbal","약초꾼","생명의 정원",["치유 안개","독 안개","응급 붕대","물약 소나기","해독 물약"]],["shieldman","방패병","철벽 반격",["방패 세우기","방패 돌진","도발 표식","진지 구축","아군 엄호"]]
+  ['gardener', '정원사', '숲 폭발', ['덤불 심기', '가시 넝쿨', '해바라기 포탑']],["gloves","복서","연타 러시",["어퍼컷","가드","잽 연타","클린치","훅 돌진"]],["samurai","사무라이","쌍검 난무",["십자 베기","거합","검 던지기","흘려 베기"]],["bazooka","중화기병","유도탄",["3연발","연막 로켓","화염 로켓","전기 로켓"]],["chef","셰프","거대 뒤집개",["후라이팬","간 보기","서빙","데코레이션"]],["herbal","약초꾼","생명의 정원",["치유 안개","독 안개","응급 붕대","물약 소나기","해독 물약"]],["shieldman","방패병","철벽 반격",["방패 세우기","방패 돌진","도발 표식","진지 구축","아군 엄호"]],
+  ["brute","부르트","전군 출격",["지원 사격","수호","성벽 보강","구르기","튼튼한 성벽"]],["bounty","현상금 사냥꾼","밧줄",["재장전","기억력","소 몰기","마지막 한 발"]],["nightknight","흑기사","처형",["밤의 갈망","달빛 내린 곳","어둠의 은신처","날카로움"]]
 ].map(([id, name, ult, skills]) => ({ id, name, ult, skills, img: 'img/' + id + '.png' }));
 /* heroes.js (made from the game by tools/gen-tips.js) has the current skills and guide; the list above is the fallback */
 if (typeof HERO_DATA !== 'undefined') for (const h of HEROES) { const d = HERO_DATA.find(x => x.id === h.id); if (d) Object.assign(h, { ult: d.ult.name, skills: d.skills.map(s => s.name), data: d }); }
@@ -62,7 +63,8 @@ function playLinks() {
 /* version list, newest first. The newest plays the live game; each older one has its own copy at /seumarena/versions/v<ver>/
    (made by tools/version-snapshot.js on every version bump: offline bot matches, its own save, no account, so it never touches the live game or the real save) */
 const VERSIONS = [
-  { v: '1.0.2', date: '2026-12-02', url: '' },
+  { v: '1.1', date: '2026-12-03', url: '' },
+  { v: '1.0.2', date: '2026-12-02', url: 'https://frenchfries777.com/seumarena/versions/v1.0.2/' },
   { v: '1.0.1', date: '2026-11-28', url: 'https://frenchfries777.com/seumarena/versions/v1.0.1/' },
   { v: '1.0.0', date: '2026-11-23', url: 'https://frenchfries777.com/seumarena/versions/v1.0.0/' }
 ];
