@@ -54,17 +54,21 @@ A(f"- 궁극기 쿨타임은 {C['ULT_CD']}초이고, 적을 처치하면 줄어�
 A(f"- **각성**: 캐릭터마다 정해진 조건을 채우면 {C['AWAKE_SEC']}초 동안 각성해요. 각성 중에는 스킬과 궁극기가 {C['AW_CHG']}배 빨리 차요. 죽으면 각성은 끝나지만 모아 둔 게이지는 남아요.")
 A('- 1타일 = 64px.\n')
 A('## 캐릭터 한눈에 보기\n')
-A('| | 캐릭터 | 타입 | 체력 | 한 발 피해 | 공격 간격 | 사거리 | 봇 대전 승률 |'); A('|---|---|---|---|---|---|---|---|')
+A('| | 캐릭터 | 타입 | 체력 | 한 발 피해 | 공격 간격 | 사거리 |'); A('|---|---|---|---|---|---|---|')
 for i in ids:
   h=O[i]; n=(h['count'] or 1)*(h['burst'] or 1)
-  A(f"| <img src=\"img/heroes/{i}.png\" width=\"48\"> | [{h['name']}](#{h['name']}) | {'근접' if h['type']=='melee' else '원거리'} | {h['hpReal']:,} | {h['dmgReal']:g}{' ×'+str(n) if n>1 else ''} | {h['cd']}초 | {(h['range'] or 0)/64:.1f}타일 | {str(WR0[h['name']])+'%' if h['name'] in WR0 else ''} |")
+  A(f"| <img src=\"img/heroes/{i}.png\" width=\"48\"> | [{h['name']}](#{h['name']}) | {'근접' if h['type']=='melee' else '원거리'} | {h['hpReal']:,} | {h['dmgReal']:g}{' ×'+str(n) if n>1 else ''} | {h['cd']}초 | {(h['range'] or 0)/64:.1f}타일 |")
+WRL=[(O[i]['name'],WR0[O[i]['name']]) for i in ids if O[i]['name'] in WR0]
+if WRL:
+  A('\n### 봇 대전 승률\n'); A('| 캐릭터 | 승률 |'); A('|---|---|')
+  for nm,w in sorted(WRL,key=lambda x:-x[1]): A(f'| {nm} | {w}% |')
 for k,i in enumerate(ids):
   h=O[i]; n=(h['count'] or 1)*(h['burst'] or 1); AN=notes(i); used=set()
   A(f"\n---\n\n## {h['name']}\n")
   A(f"<img src=\"img/heroes/{i}.png\" width=\"180\" alt=\"{h['name']}\">\n")
   if i in LORE: A(f"*{LORE[i]}*\n")
   A('| 무기 | 타입 | 체력 | 공격 | 사거리 | 이동 속도 |'); A('|---|---|---|---|---|---|')
-  sp_=H0.get(i,{}).get('spd'); 
+  sp_=H0.get(i,{}).get('spd') or 1; 
   A(f"| {h['wname']} | {'근접' if h['type']=='melee' else '원거리'} | {h['hpReal']:,} | {h['dmgReal']:g}{' × '+str(n)+'발' if n>1 else ''} · {h['cd']}초마다 | {(h['range'] or 0)/64:.1f}타일 | {'보통' if sp_==1 else ('보통의 '+str(int(sp_*100))+'%') if sp_ else ''} |\n")
   def take(pred):
     r=[x for x in AN if pred(x) and x not in used]; used.update(r); return r
@@ -78,7 +82,7 @@ for k,i in enumerate(ids):
     c1=(sk.get('cd1') or C['CD1'])*(h.get('skMul') or 1); c2=C['CD2']*(h.get('skMul') or 1)
     a=take(lambda x,nm=nm,n_=sk['n']: (sk.get('name') and x.startswith(sk['name'])) or re.match(r'(스킬 )?'+str(n_)+r'\b',x))
     tp=tip(sk)
-    A(f"| **{esc(nm)}**<br><sub>{KN.get(sk['k'],sk['k'])}</sub> | {esc(sk['d'])}{'<br><sub>쓰기 좋은 때: '+tp+'</sub>' if tp else ''} | {c1:g}초 / {c2:g}초 | {esc(' '.join(strip(x) for x in a))} |")
+    A(f"| **{esc(nm)}**<br><sub>{KN.get(sk['k'],sk['k'])}</sub> | {esc(sk['d'])}{'<br><sub>쓰기 좋은 때: '+tp+'</sub>' if tp else ''} | {c1:g}초 / {c2:g}초 | {esc(' '.join(strip(x) for x in a)) or '변화 없음'} |")
   if h['ult']:
     u=h['ult']; ua=take(lambda x: x.startswith(u['name']) or x.startswith('궁극기'))
     A(f"\n### 궁극기 · {u['name']}\n\n{u['d']}\n\n- 쿨타임 {C['ULT_CD']}초")
@@ -112,7 +116,7 @@ for k,i in enumerate(ids):
   A('\n### 스킨\n'); A('| 스킨 | 얻는 곳 | 효과 | 화려함 |'); A('|---|---|---|---|')
   for s in sorted(h['skins'],key=flash):
     src=('숙련도 '+['마스터 I','그랜드마스터 I','챔피언'][s['mr']-1]+' 보상') if s.get('mr') else ('길드 상점 · 길드 코인 '+str(s['gprice'])) if s.get('guild') else '시즌 한정' if s.get('seasonOnly') else ('랭크 '+s['tier']) if s.get('tier') else ('프리미엄 · '+str(s['price'])) if s.get('premium') else ('상점 · '+str(s['price'])) if s.get('price') else '보상'
-    A(f"| {s['name']} | {src} | {FX.get(s.get('fx'),'')} | {'★'*flash(s)} |")
+    A(f"| {s['name']} | {src} | {FX.get(s.get('fx'),'없음')} | {'★'*flash(s)} |")
 A('\n*화려함: 기본 ★1, 효과가 있으면 +1, 고급 스킨 등급만큼 +1~4, 전용 모양이 있으면 +1*')
 open('/mnt/project-files/seumarena/docs/characters-ai.md','w').write('\n'.join(L)+'\n')
 print(len('\n'.join(L)))
