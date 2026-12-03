@@ -637,7 +637,7 @@ function buildChars() {
     const k = document.createElement('div'); k.className = 'wk'; k.textContent = h.wname + ' · ' + KIND_LABEL[h.type];
     const m = document.createElement('div'), mb = document.createElement('span'), mf = document.createElement('i'); m.className = 'wm'; mb.className = 'wmBar'; mb.append(mf); m.append(document.createElement('b'), mb);
     b.append(cvs, n, k, m);
-    if (typeof heroLocked === 'function' && heroLocked(id)) { b.classList.add('heroLock'); const lk = document.createElement('div'); lk.className = 'hLock'; lk.textContent = '🔒 ' + (typeof tkOn === 'function' && tkOn() ? '시즌 뽑기' : '잠김'); b.append(lk); }      // (셰프: chef.js / season.js)
+    if (typeof heroLocked === 'function' && heroLocked(id)) { b.classList.add('heroLock'); const lk = document.createElement('div'); lk.className = 'hLock'; lk.textContent = '🔒 ' + (id === 'chef' && typeof tkOn === 'function' && tkOn() ? '시즌 뽑기' : '잠김'); b.append(lk); }      // (셰프: chef.js / season.js)
     b.addEventListener('click', () => openDetail(id));
     grid.append(b);
   }
@@ -1015,10 +1015,11 @@ function endGame(keepRunning) {
       const m0 = masteryOf(hid); COS.gold += pay.gold; if (win && !draw) COS.cr = (COS.cr | 0) + WIN_CR;      // 승리마다 크리스탈 +3 (user 2026-11-16)
        COS.karma += pay.karma; COS.xp += pay.xp; addMp(hid, pay.mp);
        { const e = $('gcGain'); if (e) e.hidden = true; } if (win && !draw && typeof gcWin === 'function') try { gcWin(); } catch (e) { quietErr(e); }      // 길드 코인 / 길드 XP (gshop.js)
-       if (curMode === 'turkey') COS.tl = (COS.tl | 0) + (player.tk | 0);      // 칠면조 다리: one per turkey this player caught
+       if (curMode === 'turkey') COS.tl = (COS.tl | 0) + (player.tk | 0);
+       if (curMode === 'giant' && typeof KN_SP !== 'undefined' && knOn()) { player.spG = KN_SP[win && !draw ? 1 : 0]; COS.sp = (COS.sp | 0) + player.spG; }      // 별 조각 (Knight of Night)      // 칠면조 다리: one per turkey this player caught
        if (isDuelMode(curMode) && DUEL.line && DUEL.line[player.team]) { const li = DUEL.li[player.team] | 0; new Set(DUEL.line[player.team].slice(0, li + 1)).forEach(id => { if (id && id !== hid) addMp(id, pay.mp); }); }      // 듀얼: every character that came out gets the mastery, not only the last one (user 2026-11-23)
        dqMatch({ mode: curMode, win, kills: player.kos || 0, place: solo ? oc.place : 0, hero: hid, dealt: player.dealt || 0 }); achMatch({ mode: curMode, win, first: oc.win, kills: player.kos || 0, deaths: player.deaths || 0, hero: hid, n: fighters.length, mvp: matchMvp(first, draw) === player }); saveCos(); goldUi();
-      $('goldGainN').textContent = '+' + pay.gold; $('tlGain').hidden = curMode !== 'turkey'; $('tlGainN').textContent = '+' + (player.tk | 0); $('crGain').hidden = !(win && !draw); $('karmaGain').hidden = !pay.karma; $('karmaGainN').textContent = '+' + pay.karma; $('mpGainN').textContent = '+' + pay.mp; $('xpGainN').textContent = '+' + pay.xp;
+      $('goldGainN').textContent = '+' + pay.gold; $('tlGain').hidden = !(curMode === 'turkey' || player.spG); $('tlGainN').textContent = '+' + (curMode === 'giant' ? player.spG | 0 : player.tk | 0); { const i = $('tlGain').querySelector('i'); if (i) i.className = curMode === 'giant' ? 'ic-star' : 'ic-leg'; } $('crGain').hidden = !(win && !draw); $('karmaGain').hidden = !pay.karma; $('karmaGainN').textContent = '+' + pay.karma; $('mpGainN').textContent = '+' + pay.mp; $('xpGainN').textContent = '+' + pay.xp;
       $('mpGain').style.color = masteryOf(hid).col;
       { /* mastery card: logo, rank, bar (old part solid, this match lighter), rank-up line */
         const m1 = masteryOf(hid), up = m1.i > m0.i, c = m1.col; drawMasteryLogo($('mpLogo'), m1.i);
@@ -1182,8 +1183,265 @@ function duelHud() {
     });
   });
 }
+/* ===== 거인 사냥 (mode 'giant', Knight of Night event, user 2026-12-03): 6 players. One of them is the giant: the SAME player with the character they
+   picked, twice the size, with GI_X more health and a giant version of their own attack and skills (bigger and longer shots, wider swings and areas,
+   more damage). No special moves. The other 5 share GI_X.lives lives and must bring the giant down within the clock. The giant wins on time, or when the
+   hunters are all down with no life left. Who is the giant moves on by one each match (localStorage seum_gi). The result lists every player, the giant too.
+   score[] = [lives left, giant hp %]; the giant's index rides in the mode snapshot (gi). Every number is a placeholder the user may change. ===== */
+function giRot() { let n = 0; try { n = (parseInt(localStorage.getItem('seum_gi'), 10) || 0) + 1; localStorage.setItem('seum_gi', String(n)); } catch (e) { n = Math.floor(Math.random() * 6); } return n; }
+const giOwn = by => { const o = by && (by.minion ? by.by : by); return o && o.giant && curMode === 'giant' ? o : null; };
+function giantStart() {
+  const n = fighters.length; if (!n) return;
+  GI.on = true; GI.gi = giRot() % n; let hs = 0;
+  fighters.forEach((f, i) => {
+    f.gd = 0;
+    if (i === GI.gi) { f.team = 1; f.slot = 1; f.giant = 1; f.big = 2; f.gR = GI_R; f.mhp = f.hp = Math.round(f.mhp * GI_X.hp); }
+    else { f.team = 0; f.slot = hs++; f.giant = 0; f.big = 0; f.gR = 0; }
+    const p = giSpawn(f.team, f.slot); f.x = f.tx = p.x; f.y = f.ty = p.y; f.aim = f.team ? Math.PI : 0;
+  });
+  if (player) VIEW = player.team;
+  score = [GI_X.lives, 100];
+}
+function giantStep(dt) {
+  if (!GI.on) return;
+  timeLeft = Math.max(0, timeLeft - dt);
+  const g = giOf(); if (!g) return;
+  score[1] = g.dead ? 0 : Math.max(1, Math.ceil(g.hp / g.mhp * 100));
+  const up = fighters.some(f => !f.giant && !f.minion && (!f.dead || f.respawnT < 1e8));
+  if (g.dead || !up || timeLeft <= 0) { RD.win = g.dead ? 0 : 1; endGame(); }
+}
+/* the giant version of the character's own attack and skills */
+{ const em = emit; emit = function (f) { const n0 = bullets.length, r = em.apply(this, arguments); if (giOwn(f)) for (let i = n0; i < bullets.length; i++) { const b = bullets[i]; b.r *= GI_X.shot; b.life *= GI_X.reach; b.gsz = GI_X.shot; } return r; }; }
+{ const a0 = arc; arc = function (f, ang, range, half, dmg, o) { if (giOwn(f)) { range *= GI_X.melee; half = Math.min(Math.PI, half * 1.2); } return a0.call(this, f, ang, range, half, dmg, o); }; }
+{ const c0 = circ; circ = function (by, x, y, r, dmg, o) { if (giOwn(by)) r *= GI_X.area; return c0.call(this, by, x, y, r, dmg, o); }; }
+{ const p0 = pathHit; pathHit = function (f, x0, y0, x1, y1, w, dmg, o) { if (giOwn(f)) w *= GI_X.shot; return p0.call(this, f, x0, y0, x1, y1, w, dmg, o); }; }
+{ const z0 = zone; zone = function (o) { const z = z0.apply(this, arguments); if (o && giOwn(o.by) && z && z.r) z.r *= GI_X.area; return z; }; }
+{ const s0 = strike; strike = function (by, x, y, r, delay, fn, col, env) { if (giOwn(by)) r *= GI_X.area; return s0.call(this, by, x, y, r, delay, fn, col, env); }; }
+{ const ds = drawShot; drawShot = function (b) {
+    const o = b && (b.owner && typeof b.owner === 'object' ? b.owner : (b.oi != null ? fighters[b.oi] : null)), s = b && (b.gsz || (o && o.giant && curMode === 'giant' ? GI_X.shot : 0));
+    if (!s) return ds.apply(this, arguments);
+    ctx.save(); ctx.translate(b.x, b.y); ctx.scale(s, s); ctx.translate(-b.x, -b.y); try { return ds.apply(this, arguments); } finally { ctx.restore(); }
+  }; }
+/* heals on the giant: at most what a normal-size fighter would heal (a heal worked out from max health would be x GI_X.hp): a budget of 12 % of the
+   normal-size health per second, refilled each second */
+{ const h0 = heal; heal = function (f, n) {
+    if (f && f.giant && curMode === 'giant' && n > 0) { const base = f.mhp / GI_X.hp; if (!(f.giHT > time - 1)) { f.giHT = time; f.giHB = base * .12; } n = Math.min(n, f.giHB / STAT_X); if (n <= 0) return; f.giHB -= n * STAT_X; }
+    return h0.apply(this, [f, n].concat([].slice.call(arguments, 2)));
+  }; }
+/* hunters: a death takes one shared life and they come back as usual; with no life left they stay down. The giant never comes back (its death ends the match) */
+{ const k0 = kill; kill = function (e, by) {
+    const r = k0.apply(this, arguments);
+    if (curMode === 'giant' && GI.on && state === 'play' && e && !e.minion) {
+      if (e.giant) e.respawnT = 1e9;
+      else if (score[0] > 0) { score[0]--; e.respawnT = 3; for (const f of fighters) if (f.team === 0 && !f.dead) say(f, score[0] ? '남은 목숨 ' + score[0] : '마지막 목숨!', '#ffcf6b'); }
+      else { e.respawnT = 1e9; say(e, '탈락', '#cfd3dc'); }
+    }
+    return r;
+  }; }
+{ const d0 = damage; damage = function (e, dmg, by, o) {
+    if (giOwn(by) && e && !e.giant) dmg *= GI_X.dmg;
+    const r = d0.call(this, e, dmg, by, o);
+    if (curMode === 'giant' && e && e.giant && r > 0 && by) { const ow = by.minion ? by.by : by; if (ow && !ow.giant) ow.gd = (ow.gd || 0) + r; }
+    return r;
+  }; }
+{ const ms = modeSnap; modeSnap = function () { const o = ms.apply(this, arguments); if (curMode === 'giant' && GI.on) { o.gi = GI.gi; o.gd = fighters.map(f => Math.round(f.gd || 0)); } return o; }; }
+{ const am = applyModeSnap; applyModeSnap = function (o) {
+    am.apply(this, arguments);
+    if (!o || typeof o !== 'object') return;
+    if (Number.isInteger(o.gi) && o.gi >= 0) {
+      GI.on = true; GI.gi = o.gi;
+      fighters.forEach((f, i) => { if (!f) return; const g = i === o.gi; f.giant = g ? 1 : 0; f.big = g ? 2 : 0; f.gR = g ? GI_R : 0; if (Array.isArray(o.gd)) f.gd = o.gd[i] | 0; });
+      if (player) VIEW = player.team;
+    } else GI.on = false;
+  }; }
+{ const mo = modeOutcome; modeOutcome = function () {
+    if (curMode !== 'giant') return mo.apply(this, arguments);
+    const hunt = (score[1] | 0) <= 0, win = (VIEW === 0) === hunt;
+    return { a: score[0] | 0, b: score[1] | 0, win, draw: false, place: 0 };
+  }; }
+/* the result: every player is a player (user 2026-12-03 "거인도 플레이어"): hunters by damage to the giant, then the giant with the damage it did */
+{ const bo = buildOverStats; buildOverStats = function (win, draw) {
+    if (curMode !== 'giant') return bo.apply(this, arguments);
+    const box = $('overStats'); box.textContent = ''; box.classList.remove('noDmg');
+    const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+    const hs = fighters.filter(f => f && !f.minion && !f.giant).sort((a, b) => (b.gd || 0) - (a.gd || 0)), g = giOf(), dv = f => f.giant ? (f.dealt || 0) : (f.gd || 0), top = Math.max(1, ...fighters.filter(f => f && !f.minion).map(dv));
+    const head = el('div', 'osHead'); head.append(el('span', '', '이름'), el('span', '', '처치'), el('span', '', '준 피해'), el('span', '', '회복')); box.append(head);
+    const row = (f, rk) => {
+      const r = el('div', 'osRow ' + (f.team === VIEW ? 'b' : 'r') + (f === player ? ' me' : '')), nm = el('span', 'on');
+      if (rk) nm.append(el('span', 'rk', String(rk)));
+      nm.append(f.nick || f.h0.name); nm.append(el('small', '', (f.giant ? '거인 · ' : '') + f.h0.name));
+      const bar = (cls, v, mx, txt) => { const d = el('span', 'od ' + cls), b = el('i'); b.style.width = Math.round(v / mx * 100) + '%'; d.append(b, el('em', '', txt)); return d; };
+      r.append(nm, bar('ok', f.kos || 0, Math.max(1, ...fighters.map(o => o.kos || 0)), (f.kos || 0) + '/' + (f.deaths || 0)), bar('', dv(f), top, Math.round(dv(f)).toLocaleString()), bar('oh', f.healed || 0, Math.max(1, ...fighters.map(o => o.healed || 0)), String(Math.round(f.healed || 0))));
+      box.append(r);
+    };
+    hs.forEach((f, i) => row(f, i + 1));
+    if (g) { box.append(el('div', 'osGap')); row(g, 0); }
+  }; }
+{ const eg = endGame; endGame = function () {
+    { const fin = document.querySelector('#overScreen .final'); if (fin) fin.hidden = curMode === 'giant'; }      // (lives : hp% means nothing as a score)
+    if (curMode !== 'giant') return eg.apply(this, arguments);
+    const r = eg.apply(this, arguments);
+    const hunt = (score[1] | 0) <= 0, rt = $('resultText'), me = player && player.team === 1;
+    if (rt && state !== 'play') rt.textContent = me ? (hunt ? '패배' : '승리') : (hunt ? '사냥 성공' : '사냥 실패');
+    return r;
+  }; }
+/* HUD: the giant's name and health bar and the hearts, under the clock (the two score boxes are hidden in this mode) */
+function giHudUpd() {
+  let el = document.getElementById('giHud'); const on = curMode === 'giant' && GI.on && state === 'play';
+  hud.classList.toggle('gi', on);
+  if (!el) { if (!on) return; el = document.createElement('div'); el.id = 'giHud'; el.innerHTML = '<div class="giTop"><b>거인</b><span class="giBar"><i></i></span><em></em></div><div class="giLv"></div>'; hud.append(el); }
+  el.hidden = !on; if (!on) return;
+  const g = giOf(), p = g ? clamp(g.hp / (g.mhp || 1), 0, 1) : 0, lv = score[0] | 0;
+  el.querySelector('.giBar i').style.width = (p * 100).toFixed(1) + '%'; el.querySelector('em').textContent = Math.ceil(p * 100) + '%';
+  const s = '남은 목숨 ♥ ' + lv + ' / ' + GI_X.lives; const lvEl = el.querySelector('.giLv'); if (lvEl.textContent !== s) lvEl.textContent = s;
+  const nm = !g ? '거인' : g === player ? '나는 거인' : '거인 ' + (g.nick || g.h0.name); const b = el.querySelector('.giTop b'); if (b.textContent !== nm) b.textContent = nm;
+}
+{ const st = document.createElement('style'); st.textContent = '#hud{flex-direction:column;align-items:center}#hud.gi .score{display:none!important}#giHud{margin:6px auto 0;display:flex;flex-direction:column;align-items:center;gap:4px;font:800 13px "IBM Plex Sans KR",sans-serif;color:#fff}'
+    + '#giHud .giTop{display:flex;align-items:center;gap:8px;background:rgba(13,10,34,.85);border-radius:12px;padding:6px 12px}#giHud .giTop b{color:#ffcf6b;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#giHud .giBar{display:block;width:min(320px,46vw);height:12px;border-radius:999px;background:#2a1830;overflow:hidden}#giHud .giBar i{display:block;height:100%;background:linear-gradient(90deg,#ff5d5d,#ff8a8a);border-radius:999px}'
+    + '#giHud em{font-style:normal;min-width:36px;text-align:right}#giHud .giLv{background:rgba(13,10,34,.8);border-radius:999px;padding:2px 12px;color:#ffe08a;letter-spacing:.04em}'
+    + '@media (max-height:440px){#giHud{margin-top:3px;font-size:11px}#giHud .giTop{padding:3px 9px}#giHud .giBar{height:8px;width:min(220px,36vw)}}';
+  document.head.append(st); }
+{ const uh = updateHud; updateHud = function () { try { giHudUpd(); } catch (e) { quietErr(e); } return uh.apply(this, arguments); }; }
+{ const df = drawFighter; drawFighter = function (f) {
+    if (f && f.giant && !f.dead && curMode === 'giant') { ctx.save(); ctx.globalAlpha = .35; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(f.x, f.y + 17, 36, 13, 0, 0, 6.3); ctx.fill(); ctx.restore(); }
+    return df.apply(this, arguments);
+  }; }
+/* the mode picker: event chip, words, its own icon (a big figure with a crown beside a small one), picture (one big fighter, five hunters around it) */
+MSD_DESC.giant = '1명은 자기 캐릭터 그대로 거인이 되고, 5명은 목숨 ' + GI_X.lives + '개를 같이 쓰며 3분 안에 거인을 쓰러뜨리기';
+MODE_LOOK.giant = ['mi-m-giant', '#b98cff']; MODE_DARK.giant = '#2a1450'; MODE_TOP.giant = 3;
+RULE_ICO.giant = '<path d="M4 8l4 4 4-7 4 7 4-4-1.5 10h-13z"/>';
+{ const sp = document.querySelector('symbol#mi-m-turkey'); if (sp && !document.getElementById('mi-m-giant')) sp.insertAdjacentHTML('afterend', '<symbol id="mi-m-giant" viewBox="0 0 24 24"><path d="M5.6 1.4l1.3 1.1 1.9-1.5 1.9 1.5 1.3-1.1-.5 2.4H6.1z" fill="currentColor"/><circle cx="8.8" cy="6.6" r="2.9" fill="currentColor"/><path d="M4.2 22.6l1.6-8.4-2.5 1.4-.9-2 3.6-3.4h5.6l3.6 3.4-.9 2-2.5-1.4 1.6 8.4h-2.9l-1.6-5.4-1.6 5.4z" fill="currentColor"/><circle cx="18.6" cy="13.4" r="1.8" fill="currentColor"/><path d="M16.5 22.6l.9-4.4-1.3.8-.5-1.1 1.9-1.8h2.2l1.9 1.8-.5 1.1-1.3-.8.9 4.4h-1.5l-.7-2.6-.7 2.6z" fill="currentColor"/></symbol>'); }
+{ const mr = modeRules; modeRules = function (m) { if (m.id !== 'giant') return mr.apply(this, arguments); return [['giant', '거인 vs 5명'], ['clock', mmss(m.time)]]; }; }
+{ const msn = modeScene; modeScene = function (cv, m, mi, cx) {
+    if (m.id !== 'giant') return msn.apply(this, arguments);
+    msn.call(this, cv, Object.assign({}, m, { id: 'giant_bg' }), mi, -5);      // the map and its shade only (the figures land off the picture)
+    const g = cv.getContext('2d'), w = cv.width, h = cv.height, s = Math.min(h / 190, w / 300), x0 = w * cx, base = h * .8;
+    const fig = (id, col, x, y, sz, face) => { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y + 2, 16 * sz, 5.6 * sz, 0, 0, 7); g.fill(); g.save(); g.translate(x, y); g.scale(sz, sz); drawStick(g, id, col, face < 0 ? Math.PI : 0, 0, .4, 1.3, null); g.restore(); };
+    [['sword', -2.1, -14], ['bow', -1.4, -30], ['rifle', 1.4, -30], ['pistol', 2.1, -14], ['shuriken', -.2, 8]].forEach(([id, dx, dy]) => fig(id, TEAM[0], x0 + dx * 55 * s, base + dy * s, s * .8, dx < 0 ? 1 : -1));
+    fig('harald', TEAM[1], x0 + 10 * s, base - 16 * s, s * 1.7, -1);
+  }; }
+
+/* ===== how to get the 3 new characters (user 2026-12-03): 부르트 = 카르마 로드 step NEW_UNLOCK.brute, 흑기사 = the season draw (NEW_UNLOCK.nkOdds a draw),
+   현상금 사냥꾼 = NEW_UNLOCK.bounty gold. All TEMP numbers. Owned = COS.hu has the id (like 셰프). ===== */
+const NEW_UNLOCK = { brute: 1000, nkOdds: .03, bounty: 10000 };
+function heroGive(id) { if (!Array.isArray(COS.hu)) COS.hu = []; if (!COS.hu.includes(id)) COS.hu.push(id); const card = document.getElementById('char-' + id); if (card) { card.classList.remove('heroLock'); const l = card.querySelector('.hLock'); if (l) l.remove(); } }
+const heroHas = id => Array.isArray(COS.hu) && COS.hu.includes(id);
+{ const i = KARMA_ROAD.findIndex(r => r[0] === NEW_UNLOCK.brute); if (i >= 0) KARMA_ROAD[i] = [NEW_UNLOCK.brute, 'hero', 'brute', 1]; }
+{ const gr = giveReward; giveReward = function (kind, n) {
+    if (kind !== 'hero') return gr.apply(this, arguments);
+    if (heroHas(n)) return gr.call(this, 'g', 3000);      // (already has him: 3,000 gold, TEMP)
+    heroGive(n); return { kind: 'hero', hero: n };
+  }; }
+{ const ri = rewardIcon; rewardIcon = function (kind) {
+    if (kind !== 'hero') return ri.apply(this, arguments);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 192; cv.style.cssText = 'width:96px;height:96px;flex:none';
+    try { const g = cv.getContext('2d'); g.translate(96, 176); g.scale(2.3, 2.3); drawStick(g, 'brute', '#3fe0c5', 0, 0, 0, 0, null); } catch (e) { quietErr(e); }
+    return cv;
+  }; }
+/* a player who already took that karma step before it held 부르트 gets him now */
+{ const gu = goldUi; goldUi = function () { try { if (COS && Array.isArray(COS.kr) && COS.kr.includes(NEW_UNLOCK.brute) && !heroHas('brute')) { heroGive('brute'); saveCos(); } } catch (e) { quietErr(e); } return gu.apply(this, arguments); }; }
+/* 흑기사 in the season draw */
+{ const d1 = tkDrawOne; tkDrawOne = function () { if (!heroHas('nightknight') && Math.random() < NEW_UNLOCK.nkOdds) { heroGive('nightknight'); return { kind: 'hero', hero: 'nightknight' }; } return d1.apply(this, arguments); }; }
+{ const or = tkOddsRows; tkOddsRows = function () { const rows = or.apply(this, arguments); if (heroHas('nightknight')) return rows; const p = NEW_UNLOCK.nkOdds; rows.forEach(r => { r[1] *= 1 - p; }); rows.unshift(['흑기사 (새 캐릭터, 임시 확률)', p, '#b98cff']); return rows; }; }
+{ const to = tkOpen; tkOpen = function () { const r = to.apply(this, arguments); const n = document.getElementById('tkNew'); if (n) n.textContent = heroHas('nightknight') ? '흑기사를 이미 얻었어요.' : '새 캐릭터 흑기사가 낮은 확률로 나와요.'; return r; }; }
+/* the lock box on the character page */
+{ const cl = chefLockUi; chefLockUi = function (id) {
+    if (!NEW_LOCKED.includes(id)) return cl.apply(this, arguments);
+    const btn = document.getElementById('weaponLockBtn'), d = document.getElementById('weaponDetail'); if (!btn || !d) return;
+    btn.disabled = true; const box = document.createElement('div'); box.className = 'hLockBox';
+    if (id === 'brute') { btn.textContent = '🔒 카르마 로드에서 얻기'; box.textContent = '카르마 로드 ' + NEW_UNLOCK.brute.toLocaleString('en-US') + ' 카르마 보상으로 얻어요. (지금 ' + (COS.karma | 0).toLocaleString('en-US') + ')'; }
+    else if (id === 'nightknight') { btn.textContent = '🔒 시즌 뽑기에서 얻기'; box.textContent = 'Knight of Night 시즌 뽑기에서 낮은 확률로 나와요.'; }
+    else {
+      btn.textContent = '🔒 잠김'; box.textContent = '골드로 얻을 수 있어요.';
+      const p = NEW_UNLOCK.bounty, b = document.createElement('button'); b.type = 'button'; b.className = 'skBuy hBuy'; b.id = 'heroBuy-' + id;
+      b.innerHTML = '<span>얻기</span><i class="coin"></i><b></b>'; b.querySelector('b').textContent = p.toLocaleString('en-US'); if ((COS.gold | 0) < p) b.classList.add('poor');
+      b.addEventListener('click', () => {
+        if ((COS.gold | 0) < p) { b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); return; }
+        if (!b.classList.contains('ask')) { b.classList.add('ask'); b.firstChild.textContent = '얻을까요?'; return; }
+        COS.gold -= p; heroGive(id); saveCos(); goldUi(); try { sfx(1320, .16, 'triangle', .07); } catch (e) { quietErr(e); } openDetail(id);
+      });
+      box.append(b);
+    }
+    d.prepend(box);
+  }; }
+
+/* ===== win and lose poses wear the match look (user 2026-12-03): the pose figure (art: drawWinPose / drawLosePose) only had the head piece, so
+   부르트, 현상금 사냥꾼, 흑기사, 셰프, 약초꾼, 정원사, 방패병 and many skins lost their outfit, cape, scarf, poncho and skin layers at the end of a match.
+   Here the same layers drawStick draws are added to the pose: back layers go behind the figure (destination-over), front layers on top.
+   The lose pose leans, so its layers are turned with the body (LOSE_TF). 부르트 has no stick body, so his poses are his own castle art. ===== */
+let WP_COS = null;      // the cosmetics of the fighter whose pose is being drawn (set by winScreen); null = my own
+const wpCos = wid => WP_COS || (typeof COS !== 'undefined' && COS.skin ? { skin: COS.skin[wid] || null, col: COS.col } : null);
+const LOSE_TF = c => { c.translate(0, -22); c.rotate(.62); c.scale(.88, .88); c.translate(0, 22); };
+function wpLayers(c, wid, cos, part, lose, t) {
+  const sid = skinOf(cos, wid), it = sid ? COSMETICS[sid] : null, cp = sid ? conceptOfSkin(sid) : '', spec = !!(it && skinIsSpecial(sid)), lux = spec ? (it.lux || 0) : 0, now = performance.now(), F = 1;
+  const go = fn => { c.save(); try { fn(); } catch (e) { quietErr(e); } c.restore(); };
+  if (part === 'back') {      // (drawn with destination-over, so the list runs from the front-most back layer to the farthest)
+    const L = [];
+    if (lux >= 3) L.push(() => drawSkinLux(c, lux, it.tint, now, 7, 'back'));
+    if (cp === 'tk') L.push(() => tkBack(c, wid, now / 1000, F, false));
+    if (it && it.guild) L.push(() => gsFighterMark(c, sid, cos, 'back', F));
+    if (it && it.mr) L.push(() => mrMark(c, it.mr, 'back', F));
+    if (NS_HOOK.layer) L.push(() => NS_HOOK.layer(c, 'back'));
+    if (wid === 'nightknight') { L.push(() => { if (!NS_HOOK.cape || !NS_HOOK.cape(c, F)) bkCape(c, F, t); }); L.push(() => { if (!NS_HOOK.scarf || !NS_HOOK.scarf(c, F, 'back')) bkScarf(c, F, t, 'back'); }); }
+    for (let i = L.length - 1; i >= 0; i--) go(L[i]);
+    return;
+  }
+  const o = { face: F, ax: lose ? .15 : .35, ay: lose ? 1 : -.94, hx: lose ? 5 : 16, hy: lose ? -16 : -58, swing: 0, t: now / 1000, HEADCY: -52, HEADR: 9, SH: -42, HIP: -22, tint: it ? it.tint : undefined, raise: 0 };
+  if (cp === 'tk' && (wid === 'herbal' || wid === 'shieldman' || wid === 'gardener')) go(() => { tkPersona(c, wid, 0, -52, 9, -42); });
+  else if (wid === 'herbal' && typeof drawHerbal === 'function') go(() => drawHerbal(c, o));
+  else if (wid === 'shieldman' && typeof drawShieldman === 'function') go(() => drawShieldman(c, o));
+  else if (wid === 'gardener' && typeof drawGardener === 'function') go(() => drawGardener(c, o));
+  else if (wid === 'chef' && typeof drawChef === 'function') go(() => drawChef(c, o));
+  if (wid === 'nightknight') go(() => { if (!NS_HOOK.scarf || !NS_HOOK.scarf(c, F, 'front')) bkScarf(c, F, t, 'front'); });
+  if (wid === 'bounty') go(() => { if (!(NS_HOOK.poncho && NS_HOOK.poncho(c))) { c.fillStyle = '#c9853a'; c.beginPath(); c.moveTo(-9, -41); c.lineTo(9, -41); c.lineTo(12, -28); c.lineTo(-12, -28); c.closePath(); c.fill(); c.fillStyle = '#e8b04a'; c.fillRect(-11, -32, 22, 2); } });
+  if (NS_HOOK.layer) go(() => NS_HOOK.layer(c, 'front'));
+  if (it && it.guild) go(() => gsFighterMark(c, sid, cos, 'front', F));
+  if (it && it.mr) go(() => mrMark(c, it.mr, 'front', F));
+  if (lux >= 3) go(() => drawSkinLux(c, lux, it.tint, now, 7, 'front'));
+}
+function wpWeapon(c, wid, lose, t, poseId, cp) {      // 현상금 사냥꾼 and 흑기사 hold their own weapon: up in the cheering hand, or dropped at the feet when they lose
+  if (wid !== 'bounty' && wid !== 'nightknight') return;
+  c.save(); try {
+    if (lose) drawHeldWeapon(c, wid, 1, 0, -4, -3, 0, cp);
+    else if (poseId === 'pose_cheer' || !WIN_POSES[poseId]) drawHeldWeapon(c, wid, .3, -.95, 16, -58 + Math.sin(t * 5) * 5, 0, cp);
+  } catch (e) { quietErr(e); } c.restore();
+}
+function brutePose(c, t, cos, win) {
+  const col = c.fillStyle; c.save();
+  if (win) { const bob = Math.abs(Math.sin(t * 5)) * 8; c.translate(0, -bob); c.scale(1 + Math.sin(t * 10) * .03, 1 - Math.sin(t * 10) * .03); }
+  else { c.translate(3, 3); c.rotate(.18 + Math.sin(t * 1.6) * .03); }
+  c.shadowBlur = 0; drawStick(c, 'brute', col, 0, 0, 0, t, cos); c.restore();
+  if (!win) { const dr = (t * 1.2) % 1; c.save(); c.globalAlpha = .7 * (1 - dr); c.fillStyle = '#8fd3ff'; c.beginPath(); c.arc(14, -40 + dr * 16, 2.2, 0, 7); c.fill(); c.restore(); }
+}
+function wpRun(c, wid, cos, lose, t, draw, poseId, cp) {
+  const nsw = NS_HOOK.with || ((cs, id, fn) => fn());
+  nsw(cos, wid, () => {
+    c.save(); draw(); const m = c.getTransform(); c.restore();      // the pose (its bob stays in m)
+    c.save(); c.setTransform(m); c.shadowBlur = 0; if (lose) LOSE_TF(c);
+    c.globalCompositeOperation = 'destination-over'; wpLayers(c, wid, cos, 'back', lose, t); c.globalCompositeOperation = 'source-over';
+    wpLayers(c, wid, cos, 'front', lose, t); c.restore();
+    c.save(); c.setTransform(m); c.shadowBlur = 0; wpWeapon(c, wid, lose, t, poseId, cp); c.restore();
+  });
+}
+{ const dw = drawWinPose; drawWinPose = function (c, poseId, t, wid, tint, cp) {
+    const cos = wpCos(wid); if (wid === 'brute') return brutePose(c, t, cos, true);
+    const a = arguments; wpRun(c, wid, cos, false, t, () => dw.apply(this, a), poseId, cp);
+  }; }
+{ const dl = drawLosePose; drawLosePose = function (c, t, wid, tint, cp) {
+    const cos = wpCos(wid); if (wid === 'brute') return brutePose(c, t, cos, false);
+    const a = arguments; wpRun(c, wid, cos, true, t, () => dl.apply(this, a), null, cp);
+  }; }
+/* the head pieces of 현상금 사냥꾼 and 흑기사 were drawn where a standing head is, so on a leaning pose the hat floated: move them to the real head */
+{ const dp = drawWeaponPersona; drawWeaponPersona = function (c, wid, hx, hy, r, shy, tint, cp) {
+    if ((wid !== 'bounty' && wid !== 'nightknight') || (hx === 0 && hy === -52)) return dp.apply(this, arguments);
+    c.save(); c.translate(hx, hy + 52); try { return dp.call(this, c, wid, 0, -52, r, shy - hy - 52, tint, cp); } finally { c.restore(); }
+  }; }
+
 window.__arena = { modeLineup, modeDay, modeOpen, modeDayTick, get modeChoice() { return modeChoice; }, sqList, sqState, sqTake, sqOpen, swList, swState, PASS, GAME_VER, passXp, passAdd, passTake, renderPass, passLimited, modes: MODE_LIST, ACHS, achMatch, achScan, achSt, renderAch, questTab, setAchRates(r) { achRates = r; }, dqList, dqMatch, dqState, renderQuests, wqList, wqState, attSt, attTake, dealIds, cosPrice, TITLES, renderProfile, renderCos, rewardFx, matchMvp, endGame, goldUi, matchPay, masteryOf, levelOf, KARMA_ROAD, MASTERY, giveReward, COSMETICS, skinPrice, get COS() { return COS; }, get state() { return state; }, get score() { return score; }, get player() { return player; }, get fighters() { return fighters; }, step, MAPS, ROSTER, HEROES, useSkill, useUlt, render,
   setChar(id) { chosen = id; }, awStart() { awStart(player); }, awOf: () => player && ({ T: player.awT, G: player.awG }), setMap(i) { mapChoice = i; }, tileAt: (x, y) => tile(Math.floor(x / T), Math.floor(y / T)), auto(v) { AUTO = v; }, nearest, angTo, get NET() { return NET; }, get VIEW() { return VIEW; }, get PV() { return { sk: PV.sk, ult: PV.ult, dash: PV.dash }; }, get bullets() { return bullets; }, BALL, offline() { netReset(); startMatch(null); } };
 })();
 </script>
 
+</body></html>
+</body></html>
+</body></html>

@@ -548,7 +548,7 @@ function replayEvents(es) {
       case 't': texts.push({ x: e[1], y: e[2], txt: e[3], color: e[4], small: !!e[5], life: e[6] }); break;
       case 'p': parts.push({ x: e[1], y: e[2], vx: e[3], vy: e[4], life: e[5], max: e[5], color: e[6], r: e[7] }); break;
       case 'c': showChat(fighters[e[1]], e[2]); break;
-      case 'w': { const o = e[7] >= 0 ? fighters[e[7]] : null, aw = !!e[8], sk0 = o ? skinOf(o.cos, e[3]) : null, sk = sk0 && (!aw || conceptOfSkin(sk0) === 'tk') ? sk0 : null; swings.push({ aw, x: e[1], y: e[2], wid: e[3], swingAngle: e[4], life: e[5], life0: e[5], color: aw ? '#ffd34d' : CONCEPT_COLOR[conceptOfSkin(sk)] || TC(e[6]), vx: 0, vy: 0, dmgless: true, sk: sk || undefined } /* e[8]: awakened = plain gold */); break; }
+      case 'w': { const o = e[7] >= 0 ? fighters[e[7]] : null, aw = !!e[8], sk0 = o ? skinOf(o.cos, e[3]) : null, sk = sk0 && (!aw || conceptOfSkin(sk0) === 'tk' || conceptOfSkin(sk0) === 'nt') ? sk0 : null; swings.push({ aw, x: e[1], y: e[2], wid: e[3], swingAngle: e[4], life: e[5], life0: e[5], color: aw ? '#ffd34d' : CONCEPT_COLOR[conceptOfSkin(sk)] || TC(e[6]), vx: 0, vy: 0, dmgless: true, sk: sk || undefined } /* e[8]: awakened = plain gold */); break; }
       case 'x': if (FXF[e[1]]) FXF[e[1]](...e.slice(2)); break;
       case 'f': { const o = e[1] >= 0 ? fighters[e[1]] : null, v = fighters[e[2]]; if (v) { addFeed(o, v); if (v === player || o === player) sfx(v === player ? 200 : 600, .3, 'triangle', .07, v === player ? .3 : 1.8); } break; }
     }
