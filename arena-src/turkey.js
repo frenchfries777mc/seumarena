@@ -5,6 +5,12 @@
    칠면조 다리 (season currency, social.js COS.tl) at the end of the match. Numbers here are placeholders the user may change. ===== */
 const TK_TEAM = 9, TK_HP = 300, TK_GAP = 6, TK_FIRST = 3, TK_SPD = 150, TK_FLEE = 4.2, TK_ROAM = 5.5;
 const TK = { on: false, next: 0 };
+/* 거인 사냥 (mode giant): its numbers and state, here so setup() can run before the giant block near the end */
+const GI_R = 24;      // lives shared by the 5 · extra body radius for hits on the giant
+const GI_X = { hp: 50, dmg: 1.25, lives: 12, shot: 1.8, reach: 1.3, melee: 1.45, area: 1.4 };      // the giant = the player's OWN character made big (user 2026-12-03): hp x, damage x, bullet size x, bullet range x, melee reach x, area radius x (TEMP, tuned by bot matches)
+const GI = { on: false, gi: -1 };
+const giOf = () => GI.gi >= 0 ? fighters[GI.gi] : null;
+const giSpawn = (team, slot) => team === 1 ? freeNear((COLS - 4) * T, ROWS / 2 * T) : freeNear(2.5 * T, (ROWS / 2 + (slot - 2) * 1.6) * T);
 function turkeyStart() { Object.assign(TK, { on: true, next: TK_FIRST, n: 0 }); for (const f of fighters) f.tk = 0; }
 function turkeyAlive() { return minions.find(m => m.kind === 'turkey' && !m.dead); }
 function turkeySpawn() {
