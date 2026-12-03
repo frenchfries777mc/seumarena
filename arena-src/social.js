@@ -76,7 +76,7 @@ function accountUi() {
 
 /* cosmetics: everything the original game sells or gives is free to wear here */
 const COS_KEY = 'seumArenaCos';
-const cosDefault = () => ({ skin: {}, col: null, name: null, kfx: null, pose: 'pose_cheer', emo: [0, 1, 2, 3, 4, 5, 6, 7], gold: 500, own: null, v: 0, cr: 0, su: [], tl: 0, tt: 0 });
+const cosDefault = () => ({ skin: {}, col: null, name: null, kfx: null, pose: 'pose_cheer', emo: [0, 1, 2, 3, 4, 5, 6, 7], gold: 500, own: null, v: 0, cr: 0, su: [], tl: 0, tt: 0, sp: 0 });
 function cosNorm(C) {      // the save-version fixes, run on this browser's save and on one that comes from the account (cloud.js)
   delete C.suAll;      // every account, old or new, has only the first two skills of a character open; the rest are unlocked with crystals or from a box (user 2026-11-15)
   if (!Array.isArray(C.own) || !(C.v >= 2)) { C.own = []; C.skin = {}; C.gold = Math.max(500, +C.gold || 0); C.v = 2; }      // skins worn before gold existed are not owned: they have to be bought (v2 also takes back the ones an earlier build handed out)
@@ -85,7 +85,8 @@ function cosNorm(C) {      // the save-version fixes, run on this browser's save
   C.v = 5;      // v3: the road got new steps, nothing on it is taken yet
   C.xp = Math.max(0, Math.floor(+C.xp || 0)); if (!C.mp || typeof C.mp !== 'object') C.mp = {};
   C.cr = Math.max(0, Math.floor(+C.cr || 0)); if (!Array.isArray(C.su)) C.su = [];
-  C.tl = Math.max(0, Math.floor(+C.tl || 0)); C.tt = Math.max(0, Math.floor(+C.tt || 0));      // turkey season: 칠면조 다리, 뽑기권 (season.js)
+  C.tl = Math.max(0, Math.floor(+C.tl || 0)); C.sp = Math.max(0, Math.floor(+C.sp || 0));      // C.sp: 별 조각 (Knight of Night season, TEMP name)
+  C.tt = Math.max(0, Math.floor(+C.tt || 0));      // turkey season: 칠면조 다리, 뽑기권 (season.js)
   return C;
 }
 let COS = cosDefault();
@@ -272,6 +273,7 @@ function giveReward(kind, n) {
   if (kind === 'g') { COS.gold += n; return { kind, n }; }
   if (kind === 'cr') { COS.cr = (COS.cr | 0) + n; return { kind, n }; }
   if (kind === 'tl') { COS.tl = (COS.tl | 0) + n; return { kind, n }; }
+  if (kind === 'sp') { COS.sp = (COS.sp | 0) + n; return { kind, n }; }
   if (kind === 'px') { COS.xp += n; return { kind, n }; }
   if (kind === 'k') { COS.karma += n; return { kind, n }; }
   const hero = kind === 'cx' && HEROES[chosen] ? chosen : pick(Object.keys(HEROES)); addMp(hero, n); return { kind, n, hero };
@@ -283,7 +285,7 @@ function karmaTake(r) {
   try { sfx(880, .18, 'triangle', .06); } catch (e) { quietErr(e); }
   saveCos(); goldUi(); return got;
 }
-const RW_ICON = { g: null, rx: 'ic-xpR', cx: 'ic-xpC', px: 'ic-xpP', box: 'ic-box', ebox: 'ic-ebox', skin: 'ic-skin', cr: 'ic-cr', su: 'ic-su', tl: 'ic-leg' };
+const RW_ICON = { g: null, rx: 'ic-xpR', cx: 'ic-xpC', px: 'ic-xpP', box: 'ic-box', ebox: 'ic-ebox', skin: 'ic-skin', cr: 'ic-cr', su: 'ic-su', tl: 'ic-leg', sp: 'ic-star' };
 /* crystals: a road or pass step can carry some on top of its own reward (r[4]); they show after it */
 const WIN_CR = 3;      // crystals per win
 function crExtra(got, n) { if (!got || !(n > 0)) return got; const c = giveReward('cr', n); got.list = (got.list || [got]).concat([c]); return got; }
@@ -304,8 +306,8 @@ function renderKarma(got) {
     const b = document.createElement('button'), box = document.createElement('span'), pin = document.createElement('span'), num = document.createElement('span');
     const done = COS.kr.includes(r[0]), reach = !done && COS.karma >= r[0];
     b.type = 'button'; b.className = 'kStep ' + (done ? 'done' : reach ? 'reach' : 'lock') + ' k-' + r[1] + (r[3] ? ' big' : ''); b.dataset.k = r[0]; box.className = 'kBox'; pin.className = 'kPin'; num.className = 'kNum'; num.textContent = r[0].toLocaleString('en-US');
-    box.append(rewardIcon(r[1]), r[1] === 'g' || r[1] === 'rx' || r[1] === 'cx' ? r[2].toLocaleString('en-US') : LBL[r[1]]); crBadge(box, r[4]);
-    b.setAttribute('aria-label', r[0] + ' 카르마: ' + LBL[r[1]] + (r[2] && r[1] !== 'skin' ? ' ' + r[2] : '')); b.title = LBL[r[1]];
+    box.append(rewardIcon(r[1]), r[1] === 'g' || r[1] === 'rx' || r[1] === 'cx' ? r[2].toLocaleString('en-US') : r[1] === 'hero' ? HEROES[r[2]].name : LBL[r[1]]); crBadge(box, r[4]);
+    b.setAttribute('aria-label', r[0] + ' 카르마: ' + (r[1] === 'hero' ? HEROES[r[2]].name : LBL[r[1]] + (r[2] && r[1] !== 'skin' ? ' ' + r[2] : ''))); b.title = r[1] === 'hero' ? HEROES[r[2]].name : LBL[r[1]];
     b.disabled = !reach; b.append(box, pin, num);
     if (reach) b.addEventListener('click', () => renderKarma(karmaTake(r) || null));
     tr.append(b);
@@ -635,23 +637,24 @@ const COS_IDS = cat => Object.keys(COSMETICS).filter(id => COSMETICS[id].cat ===
    SEASONS[ver]: { skins: [mid skin, last skin] } (limited: not sold, not in boxes or deals). A version not listed gets the next unused season skins.
    Season XP from matches (passMatch) and quests; COS.sx[ver] = season XP, COS.sk = taken steps as 'ver:step' ---------- */
 const GAME_VER = '1.0';      // season key (The key of Turkey = 1.0); the release number is APP_VER
-const APP_VER = '1.0.2';      // release number (repo VERSION file, site version list)
+const APP_VER = '1.1';      // release number (repo VERSION file, site version list)
 const SEASONS = { '1.0': { skins: ['skin_sword_s1', 'skin_pistol_zeus'], col: ['#e0a82e', '#ffe58a', '#3a2608', '#120a03'] } };
 /* each version's own pass colours are set in SEASONS[ver].col by the user: [main, light, background tint top, bottom] */
-const passCol = () => SEASONS[GAME_VER] && SEASONS[GAME_VER].col || ['#e0a82e', '#ffe58a', '#3a2608', '#120a03'];
+const PASS_VER = '1.1';      // the season pass key (user 2026-12-03: pass reset for Knight of Night). GAME_VER stays '1.0' so ranks are kept; the 1.0 pass XP stays saved under its own key
+const passCol = () => SEASONS[PASS_VER] && SEASONS[PASS_VER].col || ['#e0a82e', '#ffe58a', '#3a2608', '#120a03'];
 const PASS_STEP = 200, PASS_N = 30;
-const PASS_SKINS = (() => { const all = Object.values(SEASONS).flatMap(s => s.skins), spare = COS_IDS('skin').filter(id => COSMETICS[id].seasonOnly && !COSMETICS[id].turkey && HEROES[COSMETICS[id].char] && !all.includes(id)).sort(); if (!SEASONS[GAME_VER]) SEASONS[GAME_VER] = { skins: spare.slice(0, 2) }; return new Set(Object.values(SEASONS).flatMap(s => s.skins)); })();
+const PASS_SKINS = (() => { const all = Object.values(SEASONS).flatMap(s => s.skins), spare = COS_IDS('skin').filter(id => COSMETICS[id].seasonOnly && !COSMETICS[id].turkey && HEROES[COSMETICS[id].char] && !all.includes(id)).sort(); if (!SEASONS[PASS_VER]) SEASONS[PASS_VER] = { skins: spare.slice(0, 2) }; return new Set(Object.values(SEASONS).flatMap(s => s.skins)); })();
 const passLimited = id => (PASS_SKINS.has(id) || !!(COSMETICS[id] && (COSMETICS[id].turkey || COSMETICS[id].guild || COSMETICS[id].mr))) && !skinOwned(id);      // (+ guild shop skins, gshop.js)      // pass skins and the turkey season skins (season.js) are never sold or dropped
-const PASS = (() => { const sk = SEASONS[GAME_VER].skins, out = [];
+const PASS = (() => { const sk = SEASONS[PASS_VER].skins, out = [];
   for (let i = 1; i <= PASS_N; i++) {
     if (i === 15 && sk[0]) out.push([i, 'ps', sk[0], 1]); else if (i === PASS_N && sk[1]) out.push([i, 'ps', sk[1], 1]);
     else if (i % 10 === 0) out.push([i, 'ebox', 0, 1]);
     else out.push([i, ...[['g', 100 + 20 * i], ['box', 0, 0], ['px', 100 + 10 * i], ['cr', 20 + 5 * Math.floor(i / 5)], ['cx', 150 + 10 * i]][i % 5]]);      // one step in five gives crystals, 20 to 45 (user 2026-11-21)
   }
   return out; })();
-const passXp = () => Math.max(0, Math.floor(+((COS.sx || {})[GAME_VER]) || 0));
-const passAdd = n => { if (!COS.sx || typeof COS.sx !== 'object') COS.sx = {}; COS.sx[GAME_VER] = passXp() + Math.max(0, Math.round(n)); };
-const passTaken = i => (COS.sk || []).includes(GAME_VER + ':' + i);
+const passXp = () => Math.max(0, Math.floor(+((COS.sx || {})[PASS_VER]) || 0));
+const passAdd = n => { if (!COS.sx || typeof COS.sx !== 'object') COS.sx = {}; COS.sx[PASS_VER] = passXp() + Math.max(0, Math.round(n)); };
+const passTaken = i => (COS.sk || []).includes(PASS_VER + ':' + i);
 const passOpen = () => PASS.some(r => passXp() >= r[0] * PASS_STEP && !passTaken(r[0]));
 /* season XP comes only from wins and season quests (user 2026-11-14) */
 const PASS_WIN = 20, PASS_SQ = 60, PASS_WQ = 150;
@@ -692,7 +695,7 @@ function sqTake(i, wk) {
 }
 function passTake(r) {
   if (passXp() < r[0] * PASS_STEP || passTaken(r[0])) return null;
-  if (!Array.isArray(COS.sk)) COS.sk = []; COS.sk.push(GAME_VER + ':' + r[0]);
+  if (!Array.isArray(COS.sk)) COS.sk = []; COS.sk.push(PASS_VER + ':' + r[0]);
   let got; if (r[1] === 'ps') { if (!skinOwned(r[2]) && COSMETICS[r[2]]) { COS.own.push(r[2]); got = { kind: 'skin', skin: r[2], hero: COSMETICS[r[2]].char }; } else got = giveReward('g', 2000); } else got = crExtra(giveReward(r[1], r[2]), r[4]);
   try { sfx(880, .18, 'triangle', .06); } catch (e) { quietErr(e); }
   saveCos(); goldUi(); return got;
@@ -790,9 +793,9 @@ const FXF = {
   kfx(k, x, y, gy, vc) { FX_GY = gy; try { spawnKillEffect({ k, vc }, x, y, addP, burstP, shakeFrom); } catch (e) { quietErr(e); } FX_GY = null; }
 };
 function fxPlay(name, ...a) {
-  if (typeof tkCur !== 'undefined' && tkCur && name !== 'tkon' && name !== 'tkf') {      // (tkskin.js) a turkey skin's effect: its colours and pictures turn turkey on every screen (tkon/tkoff round it)
-    const aw = awCur ? 1 : 0; a = a.map(v => typeof v === 'string' && v[0] === '#' ? tkCol(v, aw) : v);
-    evt(['x', 'tkon', aw]); FXF.tkon(aw); try { evt(['x', name].concat(a)); if (FXF[name]) FXF[name](...a); } finally { evt(['x', 'tkon', -1]); FXF.tkon(-1); } return;
+  if (typeof tkCur !== 'undefined' && tkCur && name !== 'tkon' && name !== 'tkf' && name !== 'ntf') {      // (tkskin.js) a turkey skin's effect: its colours and pictures turn turkey on every screen (tkon/tkoff round it)
+    const aw = awCur ? 1 : 0, ni = ntIdx(tkCur), on = ni >= 0 ? 10 + ni * 2 + aw : aw; a = a.map(v => typeof v === 'string' && v[0] === '#' ? tkCol(v, aw) : v);
+    evt(['x', 'tkon', on]); FXF.tkon(on); try { evt(['x', name].concat(a)); if (FXF[name]) FXF[name](...a); } finally { evt(['x', 'tkon', -1]); FXF.tkon(-1); } return;
   }
   evt(['x', name].concat(a)); if (FXF[name]) FXF[name](...a); }
 
@@ -894,12 +897,12 @@ function winScreen(won, draw) {
       const f = g.f, wid = f.h0.id, sk = skinOf(f.cos, wid), tint = sk ? COSMETICS[sk].tint : undefined, col = bodyColor(f.cos, TC(f.team));
       c.save(); c.translate(g.x, Hc - 34); c.scale(g.sc, g.sc);
       c.shadowColor = col; c.shadowBlur = 10; c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 5; c.lineCap = 'round'; c.lineJoin = 'round';
-      try { if (g.win) drawWinPose(c, (f.cos && f.cos.pose) || 'pose_cheer', t, wid, tint, conceptOfSkin(sk)); else drawLosePose(c, t, wid, tint, conceptOfSkin(sk)); } catch (e) { quietErr(e); }
+      try { WP_COS = f.cos || {}; if (g.win) drawWinPose(c, (f.cos && f.cos.pose) || 'pose_cheer', t, wid, tint, conceptOfSkin(sk)); else drawLosePose(c, t, wid, tint, conceptOfSkin(sk)); } catch (e) { quietErr(e); }
       c.restore();
       c.save(); c.textAlign = 'center'; c.fillStyle = f === player ? '#ffd34d' : (f.nick ? nameColorFor(f.cos && f.cos.name) : '#8890a4');
       const nm = f.nick || f.h0.name, mw = Math.max(20, g.w - 5);      // each name stays inside its own figure's share of the width: a long one gets a smaller font, then is squeezed
       if (!g.fs) { g.fs = 13; c.font = '700 13px "IBM Plex Sans KR", sans-serif'; while (g.fs > 9 && c.measureText(nm).width > mw) { g.fs--; c.font = '700 ' + g.fs + 'px "IBM Plex Sans KR", sans-serif'; } }
-      c.font = '700 ' + g.fs + 'px "IBM Plex Sans KR", sans-serif'; c.fillText(nm, g.x, Hc - 12, mw); c.restore();
+      c.font = '700 ' + g.fs + 'px "IBM Plex Sans KR", sans-serif'; c.fillText(nm, g.x, Hc - 12, mw); c.restore(); WP_COS = null;
     }
     requestAnimationFrame(fr);
   })(last);

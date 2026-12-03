@@ -8,6 +8,7 @@ const LUX_THEME={flame:['#ff7a1a','#ffe27a'], frost:['#9fe8ff','#ffffff'], elect
 const skinFxCache={};
 function drawConceptProjectile(b,cp){
   if(cp==='tk') return tkShot(b);      // 칠면조 스킨 (art/tkart.js)
+  if(cp==='nt') return ntShot(b);      // 밤 스킨 (season 1.1)
   const swing=b.swingAngle!==undefined, shot=!swing && !b.dmgless && b.vx!==undefined;
   if(cp==='dragon' && shot && b.wid==='wizard'){ drawDragonShot(b); return true; }
   if(cp==='uno' && shot && b.wid==='magiccard'){ drawTrail(b); drawUnoCard(b); return true; }

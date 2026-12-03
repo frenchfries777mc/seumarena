@@ -175,13 +175,21 @@ const SeumMusic = (() => {
   /* PC, background tab: keep playing (user request 2026-11-15); if the browser suspended the sound anyway, start it again.
      Phone (user 2026-11-21): the song stops while the game is hidden and goes on from the same spot on coming back. */
   const free = () => { for (const n in tracks) if (tracks[n]) tracks[n].held = false; };
-  const wake = () => { if (document.hidden && phone()) return; away = false; free();
+  /* 2026-12-03 (user: 탭을 닫아도 음악이 계속 들림): every device now stops the song while the game can not be seen — a hidden tab, a page that is
+     being left or closed, or the game's frame hidden inside another page (the claude.ai artifact panel closed, an embed scrolled away) — and goes on
+     from the same spot on coming back. (Before, a PC kept playing in a background tab: user 2026-11-15.) */
+  let inView = true;
+  const gone = () => document.hidden || !inView;
+  const hush = () => { away = true; for (const n in tracks) if (tracks[n]) pz(tracks[n]); };
+  const wake = () => { if (gone()) return; away = false; free();
     try { if (ac && ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {}); } catch (e) { }
     for (const n in tracks) { const t = tracks[n]; if (t && t.on && t.a.paused) try { const p = t.a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { } } };
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && phone()) { away = true; for (const n in tracks) if (tracks[n]) pz(tracks[n]); return; }
-    wake(); if (!document.hidden && inited && ac && ac.state !== 'running') arm(); tick(); });
-  addEventListener('pagehide', () => { if (phone()) { away = true; for (const n in tracks) if (tracks[n]) pz(tracks[n]); } });
+    if (gone()) return hush();
+    wake(); if (inited && ac && ac.state !== 'running') arm(); tick(); });
+  addEventListener('pagehide', hush);
+  addEventListener('beforeunload', hush);
+  try { if (window.top !== window && typeof IntersectionObserver === 'function') new IntersectionObserver(es => { const e = es[es.length - 1]; inView = !!(e && (e.isIntersecting || e.intersectionRatio > 0)); if (gone()) hush(); else { wake(); tick(); } }).observe(document.documentElement); } catch (e) { }      // inside a frame: hidden or zero-size frame = not in view
   addEventListener('pointerdown', free, true);
   addEventListener('pageshow', wake); addEventListener('focus', wake);
   return {
