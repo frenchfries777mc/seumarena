@@ -121,7 +121,7 @@ const STAT_X = 10;
 const DMG_RANGED = 1.25;  // 2026-11-14 (user): ranged heroes (every type but melee) deal x1.25 on everything (basic, skills, ult); melee x1
 // STAT_X:       // every hp and every damage/heal/shield number written in the kits is multiplied by this (damage() and heal() do it, so kit code keeps the original small numbers)
 /* 2026-11-26 (user: low win rate -> a little more hp, high win rate -> a little less damage). TEMP values from bot sims; hero id -> factor */
-const BAL_HP = {gardener:  1.1, tionis:  1.244, pistol:  1.332, shade:  1.108, chef:  1.17, gloves:  1.208, sword:  1.147, harald:  1.187, samurai:  1.234, portalgun:  1.041, bow:  1.073, shuriken:  1.031, magiccard:  1.056}, BAL_DMG = {shieldman:  0.706, bazooka:  0.8, grenade:  0.816, shotgun:  0.858, herbal:  0.806, wizard:  0.899, smg:  0.982, rifle:  0.983};
+const BAL_HP = {gardener:  1.1, tionis:  1.244, pistol:  1.332, shade:  1.108, chef:  1.17, gloves:  1.208, sword:  1.147, harald:  1.187, samurai:  1.234, portalgun:  1.041, bow:  1.073, shuriken:  1.031, magiccard:  1.056}, BAL_DMG = {shieldman:  0.635, bazooka:  0.8, grenade:  0.816, shotgun:  0.858, herbal:  0.806, wizard:  0.899, smg:  0.982, rifle:  0.983};
 const HP_SCALE = .5;      // 2026-11-13 (developer): every fighter's hp is halved (damage, heals and shields stay as written) so fights end sooner
 const WIN_SCORE = 10, MATCH_TIME = 150, MAX_HP = 600, ULT_CD = 45, ULT_KILL = 10, CD1 = 5, CD2 = 10, DASH_D = 3.2 * T, SPEED = 205;
 
@@ -145,7 +145,8 @@ let state = 'menu', time = 0, timeLeft = MATCH_TIME, score = [0, 0];
    at full health, and the first side to knock out all of the other side's heroes wins. DUEL.line[team] = hero ids, DUEL.li[team] = who is out now,
    DUEL.ent[team] = host-only { hero, lo, cos } per pick. */
 const DUEL_N = 3, DUEL = { line: null, li: [0, 0], ent: null };
-const TK_SEASON_END = Date.UTC(2027, 0, 1);      // the turkey season ends here (placeholder date: the user decides)
+const TK_SEASON_END = Date.UTC(2026, 11, 3);      // the turkey season ended 2026-12-03 (user: the season is Knight of Night now); its skins are off sale, what players own stays
+const KN_SEASON_END = Date.UTC(2027, 1, 1);      // Knight of Night ends here: TEMP placeholder date (the user decides)
 const MODES = [
   { id: 'team', name: '팀 아웃', size: '3v3', teams: 2, per: 3, respawn: true, win: WIN_SCORE, time: MATCH_TIME, rounds: 0, maps: [0, 1, 2, 3, 4, 5, 6, 18, 23], ready: true },
   { id: 'solo', name: '원 레프트', size: '8명', teams: 8, per: 1, respawn: false, win: 1, time: 150, rounds: 0, maps: [7, 8, 9, 10, 17, 19, 24], ready: true },
@@ -158,6 +159,7 @@ const MODES = [
   { id: 'hot4', name: '배틀 존', size: '4팀', teams: 4, per: 3, respawn: true, win: 100, time: 150, rounds: 0, maps: MAPS.map((m, i) => m.hot ? i : -1).filter(i => i >= 0), ready: true },
   { id: 'rank', name: '랭크전', size: '1v1', teams: 2, per: 1, respawn: false, win: DUEL_N, time: 0, rounds: DUEL_N, fog: 1, maps: [0, 1, 2, 3, 4, 5, 6, 18, 23], ready: true, online: 1 },      // 2026-11-17 (user): ranked = 듀얼 배틀 rules, online only, no bots (rank.js)
   { id: 'turkey', name: '칠면조 잡기', size: '3v3', teams: 2, per: 3, respawn: true, win: 0, time: 180, rounds: 0, maps: MAPS.map((m, i) => m.tk ? i : -1).filter(i => i >= 0).concat(MAPS.some(m => m.tk) ? [] : [MAPS.findIndex(m => m.id === 'tk_empty')]), ready: Date.now() < TK_SEASON_END, event: 1 },      // 2026-11-25 (user): season event "The key of Turkey" (turkey.js). Its own maps only (tk:1 in MAPS, made by the user in the map maker); none yet = the blank arena tk_empty
+  { id: 'giant', name: '거인 사냥', size: '1 vs 5', teams: 2, per: 3, respawn: true, win: 0, time: 180, rounds: 0, maps: [0, 1, 2, 3, 4, 5, 6, 18, 23], ready: Date.now() < KN_SEASON_END, event: 1 },      // 2026-12-03 (user): Knight of Night event, 1 giant vs 5 hunters (giant block near the end)
   { id: 'gw', name: '길드 대항전', size: '3v3', teams: 2, per: 3, respawn: true, win: WIN_SCORE, time: MATCH_TIME, rounds: 0, maps: [0, 1, 2, 3, 4, 5, 6, 18, 23], ready: true, online: 1 }      // 2026-11-17 (user): guild war = 팀 아웃 rules, Fri-Sun only (guild.js)
 ];
 const isDuelMode = id => id === 'duel' || id === 'rank';      // 랭크전 plays exactly like 듀얼 배틀
@@ -355,7 +357,7 @@ function koSpawn(team, slot) {      // 라스트 팀: three corners of a triangl
   const a = -Math.PI / 2 + team * Math.PI * 2 / 3, bx = WW / 2 + Math.cos(a) * (WW / 2 - 5 * T), by = WH / 2 + Math.sin(a) * (WH / 2 - 4 * T);
   return freeNear(bx + ((slot % 2) - .5) * 1.8 * T, by + ((slot >> 1) - .5) * 1.8 * T);
 }
-const spawnPos = (team, slot) => curMode === 'ball' ? ballSpawn(team, slot) : curMode === 'ko3' ? koSpawn(team, slot) : curMode === 'star' ? starSpawn(team) : curMode === 'solo' && SOLO_SP[team] ? SOLO_SP[team] : curMode === 'duo' && DUO_SP[team] ? DUO_SP[team][slot % 2] : curMode === 'hot4' && HZ.SP[team] ? HZ.SP[team][slot % 3] : ({ x: (team === 0 ? 1.5 : COLS - 1.5) * T, y: (ROWS / 2 - 2 + slot * 2) * T });
+const spawnPos = (team, slot) => curMode === 'giant' ? giSpawn(team, slot) : curMode === 'ball' ? ballSpawn(team, slot) : curMode === 'ko3' ? koSpawn(team, slot) : curMode === 'star' ? starSpawn(team) : curMode === 'solo' && SOLO_SP[team] ? SOLO_SP[team] : curMode === 'duo' && DUO_SP[team] ? DUO_SP[team][slot % 2] : curMode === 'hot4' && HZ.SP[team] ? HZ.SP[team][slot % 3] : ({ x: (team === 0 ? 1.5 : COLS - 1.5) * T, y: (ROWS / 2 - 2 + slot * 2) * T });
 function los(ax, ay, bx, by, walk) {
   const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 14), test = walk ? blockedAt : solidAt;
   for (let i = 1; i < n; i++) { const t = i / n; if (test(ax + (bx - ax) * t, ay + (by - ay) * t)) return false; }
@@ -465,7 +467,7 @@ function nearest(f, r, ang, half, needLos) {
   }
   return best;
 }
-function knock(e, x, y, force) { const dx = e.x - x, dy = e.y - y, d = Math.hypot(dx, dy) || 1; e.kx += dx / d * force; e.ky += dy / d * force; }
+function knock(e, x, y, force) { if (e.giant) return; const dx = e.x - x, dy = e.y - y, d = Math.hypot(dx, dy) || 1; e.kx += dx / d * force; e.ky += dy / d * force; }
 
 /* ---------- combat primitives ---------- */
 function burst(x, y, color, n, spd) {
@@ -534,11 +536,11 @@ function arc(f, ang, range, half, dmg, o) {
   o = o || {}; const out = [];
   for (const e of foes(f)) {
     const dx = e.x - f.x, dy = e.y - f.y, d = Math.hypot(dx, dy);
-    if (d > range + 10) continue;      // 2026-11-14: melee reach slack 18 -> 10
+    if (d > range + 10 + (e.gR || 0)) continue;      // (e.gR: 거인 사냥's giant is a bigger target) 2026-11-14: melee reach slack 18 -> 10
     let da = Math.atan2(dy, dx) - ang; da = Math.atan2(Math.sin(da), Math.cos(da));
     if (Math.abs(da) > half && d > 26) continue;
     if (!los(f.x, f.y, e.x, e.y)) continue;
-    if (o.kb && d > 1) { e.kx += dx / d * o.kb; e.ky += dy / d * o.kb; }
+    if (o.kb && d > 1 && !e.giant) { e.kx += dx / d * o.kb; e.ky += dy / d * o.kb; }
     o.by = f; status(e, o);
     damage(e, dmg, f, o); if (o.fn) o.fn(e); out.push(e);
   }
@@ -548,7 +550,7 @@ function circ(by, x, y, r, dmg, o) {
   o = o || {}; const out = [];
   for (const e of foes(by)) {
     const d = Math.hypot(e.x - x, e.y - y);
-    if (d > r + 18) continue;
+    if (d > r + 18 + (e.gR || 0)) continue;
     if (o.kb) knock(e, x, y, o.kb);
     o.by = by; status(e, o);
     if (dmg) damage(e, dmg, by, o); if (o.fn) o.fn(e); out.push(e);
@@ -994,7 +996,7 @@ function updateFighter(f, dt) {
     f.infTick -= dt;
     if (f.infTick <= 0) { f.infTick = .5; const by = f.b.infect.v; damage(f, 1, by, { quiet: 1, el: 1, raw: 1 }); if (f.dead) return; for (const o of fighters) if (o !== f && !o.dead && o.team === f.team && !B(o, 'infect') && dist(o, f) < 46) buff(o, 'infect', 5, by); }
   }
-  if (time - Math.max(f.lastHit, f.lastFire) > (h.rest || 3) && f.hp < f.mhp) f.hp = Math.min(f.mhp, f.hp + f.mhp * .1 * dt);
+  if (time - Math.max(f.lastHit, f.lastFire) > (h.rest || 3) && f.hp < f.mhp) f.hp = Math.min(f.mhp, f.hp + f.mhp * .1 * dt / (f.giant && curMode === 'giant' ? GI_X.hp : 1));      // (거인 사냥: the giant heals like a normal-size fighter)
   for (let i = f.queue.length - 1; i >= 0; i--) { const q = f.queue[i]; q.t -= dt; if (q.t <= 0) { withSrc(q.src, () => emit(f, q.ang, q.o)); f.queue.splice(i, 1); } }
   const px = f.x, py = f.y, stunned = B(f, 'stun');
   if (f.dash) {
@@ -1080,7 +1082,7 @@ function updateBullets0(dt) {
       }
       for (const e of foes({ team: b.team, b: {} })) {
         if (e === b.owner || b.hit.has(e)) continue;
-        if (segDist(e.x, e.y + BODY, bx0, by0, b.x, b.y) >= 23 + b.r + (o.pad || 0)) continue;      // (along the path flown this frame: a fast bullet on a slow frame no longer skips through)      // 2026-11-14: body 20 -> 23 (ranged hit more often)      // o.pad: a more forgiving hitbox (군인)
+        if (segDist(e.x, e.y + BODY, bx0, by0, b.x, b.y) >= 23 + b.r + (o.pad || 0) + (e.gR || 0)) continue;      // (along the path flown this frame: a fast bullet on a slow frame no longer skips through)      // 2026-11-14: body 20 -> 23 (ranged hit more often)      // o.pad: a more forgiving hitbox (군인)
         if (!e.minion) {
           if (B(e, 'sand') || e.form === 'sub') continue;
           if (B(e, 'reflect')) { b.vx = -b.vx; b.vy = -b.vy; b.ang += Math.PI; b.team = teamOf(e); b.owner = e; b.hit.clear(); b.life = Math.max(b.life, 300); b.home = null; ring(e.x, e.y + BODY, 40, '#ffffff', .2); if (e.h.onReflect) e.h.onReflect(e); break; }
@@ -1146,6 +1148,7 @@ function step(dt) {
     if (MODE.id === 'hot4') { hotStep(dt); return; }
     if (MODE.id === 'star') { starStep(dt); return; }
     if (MODE.id === 'turkey') { turkeyStep(dt); return; }
+    if (MODE.id === 'giant') { giantStep(dt); return; }
     if (MODE.id === 'ball' && ballStep(dt)) return;
     if (isFlagMode(MODE.id)) flagStep(dt);
     if (overtime) otT += dt; else timeLeft = Math.max(0, timeLeft - dt);
@@ -1186,6 +1189,7 @@ function modeStart() {
   for (const f of fighters) f.star = curMode === 'star' ? STAR0 : 0;
   BALL.on = false; if (curMode === 'ball') ballStart();
   TK.on = false; if (curMode === 'turkey') turkeyStart();
+  GI.on = false; GI.gi = -1; if (curMode === 'giant') giantStart();
   if (curMode === 'hot4') Object.assign(HZ, { on: true, x: WW / 2, y: WH / 2, r: (MAPS[curMap].hz || 4) * T, own: -1, p: [0, 0, 0, 0], n: [0, 0, 0, 0] });
   if (modeNow().fog) { fogReset(); return; }
   if (!isLeft(curMode)) return;
