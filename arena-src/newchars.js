@@ -2,9 +2,9 @@
    GAME ARTIFACT ONLY (no PR). Numbers the user gave are used as given; every number marked TEMP is a placeholder the user did not give.
    Display damage = units x 10 (melee) or x 12.5 (ranged, DMG_RANGED). ===== */
 WEAPON_PERSONA_NAME.bounty = '현상금 사냥꾼'; WEAPON_PERSONA_NAME.nightknight = '흑기사';
-WEAPONS.bounty = { id: 'bounty', name: '리볼버', kind: 'gun', dmg: 9, cd: .3, bulletSpeed: 1050, life: 1.1, shape: 'bhshot', desc: '6발 리볼버' };      // dmg 9 = 112 TEMP
+WEAPONS.bounty = { id: 'bounty', name: '리볼버', kind: 'gun', dmg: 10.4, cd: 1.5, bulletSpeed: 1050, life: 1.1, shape: 'bhshot', desc: '한 번에 6발' };      // user 2026-12-05: no cylinder, 1.25 s, 6 bullets per shot      // dmg 9 = 112 TEMP
 WEAPONS.nightknight = { id: 'nightknight', name: '밤의 대검', kind: 'melee', dmg: 34, cd: .6, range: 118, kbMult: 2.2, shape: 'bkblade', desc: '보라색 대검' };      // dmg 40 = 400, cd .8 x .65 = .52 s (user 2026-12-03: shorter), range: TEMP
-const BH = { ammo: 6, reload: 1.2, gap: 1.5, life: 1.5, mem: 1, memT: 4, markX: .25, perB: .1, spdB: .06, maxB: 10, lasso: 16, lassoAw: 40, lassoR: 8 * T, cowT: 1.5, cowHp: .2, exec: .18 };
+const BH = { ammo: 6, reload: 1.2, gap: 1.5, life: 1.5, mem: 1, memT: 4, markX: 0, lastX: 2,      /* 마지막 한 발: damage x2 on a marked foe (Claude's pick 2026-12-05, bot sim) */      /* user 2026-12-05: no extra damage on marked foes */ perB: .1, spdB: .06, maxB: 10, lasso: 16, lassoAw: 40, lassoR: 8 * T, cowT: 1.5, cowHp: .2, exec: .18 };
    // TEMP: gap between hits that still counts as 'in a row' (1.5 s), 기억력 buff time 4 s, mark bonus +25 %, each bounty +5 % damage/hp & -5 % skill cd (+3 % speed), max 10 bounties, lasso 200 dmg, range 8 tiles
 const BK = { heal: .05, d2: 3, d4: 2, blink: 3 * T, blinkDmg: 25, blinkR: 95, d4Dmg: 30, d4R: 115, bleed: 2.5, ultT: 5, ultX: 1.333, near: 2.5 * T, see: 6 * T };
    // TEMP: 은신처 250 dmg r 95 + slow 40 % 1.5 s, 날카로움 300 dmg r 115, 달빛 reveal radius 6 tiles (awakened: whole map), invisible unless a foe is within 2.5 tiles
@@ -26,13 +26,12 @@ function bhHit(f, e) {      // basic hit: 3 in a row on the same enemy -> mark; 
   const c = e.st.bhC && e.st.bhC.by === f && time - e.st.bhC.t <= BH.gap ? e.st.bhC : (e.st.bhC = { by: f, n: 0, t: time });
   c.n++; c.t = time; if (c.n >= 3) { c.n = 0; bhMark(f, e); }
 }
-hero('bounty', { p: ['현상금', '같은 상대를 일반 공격으로 3번 연속 맞히면 표식 · 표식이 있는 상대는 더 큰 피해를 받음 (마지막으로 맞힌 뒤 1.5초가 지나면 사라짐) · 표식이 있는 상대를 쓰러뜨리면 머리 위에 현상금이 하나씩 쌓임 · 현상금마다 공격 쿨타임 5% 감소, 공격력·체력·이동속도 증가, 스킬 쿨타임 감소 · 죽으면 현상금이 모두 사라짐'],
+hero('bounty', { p: ['현상금', '같은 상대를 일반 공격으로 3번 연속 맞히면 표식 (마지막으로 맞힌 뒤 1.5초가 지나면 사라짐) · 표식이 있는 상대를 쓰러뜨리면 머리 위에 현상금이 하나씩 쌓임 · 현상금마다 공격력·체력·이동속도 증가 · 죽으면 현상금이 모두 사라짐'],
   spd: f => 1.175 * (1 + BH.spdB * bhB(f)),
-  cdf: f => BH_CD * (1 - .05 * bhB(f)),
-  cdMul: f => 1 - BH.perB * bhB(f),
+  cdf: f => BH_CD,      // user 2026-12-05: bounty no longer shortens cooldowns
   pre(f, o) {
     const big = f.st.bhLast; f.st.bhLast = 0;
-    const base = f.h.dmg * (1 + BH.perB * bhB(f)), mx = big ? BH.markX * 2.5 : BH.markX;
+    const base = f.h.dmg * (1 + BH.perB * bhB(f)), mx = big ? BH.lastX - 1 : BH.markX;
     o.dmgAt = (b, e) => base * (bhMarked(e, f) ? 1 + mx : 1);
     o.shape = big ? 'bhbig' : 'bhshot';
     const old = o.onHit; o.onHit = (e, b, d) => { bhHit(f, e); if (big && f.awT > 0 && !e.minion && !e.dead && e.hp <= e.mhp * BH.exec) { say(f, '현상금 회수!', '#ffd34d'); damage(e, e.hp + 1, f, { px: 1, raw: 1 }); } if (old) old(e, b, d); };
@@ -40,11 +39,8 @@ hero('bounty', { p: ['현상금', '같은 상대를 일반 공격으로 3번 연
     return o;
   },
   atk(f) {      // the 6-shot cylinder: the 6th shot starts a 1.2 s reload
-    if (f.st.bhAm == null) f.st.bhAm = BH.ammo;
-    if (f.st.bhAm <= 0) { f.fireCd = Math.max(f.fireCd, (f.st.bhRl || time) - time); return true; }
-    f.st.bhAm--; if (f.st.bhAm <= 0) { f.st.bhRl = time + BH.reload; f.fireCd = BH.reload; }
   },
-  tick(f) { if (f.st.bhAm != null && f.st.bhAm <= 0 && time >= (f.st.bhRl || 0)) f.st.bhAm = BH.ammo; if (f.bhMhp0 == null) f.bhMhp0 = f.mhp; },
+  tick(f) { if (f.bhMhp0 == null) f.bhMhp0 = f.mhp; },
   spawn(f) { if (f.bhMhp0 != null) { f.mhp = f.bhMhp0; f.hp = Math.min(f.hp, f.mhp); } },      // bounty gone on death: max hp back to normal
   onKill(f, e) {
     if (!bhMarked(e, f) || bhB(f) >= BH.maxB) return;
@@ -59,7 +55,7 @@ hero('bounty', { p: ['현상금', '같은 상대를 일반 공격으로 3번 연
         f.st.bhRope = { e, t: time + .45 }; } });
   }],
   skills: [
-    [1, '재장전', 'buff', '남은 탄을 바로 6발로 채움 (재장전 중이면 바로 끝남)', [0, 60], f => { f.st.bhAm = BH.ammo; f.st.bhRl = 0; f.fireCd = 0; say(f, '찰칵', '#ffe08a'); }],
+    [1, '재장전', 'buff', '일반 공격 쿨타임을 바로 초기화', [0, 60], f => { f.fireCd = 0; say(f, '찰칵', '#ffe08a'); }],
     [2, '기억력', 'buff', '모든 표식이 1초 더 오래 남음 (4초 동안)', [0, 60], f => {
       f.st.bhMem = time + BH.memT;
       for (const e of fighters) if (bhMarked(e, f)) { e.st.bhMk.t += BH.mem; if (f.awT > 0) buff(e, 'slow', 1, .8); }
@@ -69,12 +65,13 @@ hero('bounty', { p: ['현상금', '같은 상대를 일반 공격으로 3번 연
       later(BH.cowT, () => { if (f.dead) return; f.hp = Math.max(1, f.hp - f.mhp * BH.cowHp); f.lastHit = time; addText({ x: f.x, y: f.y - 70, txt: String(Math.round(f.mhp * BH.cowHp)), life: .7, color: '#ff5d5d' });
         if (f.awT > 0) { buff(f, 'stealth', 1); buff(f, 'haste', 1, 1.33); } }, f);
     }],
-    [4, '마지막 한 발', 'buff', '다음 일반 공격이 2배 크기의 탄 · 표식 추가 피해 2.5배 · 벽을 부수며 날아감', [0, 60], f => { f.st.bhLast = 1; say(f, '마지막 한 발', '#ffd34d'); }]
+    [4, '마지막 한 발', 'buff', '다음 일반 공격이 2배 크기의 탄 · 표식이 있는 적에게 피해 2배 · 벽을 부수며 날아감', [0, 60], f => { f.st.bhLast = 1; say(f, '마지막 한 발', '#ffd34d'); }]
   ]
 });
-const BH_CD = .3 / ATK_CD_MUL;      // so the real cooldown is 0.3 s
+const BH_CD = 1.5 / ATK_CD_MUL;      // so the real cooldown is 1.5 s (user 2026-12-05)
 HEROES.bounty.name = '현상금 사냥꾼';
-HEROES.bounty.hp = 840 * STAT_X;      // x HP_SCALE .5 = 4200 in game (the user's number)
+HEROES.bounty.burst = 6; HEROES.bounty.bdelay = .07;      // one press = 6 bullets in a row, same direction (user 2026-12-05)
+HEROES.bounty.hp = 900 * STAT_X;      // user 2026-12-05 buff (was 840)      // x HP_SCALE .5 = 4200 in game (the user's number)
 ACTIVE_HEROES.push('bounty');
 AW_COND.bounty = { kind: 'bhmark', need: 10 };
 AW_BOOST.bounty = { shot(f, o) { if (!o.skill) o.pair = 1; return o; } };      // 각성 일반 공격: one more bullet beside each shot
@@ -144,7 +141,7 @@ hero('nightknight', { p: ['밤사냥', '일반 공격이 맞을 때마다 대쉬
 });
 HEROES.nightknight.name = '흑기사';
 { const td = tryDash; tryDash = function (f) { const sh = f.h && f.h.id === 'nightknight' && f.st && f.st.bkShort; const r = td.apply(this, arguments); if (r && sh) { f.st.bkShort = 0; if (f.dash) f.dash.v /= 1.75; } return r; }; }      // a dash refilled by a hit goes 1.75x shorter (user 2026-12-03)
-HEROES.nightknight.hp = 900 * STAT_X;      // = 4500 in game
+HEROES.nightknight.hp = 600 * STAT_X;      // = 3000 in game (user 2026-12-05)
 ACTIVE_HEROES.push('nightknight');
 AW_COND.nightknight = { kind: 'bkhit', need: 30 };
 AW_BOOST.nightknight = {};
@@ -293,10 +290,6 @@ const bhStar = (c, x, y, r) => { c.beginPath(); for (let k = 0; k < 10; k++) { c
     }
     if (f.h && f.h.id === 'bounty') {
       const n = bhB(f); if (n) { c.save(); c.fillStyle = '#ffd34d'; for (let i = 0; i < n; i++) bhStar(c, f.x + (i - (n - 1) / 2) * 15, f.y - 122, 7); c.restore(); }
-      if (f === player || f === driven()) {      // the cylinder: 6 rounds under the feet (mine only)
-        const am = f.st.bhAm == null ? BH.ammo : f.st.bhAm, rl = am <= 0 ? clamp(1 - ((f.st.bhRl || 0) - time) / BH.reload, 0, 1) : 0;
-        c.save(); for (let i = 0; i < BH.ammo; i++) { c.fillStyle = i < am ? '#ffd34d' : (am <= 0 && i < Math.floor(rl * BH.ammo) ? 'rgba(255,211,77,.55)' : 'rgba(255,255,255,.2)'); c.beginPath(); c.roundRect(f.x - 33 + i * 11, f.y + 24, 8, 12, 3); c.fill(); } c.restore();
-      }
     }
     if (f.st.bhCow > time) { c.save(); c.globalAlpha = .7; c.strokeStyle = '#ffe14d'; c.lineWidth = 4; c.beginPath(); c.arc(f.x, f.y - 30, 46, 0, 6.3); c.stroke(); c.restore(); }
     if (f.h && f.h.id === 'nightknight' && f.st.bkEx && f.st.bkEx.t > time && !f.st.bkEx.done) {      // 처형: skulls to fill
