@@ -1,5 +1,5 @@
 /* SeumArena site: intro / tips / community. Same look as the game lobby (dark navy, white + red title, blue-red slants). */
-:root{--bg:#0c0e13;--panel:#121621;--panel2:#171c28;--line:#2a3246;--line2:#343d52;--text:#eef1f6;--soft:#c3c9d5;--dim:#9aa3b5;--blue:#3d8bff;--blue2:#8fc3ff;--red:#ff4d61;--red2:#ff5266;--gold:#ffcc4d;--mint:#3fe0c5}
+:root{--bg:#0c0e13;--panel:#121621;--panel2:#171c28;--line:#2a3246;--line2:#343d52;--text:#eef1f6;--soft:#c3c9d5;--dim:#9aa3b5;--blue:#3d8bff;--blue2:#8fc3ff;--red:#ff4d61;--red2:#ff5266;--gold:#ffd54a;--mint:#3fe0c5}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--text);font-family:'Noto Sans KR',system-ui,sans-serif;line-height:1.5}
