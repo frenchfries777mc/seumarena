@@ -61,10 +61,16 @@ function tkOpen() {
   const ball = document.getElementById('tkBall'); if (ball && !ball.firstChild) ball.append(knMoon(80));
   tkOddsUi();
   document.getElementById('tkNew').textContent = '새 시즌 캐릭터는 곧 공개돼요.';
-  document.getElementById('tkHow').innerHTML = '별 조각은 이벤트 모드 <b>거인 사냥</b>에서 이기면 <b>' + KN_SP[1] + '개</b>, 지면 <b>' + KN_SP[0] + '개</b> 받아요.';
+  document.getElementById('tkHow').textContent = '별 조각은 거인 사냥에서 준 피해량만큼 받아요. 사냥꾼은 ' + KN_SPD.hunt.toLocaleString() + ', 거인은 ' + KN_SPD.giant.toLocaleString() + ' 피해마다 1개, 이기면 1개 더 (한 판 최대 ' + KN_SPD.max + '개).';
   tkUi();
 }
-const KN_SP = [1, 3];      // 별 조각 from one 거인 사냥 match: [lost, won] (TEMP)
+const KN_SP = [1, 3];      // (old: [lost, won]; kept for anything that still reads it)
+/* 별 조각 by damage (user 2026-12-03 "피해량 비례해서"): hunters count damage to the giant, the giant counts damage to hunters.
+   All numbers TEMP: hunter 1 per 5,000, giant 1 per 10,000 (the giant deals about twice as much), +1 for a win, at least 1, at most 15 a match.
+   Bot matches 2026-12-03: hunters 4k-77k (middle ~25k = 5), giant 20k-125k (middle ~60k = 6). */
+const KN_SPD = { hunt: 5000, giant: 10000, win: 1, min: 1, max: 15 };
+const knDmg = f => !f ? 0 : Math.round(f.giant ? (f.dealt || 0) : (f.gd || 0));
+const knSpOf = (f, win) => Math.max(KN_SPD.min, Math.min(KN_SPD.max, Math.floor(knDmg(f) / (f && f.giant ? KN_SPD.giant : KN_SPD.hunt)) + (win ? KN_SPD.win : 0)));
 function knMoon(sz) {      // the season's crescent moon picture (lobby button, draw box)
   const cv = document.createElement('canvas'); cv.width = cv.height = sz * 2; cv.style.width = cv.style.height = sz + 'px'; const g = cv.getContext('2d'), r = sz * .62;
   g.fillStyle = '#fff4c8'; g.beginPath(); g.arc(sz, sz, r, 0, 7); g.fill(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(sz + r * .55, sz - r * .35, r * .85, 0, 7); g.fill();
