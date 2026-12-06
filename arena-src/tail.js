@@ -1016,10 +1016,10 @@ function endGame(keepRunning) {
        COS.karma += pay.karma; COS.xp += pay.xp; addMp(hid, pay.mp);
        { const e = $('gcGain'); if (e) e.hidden = true; } if (win && !draw && typeof gcWin === 'function') try { gcWin(); } catch (e) { quietErr(e); }      // 길드 코인 / 길드 XP (gshop.js)
        if (curMode === 'turkey') COS.tl = (COS.tl | 0) + (player.tk | 0);
-       if (curMode === 'giant' && typeof KN_SP !== 'undefined' && knOn()) { player.spG = KN_SP[win && !draw ? 1 : 0]; COS.sp = (COS.sp | 0) + player.spG; }      // 별 조각 (Knight of Night)      // 칠면조 다리: one per turkey this player caught
+       if (curMode === 'giant' && typeof KN_SP !== 'undefined' && knOn()) { player.spG = knSpOf(player, win && !draw); player.spD = knDmg(player); COS.sp = (COS.sp | 0) + player.spG; }      // 별 조각 (Knight of Night)      // 칠면조 다리: one per turkey this player caught
        if (isDuelMode(curMode) && DUEL.line && DUEL.line[player.team]) { const li = DUEL.li[player.team] | 0; new Set(DUEL.line[player.team].slice(0, li + 1)).forEach(id => { if (id && id !== hid) addMp(id, pay.mp); }); }      // 듀얼: every character that came out gets the mastery, not only the last one (user 2026-11-23)
        dqMatch({ mode: curMode, win, kills: player.kos || 0, place: solo ? oc.place : 0, hero: hid, dealt: player.dealt || 0 }); achMatch({ mode: curMode, win, first: oc.win, kills: player.kos || 0, deaths: player.deaths || 0, hero: hid, n: fighters.length, mvp: matchMvp(first, draw) === player }); saveCos(); goldUi();
-      $('goldGainN').textContent = '+' + pay.gold; $('tlGain').hidden = !(curMode === 'turkey' || player.spG); $('tlGainN').textContent = '+' + (curMode === 'giant' ? player.spG | 0 : player.tk | 0); { const i = $('tlGain').querySelector('i'); if (i) i.className = curMode === 'giant' ? 'ic-star' : 'ic-leg'; } $('crGain').hidden = !(win && !draw); $('karmaGain').hidden = !pay.karma; $('karmaGainN').textContent = '+' + pay.karma; $('mpGainN').textContent = '+' + pay.mp; $('xpGainN').textContent = '+' + pay.xp;
+      $('goldGainN').textContent = '+' + pay.gold; $('tlGain').hidden = !(curMode === 'turkey' || player.spG); $('tlGainN').textContent = '+' + (curMode === 'giant' ? player.spG | 0 : player.tk | 0); { const d = $('tlGainD'); if (d) { d.hidden = !(curMode === 'giant' && player.spG); d.textContent = '피해량 ' + (player.spD | 0).toLocaleString(); } } { const i = $('tlGain').querySelector('i'); if (i) i.className = curMode === 'giant' ? 'ic-star' : 'ic-leg'; } $('crGain').hidden = !(win && !draw); $('karmaGain').hidden = !pay.karma; $('karmaGainN').textContent = '+' + pay.karma; $('mpGainN').textContent = '+' + pay.mp; $('xpGainN').textContent = '+' + pay.xp;
       $('mpGain').style.color = masteryOf(hid).col;
       { /* mastery card: logo, rank, bar (old part solid, this match lighter), rank-up line */
         const m1 = masteryOf(hid), up = m1.i > m0.i, c = m1.col; drawMasteryLogo($('mpLogo'), m1.i);
@@ -1186,9 +1186,9 @@ function duelHud() {
 /* ===== 거인 사냥 (mode 'giant', Knight of Night event, user 2026-12-03): 6 players. One of them is the giant: the SAME player with the character they
    picked, twice the size, with GI_X more health and a giant version of their own attack and skills (bigger and longer shots, wider swings and areas,
    more damage). No special moves. The other 5 share GI_X.lives lives and must bring the giant down within the clock. The giant wins on time, or when the
-   hunters are all down with no life left. Who is the giant moves on by one each match (localStorage seum_gi). The result lists every player, the giant too.
+   hunters are all down with no life left. Who is the giant: random each match, picked by the host (was: moves on by one, seum_gi). The result lists every player, the giant too.
    score[] = [lives left, giant hp %]; the giant's index rides in the mode snapshot (gi). Every number is a placeholder the user may change. ===== */
-function giRot() { let n = 0; try { n = (parseInt(localStorage.getItem('seum_gi'), 10) || 0) + 1; localStorage.setItem('seum_gi', String(n)); } catch (e) { n = Math.floor(Math.random() * 6); } return n; }
+function giRot() { return Math.floor(Math.random() * 1e9); }      // (user 2026-12-03 "거인 랜덤"): the giant is a random one of the players in the room (bots too), picked once by the host / server; the same one twice in a row may happen
 const giOwn = by => { const o = by && (by.minion ? by.by : by); return o && o.giant && curMode === 'giant' ? o : null; };
 function giantStart() {
   const n = fighters.length; if (!n) return;
@@ -1437,6 +1437,118 @@ function wpRun(c, wid, cos, lose, t, draw, poseId, cp) {
     c.save(); c.translate(hx, hy + 52); try { return dp.call(this, c, wid, 0, -52, r, shy - hy - 52, tint, cp); } finally { c.restore(); }
   }; }
 
+/* 파티 이름 (user 2026-12-03 "왜 게스트가 붙어"): the party copied the name once, when it connected. If that was before the account's nickname arrived
+   (ff-auth gives the user first, the nickname a moment later), a logged-in player stayed "게스트123456" in the party for good. Now the party always
+   uses the current account name, and tells the others again when it changes. */
+{ let n0 = PTI.name; Object.defineProperty(PTI, 'name', { configurable: true, get() { return typeof PROF === 'object' && !PROF.guest && PROF.name ? PROF.name : n0; }, set(v) { n0 = v; } }); }
+{ const sa = syncAccount; syncAccount = function () {
+    const before = PTI.name, r = sa.apply(this, arguments);
+    try { if (PTX.ok && PTI.name !== before) { PTX.track(PTI.last || 'lobby'); if (PT && Array.isArray(PT.mem)) { const me = PT.mem.find(m => m.uid === PTI.me); if (me) me.n = PTI.name; if (PT.mem.length > 1 && typeof ptSendAll === 'function') ptSendAll({ t: 'name', n: PTI.name }); } if (typeof ptUi === 'function') ptUi(); } } catch (e) { quietErr(e); }
+    return r;
+  }; }
+{ const pi = ptIn; ptIn = function (m) {
+    const r = pi.apply(this, arguments);
+    try { if (m && m.t === 'name' && PT && Array.isArray(PT.mem) && typeof m.n === 'string' && m.n) { const x = PT.mem.find(q => q.uid === m.from); if (x) { x.n = m.n.slice(0, 24); if (ptLead() && typeof ptSendAll === 'function') ptSendAll({ t: 'name2', u: m.from, n: x.n }, m.from); ptUi(); } }
+      else if (m && m.t === 'name2' && PT && Array.isArray(PT.mem) && isUid(m.u) && typeof m.n === 'string') { const x = PT.mem.find(q => q.uid === m.u); if (x) { x.n = m.n.slice(0, 24); ptUi(); } } } catch (e) { quietErr(e); }
+    return r;
+  }; }
+
+/* 파티 채팅 (user 2026-12-03 "파티원들끼리 채팅가능하게"): a small chat box under/over the party box in the lobby, only the party members see it.
+   Sent straight to every member ({t:'chat'}) on the party's own inboxes. 80 characters, at most 1 message a second and 5 in 10 s, text is escaped.
+   Collapses to a bar with an unread count. Names follow the account nickname (PTI.name). */
+const PTC = { log: [], open: true, unread: 0, sent: [], pid: '' };
+const PTC_MAX = 80;
+function ptcAdd(uid, n, x) {
+  PTC.log.push({ uid, n: String(n || '').slice(0, 24), x: String(x).slice(0, PTC_MAX), at: Date.now() });
+  if (PTC.log.length > 30) PTC.log.splice(0, PTC.log.length - 30);
+  if (!PTC.open && uid !== PTI.me) PTC.unread++;
+  ptcDraw();
+}
+function ptcSend() {
+  const inp = ptEl('ptcIn'); if (!inp || !PT || PT.mem.length < 2) return;
+  const x = inp.value.replace(/\s+/g, ' ').trim().slice(0, PTC_MAX); if (!x) return;
+  const now = Date.now(); PTC.sent = PTC.sent.filter(t => now - t < 10000);
+  if (PTC.sent.length >= 5 || (PTC.sent.length && now - PTC.sent[PTC.sent.length - 1] < 1000)) { ptcWarn('너무 빨리 보내고 있어요. 잠깐 기다려 주세요.'); return; }
+  PTC.sent.push(now); inp.value = ''; ptcCount();
+  ptSendAll({ t: 'chat', pid: PT.id, x, n: PTI.name });
+  ptcAdd(PTI.me, PTI.name, x);
+}
+function ptcWarn(t) { const w = ptEl('ptcWarn'); if (!w) return; w.textContent = t; w.hidden = false; clearTimeout(ptcWarn.t); ptcWarn.t = setTimeout(() => { w.hidden = true; }, 2200); }
+function ptcCount() { const i = ptEl('ptcIn'), c = ptEl('ptcLen'); if (i && c) c.textContent = i.value.length + '/' + PTC_MAX; }
+function ptcDraw() {
+  const box = ptEl('ptChat'); if (!box) return;
+  const log = ptEl('ptcLog'), dot = ptEl('ptcDot');
+  box.classList.toggle('shut', !PTC.open);
+  dot.hidden = PTC.open || !PTC.unread; dot.textContent = String(Math.min(99, PTC.unread));
+  ptEl('ptcTog').setAttribute('aria-expanded', String(PTC.open));
+  let h = '';
+  for (const m of PTC.log.slice(-6)) h += '<div class="ptcL' + (m.uid === PTI.me ? ' me' : '') + '"><b style="color:' + ptCol(m.uid) + '">' + ptEsc(m.uid === PTI.me ? PTI.name : m.n || ptName(m.uid)) + '</b> ' + ptEsc(m.x) + '</div>';
+  if (!h) h = '<div class="ptcL ptcE">파티원에게 인사해 보세요!</div>';
+  if (log.dataset.h !== h) { log.dataset.h = h; log.innerHTML = h; log.scrollTop = log.scrollHeight; }
+}
+function ptcPlace() {      // sits right above the party box (phones: right below it)
+  const c = ptEl('ptChat'), b = ptEl('ptBox'); if (!c || !b) return;
+  const menu = state === 'menu' && ptEl('menuScreen').classList.contains('active');
+  const on = !!PT && PT.mem.length > 1 && menu && !b.hidden;
+  if (!on && c.contains(document.activeElement)) document.activeElement.blur();
+  c.hidden = !on; if (!on) return;
+  const r = b.getBoundingClientRect();
+  c.style.left = r.left + 'px';
+  c.style.width = Math.max(r.width, 260) + 'px';
+  if (document.body.classList.contains('mob')) { c.style.top = (r.bottom + 6) + 'px'; c.style.bottom = 'auto'; }
+  else { c.style.bottom = (innerHeight - r.top + 8) + 'px'; c.style.top = 'auto'; }
+}
+{ const pi = ptIn; ptIn = function (m) {
+    const r = pi.apply(this, arguments);
+    try {
+      if (m && m.t === 'chat' && PT && m.pid === PT.id && isUid(m.from) && m.from !== PTI.me && PT.mem.some(q => q.uid === m.from) && typeof m.x === 'string') {
+        const x = m.x.replace(/\s+/g, ' ').trim().slice(0, PTC_MAX); if (!x) return r;
+        const now = Date.now(), k = '_c' + m.from; PTC[k] = (PTC[k] || []).filter(t => now - t < 10000);
+        if (PTC[k].length >= 8) return r;      // someone flooding with a changed game: dropped
+        PTC[k].push(now);
+        const mem = PT.mem.find(q => q.uid === m.from);
+        ptcAdd(m.from, (mem && mem.n) || (typeof m.n === 'string' ? m.n : '') || ptName(m.from), x);
+      }
+    } catch (e) { quietErr(e); }
+    return r;
+  }; }
+{ const pu = ptUi; ptUi = function () {
+    const r = pu.apply(this, arguments);
+    try { const id = PT && PT.mem.length > 1 ? PT.id : ''; if (id !== PTC.pid) { PTC.pid = id; PTC.log = []; PTC.unread = 0; ptcDraw(); } ptcPlace(); } catch (e) { quietErr(e); }
+    return r;
+  }; }
+(function ptcInit() {
+  if (DED) return;
+  const css = document.createElement('style');
+  css.textContent = `#ptChat{position:fixed;z-index:7;box-sizing:border-box;background:rgba(12,14,20,.86);border:1px solid rgba(255,255,255,.12);border-radius:14px;color:#e8eaf0;font-family:'IBM Plex Sans KR',sans-serif;overflow:hidden}#ptChat[hidden]{display:none}
+#ptcTog{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;color:#9fb0cc;font:700 13px 'IBM Plex Sans KR',sans-serif;padding:8px 12px;cursor:pointer;text-align:left}
+#ptcTog svg{width:16px;height:16px;flex:none}#ptcTog .ptcAr{margin-left:auto;transition:transform .15s}#ptChat.shut .ptcAr{transform:rotate(180deg)}
+#ptcDot{min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:99px;background:#ff5d5d;color:#fff;font:700 11px/18px sans-serif;text-align:center}#ptcDot[hidden]{display:none}
+#ptChat.shut .ptcBody{display:none}
+#ptcLog{max-height:118px;overflow-y:auto;padding:0 12px 6px;display:flex;flex-direction:column;gap:3px;scrollbar-width:thin}
+.ptcL{font-size:13px;line-height:1.4;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}.ptcL b{font-weight:700}.ptcE{color:#7f8aa3}
+.ptcRow{display:flex;gap:6px;padding:6px 8px 8px;border-top:1px solid #26304a}
+#ptcIn{flex:1;min-width:0;padding:8px 10px;border-radius:9px;border:1px solid #2b3550;background:#0c0f17;color:#fff;font:500 14px 'IBM Plex Sans KR',sans-serif}
+#ptcIn:focus{border-color:#3fe0c5;outline:none}
+#ptcGo{border:0;border-radius:9px;padding:0 14px;background:#3fe0c5;color:#0b2a25;font:700 13px 'IBM Plex Sans KR',sans-serif;cursor:pointer;white-space:nowrap}
+.ptcFt{display:flex;justify-content:space-between;padding:0 10px 6px;font-size:11px;color:#7f8aa3}#ptcWarn{color:#ff9a9a}#ptcWarn[hidden]{visibility:hidden;display:block}
+body.mob #ptChat{border-radius:12px}body.mob #ptcTog{padding:5px 10px;font-size:11px}body.mob #ptcLog{max-height:min(66px,calc(var(--vh) - 250px));padding:0 10px 4px}body.mob .ptcL{font-size:11.5px}
+body.mob .ptcRow{padding:4px 6px 6px}body.mob #ptcIn{padding:5px 8px;font-size:13px}body.mob #ptcGo{padding:0 10px;font-size:12px}body.mob .ptcFt{display:none}`;
+  document.head.append(css);
+  const c = document.createElement('div'); c.id = 'ptChat'; c.hidden = true;
+  c.innerHTML = '<button type="button" id="ptcTog" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="#3fe0c5" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>파티 채팅</span><i id="ptcDot" hidden>0</i><span class="ptcAr" aria-hidden="true">▾</span></button>'
+    + '<div class="ptcBody"><div id="ptcLog" aria-live="polite"></div><div class="ptcRow"><input id="ptcIn" type="text" maxlength="' + PTC_MAX + '" autocomplete="off" enterkeyhint="send" placeholder="메시지 입력" aria-label="파티 채팅 메시지"><button type="button" id="ptcGo">보내기</button></div>'
+    + '<div class="ptcFt"><span id="ptcWarn" hidden></span><span id="ptcLen">0/' + PTC_MAX + '</span></div></div>';
+  ptEl('lobby').append(c);
+  ptEl('ptcTog').onclick = () => { PTC.open = !PTC.open; if (PTC.open) PTC.unread = 0; ptcDraw(); ptcPlace(); };
+  ptEl('ptcGo').onclick = () => { ptcSend(); ptEl('ptcIn').focus(); };
+  const inp = ptEl('ptcIn');
+  inp.addEventListener('input', ptcCount);
+  for (const ev of ['keydown', 'keyup', 'keypress']) inp.addEventListener(ev, e => { e.stopPropagation(); if (ev === 'keydown') { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ptcSend(); } else if (e.key === 'Escape') inp.blur(); } });
+  addEventListener('resize', ptcPlace);
+  ptcDraw();
+})();
+
 window.__arena = { modeLineup, modeDay, modeOpen, modeDayTick, get modeChoice() { return modeChoice; }, sqList, sqState, sqTake, sqOpen, swList, swState, PASS, GAME_VER, passXp, passAdd, passTake, renderPass, passLimited, modes: MODE_LIST, ACHS, achMatch, achScan, achSt, renderAch, questTab, setAchRates(r) { achRates = r; }, dqList, dqMatch, dqState, renderQuests, wqList, wqState, attSt, attTake, dealIds, cosPrice, TITLES, renderProfile, renderCos, rewardFx, matchMvp, endGame, goldUi, matchPay, masteryOf, levelOf, KARMA_ROAD, MASTERY, giveReward, COSMETICS, skinPrice, get COS() { return COS; }, get state() { return state; }, get score() { return score; }, get player() { return player; }, get fighters() { return fighters; }, step, MAPS, ROSTER, HEROES, useSkill, useUlt, render,
   setChar(id) { chosen = id; }, awStart() { awStart(player); }, awOf: () => player && ({ T: player.awT, G: player.awG }), setMap(i) { mapChoice = i; }, tileAt: (x, y) => tile(Math.floor(x / T), Math.floor(y / T)), auto(v) { AUTO = v; }, nearest, angTo, get NET() { return NET; }, get VIEW() { return VIEW; }, get PV() { return { sk: PV.sk, ult: PV.ult, dash: PV.dash }; }, get bullets() { return bullets; }, BALL, offline() { netReset(); startMatch(null); } };
 })();
@@ -1444,4 +1556,5 @@ window.__arena = { modeLineup, modeDay, modeOpen, modeDayTick, get modeChoice() 
 
 </body></html>
 </body></html>
+</body></html></body></html>
 </body></html>
