@@ -1,4 +1,4 @@
-/* made by tools/gen-tips.js from the game (2026-12-03). Do not edit by hand: change the game or tools/tips-text.js and run it again. */
+/* made by tools/gen-tips.js from the game (2026-12-06). Do not edit by hand: change the game or tools/tips-text.js and run it again. */
 const HERO_DATA = [
  {
   "id": "sword",
@@ -993,7 +993,7 @@ const HERO_DATA = [
   "hp": 10000,
   "melee": true,
   "range": 2,
-  "dmg": 350,
+  "dmg": 284,
   "cd": 1,
   "passive": {
    "name": "함락",
@@ -1001,7 +1001,7 @@ const HERO_DATA = [
   },
   "ult": {
    "name": "전군 출격",
-   "d": "작은 병사 10마리 소환 (근접 공격 200, 체력 300, 죽으면 터져서 주변 상대에게 200 피해)"
+   "d": "작은 병사 10마리 소환 (근접 공격 162, 체력 300, 죽으면 터져서 주변 상대에게 162 피해)"
   },
   "skills": [
    {
@@ -1018,7 +1018,7 @@ const HERO_DATA = [
    },
    {
     "name": "구르기",
-    "d": "다음 일반 공격의 돌진 길이 7배 (대신 기절 없음)"
+    "d": "다음 일반 공격의 돌진 길이 7배"
    },
    {
     "name": "튼튼한 성벽",
@@ -1029,14 +1029,14 @@ const HERO_DATA = [
  {
   "id": "bounty",
   "name": "현상금 사냥꾼",
-  "hp": 8400,
+  "hp": 9000,
   "melee": false,
   "range": 9,
-  "dmg": 90,
-  "cd": 0.3,
+  "dmg": 624,
+  "cd": 1.5,
   "passive": {
    "name": "현상금",
-   "d": "같은 상대를 일반 공격으로 3번 연속 맞히면 표식 · 표식이 있는 상대는 더 큰 피해를 받음 (마지막으로 맞힌 뒤 1.5초가 지나면 사라짐) · 표식이 있는 상대를 쓰러뜨리면 머리 위에 현상금이 하나씩 쌓임 · 현상금마다 공격 쿨타임 5% 감소, 공격력·체력·이동속도 증가, 스킬 쿨타임 감소 · 죽으면 현상금이 모두 사라짐"
+   "d": "같은 상대를 일반 공격으로 3번 연속 맞히면 표식 (마지막으로 맞힌 뒤 1.5초가 지나면 사라짐) · 표식이 있는 상대를 쓰러뜨리면 머리 위에 현상금이 하나씩 쌓임 · 현상금마다 공격력·체력·이동속도 증가 · 죽으면 현상금이 모두 사라짐"
   },
   "ult": {
    "name": "밧줄",
@@ -1045,7 +1045,7 @@ const HERO_DATA = [
   "skills": [
    {
     "name": "재장전",
-    "d": "남은 탄을 바로 6발로 채움 (재장전 중이면 바로 끝남)"
+    "d": "일반 공격 쿨타임을 바로 초기화"
    },
    {
     "name": "기억력",
@@ -1057,14 +1057,14 @@ const HERO_DATA = [
    },
    {
     "name": "마지막 한 발",
-    "d": "다음 일반 공격이 2배 크기의 탄 · 표식 추가 피해 2.5배 · 벽을 부수며 날아감"
+    "d": "다음 일반 공격이 2배 크기의 탄 · 표식이 있는 적에게 피해 2배 · 벽을 부수며 날아감"
    }
   ]
  },
  {
   "id": "nightknight",
   "name": "흑기사",
-  "hp": 9000,
+  "hp": 6000,
   "melee": true,
   "range": 1.9,
   "dmg": 340,
