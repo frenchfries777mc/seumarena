@@ -1,9 +1,9 @@
 /* ===== 부르트 (brute): added to the game 2026-12-02 (user, after the playable mockup).
    Every number marked TEMP is a placeholder; numbers the user gave: hp 10000 (game 5000), speed 0.6, shield 500 / 1.75 s,
    fort 2 s +10 % speed -10 % damage, guard 1.75 s + 50 % heal, soldiers 10 x (attack 200, hp 300, death blast 200), awakening 15 marks (duel 9). ===== */
-WEAPONS.brute = { id: 'brute', name: '몸통', kind: 'melee', dmg: 35, cd: 1, range: 70, desc: '짧게 돌진하는 몸통 박치기' };
-const BR = { dash: 1.6 * T, spd: 950, dmg: 35, stun: .5, kb: 420,      // TEMP: base dash length, dash speed, damage (350; user 2026-12-01: lower, faster), stun s, knockback
-  arrow: 15, archT: 2, wall: 50, wallT: 1.75, wallBoom: 30, guardT: 1.75, solN: 10, solHp: 30, solDmg: 20, solBoom: 20, solT: 12 };
+WEAPONS.brute = { id: 'brute', name: '몸통', kind: 'melee', dmg: 28.35, cd: 1, range: 70, desc: '짧게 돌진하는 몸통 박치기' };
+const BR = { dash: 1.6 * T, spd: 950, dmg: 28.35, stun: .5, kb: 420,      // TEMP: base dash length, dash speed, damage (350; user 2026-12-01: lower, faster), stun s, knockback
+  arrow: 12.15, archT: 2, wall: 50, wallT: 1.75, wallBoom: 24.3, guardT: 1.75, solN: 10, solHp: 30, solDmg: 16.2, solBoom: 16.2, solT: 12 };
 const brMark = (f, e, n) => {      // passive marks; 3 on one enemy -> clear them, reset basic cooldown, next dash x7, heal 15 %
   if (!e || e.minion || e.dead) return;
   const m = e.st.brMk && e.st.brMk.by === f ? e.st.brMk : (e.st.brMk = { by: f, n: 0 });
@@ -18,10 +18,10 @@ hero('brute', { p: ['함락', '일반 공격이 맞으면 상대에게 표식 ·
     f.st.brRoll = 0; f.st.brBig = 0;
     const d = BR.dash * k; f.swing = .22; f.st.brDash = time;
     if (aw && f.st.brFort > time) f.lastFire = -9;      // 각성 튼튼한 성벽: attacking does not count as attacking (regen keeps going)
-    lunge(f, ang, d, d / BR.spd, { skill: 0, trail: g => { const dd = g.dash; if (dd && blockedAt(g.x + dd.dx * 24, g.y + dd.dy * 24)) dd.t = 0; }, onHit: e => { damage(e, BR.dmg, f, { basic: 1 }); if (!roll) buff(e, 'stun', BR.stun); knock(e, f.x, f.y, BR.kb); brMark(f, e); return 'stop'; } });
+    lunge(f, ang, d, d / BR.spd, { skill: 0, trail: g => { const dd = g.dash; if (dd && blockedAt(g.x + dd.dx * 24, g.y + dd.dy * 24)) dd.t = 0; }, onHit: e => { damage(e, BR.dmg, f, { basic: 1 }); knock(e, f.x, f.y, BR.kb); brMark(f, e); return 'stop'; } });
     return true;
   },
-  ult: ['전군 출격', '작은 병사 10마리 소환 (근접 공격 200, 체력 300, 죽으면 터져서 주변 상대에게 200 피해)', [0, 3 * T], f => {
+  ult: ['전군 출격', '작은 병사 10마리 소환 (근접 공격 162, 체력 300, 죽으면 터져서 주변 상대에게 162 피해)', [0, 3 * T], f => {
     const aw = f.awT > 0;
     for (let i = 0; i < BR.solN; i++) {
       const a = i / BR.solN * 6.283, x = f.x + Math.cos(a) * 60, y = f.y + Math.sin(a) * 40;
@@ -31,7 +31,7 @@ hero('brute', { p: ['함락', '일반 공격이 맞으면 상대에게 표식 ·
           const e = nearest(m, 9 * T, null, 0); if (!e) return; m.aim = angTo(m, e);
           const d = Math.hypot(e.x - m.x, e.y - m.y);
           if (d > 34) { const s = 210 * dt, nx = m.x + Math.cos(m.aim) * s, ny = m.y + Math.sin(m.aim) * s; if (!blockedAt(nx, ny)) { m.x = nx; m.y = ny; } m.bob = (m.bob || 0) + dt * 12; }
-          m.cd -= dt; if (m.cd > 0 || d > 40) return; m.cd = 1; m.sw = time; damage(e, BR.solDmg, m);
+          if (d > 40) { m.wu = 0; return; } m.wu = (m.wu || 0) + dt; if (m.wu < .75) return; m.wu = 0; m.sw = time; damage(e, BR.solDmg, m);      // user 2026-12-05: hit 0.75 s after an enemy comes in reach, no fixed cooldown
         } });
     }
   }],
@@ -50,7 +50,7 @@ hero('brute', { p: ['함락', '일반 공격이 맞으면 상대에게 표식 ·
       f.onShieldBreak = f.awT > 0 ? g => boom(g, g.x, g.y, 110, BR.wallBoom, { kb: 400, col: '#7cc4ff' }) : null;
       later(BR.wallT, () => { f.shield = 0; f.onShieldBreak = null; f.st.brWall = 0; }, f);
     }],
-    [4, '구르기', 'buff', '다음 일반 공격의 돌진 길이 7배 (대신 기절 없음)', [0, 2 * T], f => { f.st.brRoll = 1; say(f, '구르기 준비', '#cfd6e2'); }],
+    [4, '구르기', 'buff', '다음 일반 공격의 돌진 길이 7배', [0, 2 * T], f => { f.st.brRoll = 1; say(f, '구르기 준비', '#cfd6e2'); }],
     [5, '튼튼한 성벽', 'buff', '2초 동안 이동속도 10% 증가, 받는 피해 10% 감소', [0, 2 * T], f => { buff(f, 'haste', 2, 1.1); buff(f, 'dr', 2, .9); f.st.brFort = time + 2; }]
   ],
   onHurt(f, d) { if (f.awT > 0 && f.st.brGuard > time && d >= f.hp) return Math.max(.01, f.hp - 1); }      // 각성 수호: the damage taken for allies cannot kill him
