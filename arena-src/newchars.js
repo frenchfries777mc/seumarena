@@ -141,7 +141,7 @@ hero('nightknight', { p: ['밤사냥', '일반 공격이 맞을 때마다 대쉬
 });
 HEROES.nightknight.name = '흑기사';
 { const td = tryDash; tryDash = function (f) { const sh = f.h && f.h.id === 'nightknight' && f.st && f.st.bkShort; const r = td.apply(this, arguments); if (r && sh) { f.st.bkShort = 0; if (f.dash) f.dash.v /= 1.75; } return r; }; }      // a dash refilled by a hit goes 1.75x shorter (user 2026-12-03)
-HEROES.nightknight.hp = 600 * STAT_X;      // = 3000 in game (user 2026-12-05)
+HEROES.nightknight.hp = 360 * STAT_X;      // = 1800 in game (user 2026-12-07)
 ACTIVE_HEROES.push('nightknight');
 AW_COND.nightknight = { kind: 'bkhit', need: 30 };
 AW_BOOST.nightknight = {};
