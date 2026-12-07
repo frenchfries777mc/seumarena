@@ -9894,7 +9894,8 @@ function chefServe(f, ang, dist) {
       const take = e.hp * CHEF.serveTake, done = damage(e, take, f, { px: 1, raw: 1, src: '3스킬: 서빙' });      // the real number shows (not "80 %")
       buff(e, 'slow', CHEF.serveSlowT, .85);
       const back = done - CHEF.serveBack;
-      if (back > 0) later(2, () => { if (!e.dead) heal(e, back / STAT_X); }, f);      // heal() shows the real number healed
+      if (back > 0) later(2, () => { if (!e.dead) heal(e, back / STAT_X, { refund: 1 }); });      // refund: gives back what 서빙 took, so the giant's heal cap (거인 사냥) does not apply (user 2026-12-07: the giant got almost nothing back)
+           // heal() shows the real number healed · no owner: the heal-back must come even if the chef dies in those 2 s (user 2026-12-07)
     }
   } });
 }
@@ -16850,7 +16851,7 @@ function giantStep(dt) {
 /* heals on the giant: at most what a normal-size fighter would heal (a heal worked out from max health would be x GI_X.hp): a budget of 12 % of the
    normal-size health per second, refilled each second */
 { const h0 = heal; heal = function (f, n) {
-    if (f && f.giant && curMode === 'giant' && n > 0) { const base = f.mhp / GI_X.hp; if (!(f.giHT > time - 1)) { f.giHT = time; f.giHB = base * .12; } n = Math.min(n, f.giHB / STAT_X); if (n <= 0) return; f.giHB -= n * STAT_X; }
+    if (f && f.giant && curMode === 'giant' && n > 0 && !(arguments[2] && arguments[2].refund)) { const base = f.mhp / GI_X.hp; if (!(f.giHT > time - 1)) { f.giHT = time; f.giHB = base * .12; } n = Math.min(n, f.giHB / STAT_X); if (n <= 0) return; f.giHB -= n * STAT_X; }
     return h0.apply(this, [f, n].concat([].slice.call(arguments, 2)));
   }; }
 /* hunters: a death takes one shared life and they come back as usual; with no life left they stay down. The giant never comes back (its death ends the match) */
