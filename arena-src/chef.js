@@ -56,7 +56,8 @@ function chefServe(f, ang, dist) {
       const take = e.hp * CHEF.serveTake, done = damage(e, take, f, { px: 1, raw: 1, src: '3스킬: 서빙' });      // the real number shows (not "80 %")
       buff(e, 'slow', CHEF.serveSlowT, .85);
       const back = done - CHEF.serveBack;
-      if (back > 0) later(2, () => { if (!e.dead) heal(e, back / STAT_X); }, f);      // heal() shows the real number healed
+      if (back > 0) later(2, () => { if (!e.dead) heal(e, back / STAT_X, { refund: 1 }); });      // refund: gives back what 서빙 took, so the giant's heal cap (거인 사냥) does not apply (user 2026-12-07: the giant got almost nothing back)
+           // heal() shows the real number healed · no owner: the heal-back must come even if the chef dies in those 2 s (user 2026-12-07)
     }
   } });
 }
