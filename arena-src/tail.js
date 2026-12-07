@@ -1226,7 +1226,7 @@ function giantStep(dt) {
 /* heals on the giant: at most what a normal-size fighter would heal (a heal worked out from max health would be x GI_X.hp): a budget of 12 % of the
    normal-size health per second, refilled each second */
 { const h0 = heal; heal = function (f, n) {
-    if (f && f.giant && curMode === 'giant' && n > 0) { const base = f.mhp / GI_X.hp; if (!(f.giHT > time - 1)) { f.giHT = time; f.giHB = base * .12; } n = Math.min(n, f.giHB / STAT_X); if (n <= 0) return; f.giHB -= n * STAT_X; }
+    if (f && f.giant && curMode === 'giant' && n > 0 && !(arguments[2] && arguments[2].refund)) { const base = f.mhp / GI_X.hp; if (!(f.giHT > time - 1)) { f.giHT = time; f.giHB = base * .12; } n = Math.min(n, f.giHB / STAT_X); if (n <= 0) return; f.giHB -= n * STAT_X; }
     return h0.apply(this, [f, n].concat([].slice.call(arguments, 2)));
   }; }
 /* hunters: a death takes one shared life and they come back as usual; with no life left they stay down. The giant never comes back (its death ends the match) */
