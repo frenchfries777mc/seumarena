@@ -34,7 +34,7 @@ const awHalf = (f, half) => f.awT > 0 ? ((awBoost(f) || {}).half || half) : half
 const awAtkCd = f => f.awT > 0 ? ((awBoost(f) || {}).atkCd || 1) : 1;      // basic attack cooldown factor while awakened (1 = unchanged)
 /* 마술사: DECIDED with the user 2026-11-24 (which change goes where). EVERY NUMBER IN THIS BLOCK IS A TEMP PLACEHOLDER (user gave none except 20 cards, 5 cards, cooldown -20%, 3-card fan x 5 volleys). */
 function awPetals(f, x, y, R) {      // 궁극기: the petals stay where the rose burst (TEMP: 4 s, slow 25 %, 3 per half second)
-  zone({ x, y, r: R, t: 4, col: '#ff9ad0', op: .22, by: f, acc: 0, fn: (z, dt) => { z.acc += dt; const tk = z.acc >= .5; if (tk) z.acc -= .5;
+  zone({ x, y, r: R, t: 4, col: '#ff9ad0', op: .22, kind: 'gpetal', by: f, acc: 0, fn: (z, dt) => { z.acc += dt; const tk = z.acc >= .5; if (tk) z.acc -= .5;
     for (const e of foes(f)) if (Math.hypot(e.x - z.x, e.y - z.y) < z.r) { buff(e, 'slow', .4, .75); if (tk) damage(e, 3, f, { quiet: 1, el: 1, src: '각성: 장미 폭죽' }); } } });
 }
 AW_BOOST.magiccard = {
@@ -94,7 +94,7 @@ function awMiniBlasts(f, x0, y0) {      // 폭발 화살: 6 small blast arrows f
     end: () => { for (const l of L) boom(f, l.x1, l.y1, 45, 6, { col: '#ffb020', kb: 160 }); } });
 }
 function awFire(f, x, y, r, t, d) {      // a fire stays where the arrow hit (TEMP: radius 55, 3 s, 4 damage per half second); 복서 훅 돌진 uses it for its flame trail
-  zone({ x, y, r: r || 55, t: t || 3, col: '#ff7a1a', op: .22, by: f, acc: 0, fn: (z, dt) => { z.acc += dt; if (z.acc < .5) return; z.acc -= .5;
+  zone({ x, y, r: r || 55, t: t || 3, col: '#ff7a1a', op: .22, kind: 'fire', by: f, acc: 0, fn: (z, dt) => { z.acc += dt; if (z.acc < .5) return; z.acc -= .5;
     for (const e of foes(f)) if (Math.hypot(e.x - z.x, e.y - z.y) < z.r + 10) damage(e, d || 4, f, { quiet: 1, el: 1, src: '각성: 불길' }); } });
 }
 AW_BOOST.bow = {
@@ -191,7 +191,7 @@ AW_BOOST.shuriken = {
   run(f, i, def) {
     if (def.n === 1) {      // 그림자 이동 A: a shadow stays where it was and explodes after 1 s (TEMP: radius 100, damage 30)
       const x0 = f.x, y0 = f.y; def.f(f, f.aim, i); fx('blink', x0, y0 + BODY, { color: '#7a5cff', gy: y0 + 16 });
-      zone({ x: x0, y: y0, r: 38, t: 1, col: '#5a3cc8', op: .35, by: f, fn: z => { addPart({ x: z.x + rnd(-22, 22), y: z.y + rnd(-50, 0), vx: 0, vy: rnd(-60, -120), life: .5, max: .5, color: '#b9a6ff', r: rnd(2, 4) }); },
+      zone({ x: x0, y: y0, r: 38, t: 1, col: '#5a3cc8', op: .35, kind: 'gshadow', by: f, fn: z => { addPart({ x: z.x + rnd(-22, 22), y: z.y + rnd(-50, 0), vx: 0, vy: rnd(-60, -120), life: .5, max: .5, color: '#b9a6ff', r: rnd(2, 4) }); },
         end: z => { withSrc('각성: 그림자 폭발', () => boom(f, z.x, z.y, 100, 30, { col: '#b9a6ff', kb: 300 })); } });
       return true;
     }
@@ -201,7 +201,7 @@ AW_BOOST.shuriken = {
   },
   sk(f, i, ang, def) {
     if (def.n !== 5) return;      // 담장 넘기 B: shadow smoke stays along the way (TEMP: radius 60, 2 s, every .25 s for 4 s); allies inside hide (not right after attacking)
-    seq(f, 16, .25, () => zone({ x: f.x, y: f.y, r: 60, t: 2, col: '#4b3a7a', op: .3, by: f, fn: z => { for (const a of allies(f)) if (inZone(z, a) && time - (a.lastFire || -9) > 1) buff(a, 'stealth', .4); } }));
+    seq(f, 16, .25, () => zone({ x: f.x, y: f.y, r: 60, t: 2, col: '#4b3a7a', op: .3, kind: 'gsmoke', by: f, fn: z => { for (const a of allies(f)) if (inZone(z, a) && time - (a.lastFire || -9) > 1) buff(a, 'stealth', .4); } }));
   }
 };
 /* 기사: DECIDED with the user 2026-11-24. Given: condition (천검 hits 2 enemies in total), basic = a full circle with a 360-degree swing, 강타 = A (bigger landing, the ground cracks and a shockwave runs ahead), 칼 회전 = B (4 sword waves fly out in all
@@ -241,7 +241,7 @@ AW_BOOST.tionis = {
     }
     if (def.n === 4) {      // 무대 조명 B: the light follows the aim point (TEMP: 280 px/s)
       const p = aimPt(f, 7 * T);
-      zone({ by: f, x: p.x, y: p.y, r: 110, t: 3, col: '#ffe9a8', op: .3, fn: (z, dt) => { const q = aimPt(f, 7 * T), dx = q.x - z.x, dy = q.y - z.y, d = Math.hypot(dx, dy) || 1, st = Math.min(d, 280 * dt); z.x += dx / d * st; z.y += dy / d * st;
+      zone({ by: f, x: p.x, y: p.y, r: 110, t: 3, col: '#ffe9a8', op: .3, kind: 'glight', fn: (z, dt) => { const q = aimPt(f, 7 * T), dx = q.x - z.x, dy = q.y - z.y, d = Math.hypot(dx, dy) || 1, st = Math.min(d, 280 * dt); z.x += dx / d * st; z.y += dy / d * st;
         for (const e of foes(f)) if (!e.minion && inZone(z, e)) { buff(e, 'expose', .2); buff(e, 'reveal', .2); unbuff(e, 'stealth'); } } });
       return true;
     }
@@ -417,7 +417,7 @@ AW_BOOST.bazooka = {
 /* 정원사: DECIDED with the user 2026-11-24. Condition 6 hits while standing in a planted bush; basic A = 3 seeds in a fan, 3 sprouts; 덤불 심기 = 3x3; 가시 넝쿨 B = 3 fanned lines; 해바라기 = 3 sunflowers;
    씨앗 폭탄 B = star seeds in 8 directions; 꽃잎 바람 A = petal whirlwind pulls enemies in, then pushes and hurts those in range; 궁극기 A = radius 6 tiles, enemies inside the bush stay rooted. NUMBERS NOT GIVEN BY THE USER ARE TEMP. */
 function awForestRoot(f, x, y, R) {      // the forest burst: for its 7 s, enemies standing in the new bush are rooted again and again (.3 s each .2 s)
-  zone({ by: f, x, y, r: R, t: 7, col: '#4caf3a', op: 0, fn: (z, dt) => { z.acc += dt; if (z.acc < .2) return; z.acc -= .2; for (const e of foes(f)) if (!e.minion && Math.hypot(e.x - z.x, e.y - z.y) < z.r && plantAt(e.x, e.y)) buff(e, 'root', .3); } });
+  zone({ by: f, x, y, r: R, t: 7, col: '#4caf3a', op: 0, kind: 'groot', fn: (z, dt) => { z.acc += dt; if (z.acc < .2) return; z.acc -= .2; for (const e of foes(f)) if (!e.minion && Math.hypot(e.x - z.x, e.y - z.y) < z.r && plantAt(e.x, e.y)) buff(e, 'root', .3); } });
 }
 function awVine(f, a, S) {      // one thorn vine line (same numbers as the normal skill); S is shared by the 3 lines so nobody is hit twice at once
   for (let i = 0; i < 5; i++) {
@@ -473,7 +473,7 @@ AW_BOOST.gardener = {
     }
     if (def.n === 5) {      // 꽃잎 바람 A: a whirlwind 2 tiles ahead pulls enemies in for .8 s, then pushes them out and hurts them (TEMP: radius 150, damage 20, knockback 700)
       f.swing = .22; const cx = f.x + Math.cos(f.aim) * 2 * T, cy = f.y + Math.sin(f.aim) * 2 * T, R = 150;
-      zone({ by: f, x: cx, y: cy, r: R, t: .8, col: '#ff9ecb', op: 0, fn: (z, dt) => {
+      zone({ by: f, x: cx, y: cy, r: R, t: .8, col: '#ff9ecb', op: 0, kind: 'gwind', fn: (z, dt) => {
         for (const e of foes(f)) if (!e.minion && Math.hypot(e.x - z.x, e.y - z.y) < z.r + 10) knock(e, z.x, z.y, -900 * dt);
         for (let k = 0; k < 3; k++) { const a = time * 7 + k * 2.1, d = rnd(30, R); addPart({ x: z.x + Math.cos(a) * d, y: z.y + Math.sin(a) * d * .7, vx: -Math.sin(a) * 140, vy: Math.cos(a) * 100, life: .4, max: .4, color: k % 2 ? '#ff9ecb' : '#bff0a8', r: rnd(3, 5) }); }
       } });
