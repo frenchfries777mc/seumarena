@@ -1,4 +1,4 @@
-/* made by tools/gen-tips.js from the game (2026-12-06). Do not edit by hand: change the game or tools/tips-text.js and run it again. */
+/* made by tools/gen-tips.js from the game (2026-12-07). Do not edit by hand: change the game or tools/tips-text.js and run it again. */
 const HERO_DATA = [
  {
   "id": "sword",
@@ -1064,7 +1064,7 @@ const HERO_DATA = [
  {
   "id": "nightknight",
   "name": "흑기사",
-  "hp": 6000,
+  "hp": 3600,
   "melee": true,
   "range": 1.9,
   "dmg": 340,
