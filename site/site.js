@@ -59,6 +59,7 @@ function playLinks() {
   const sel = $('#verSel'), go = $('#verGo');
   if (sel) { sel.textContent = ''; VERSIONS.forEach((v, i) => { const o = document.createElement('option'); o.value = v.v; o.textContent = 'v' + v.v + ' · ' + v.date + (i ? '' : ' · 최신'); sel.append(o); }); }
   if (go) go.remove();
+  const now = $('#verNow'); if (now) now.textContent = 'v' + VERSIONS[0].v;      // hero 'latest' follows the version list
   /* picked version: a card shaped like the latest-version card, under the picker (user 2026-12-08) */
   if (sel) { const bar = sel.closest('.vBar'), card = document.createElement('div'); card.className = 'vLatest vPk'; card.hidden = true; bar.after(card);
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
