@@ -22,6 +22,9 @@ const NUM = re => { const m = G.match(re); return m ? +m[1] : null; }, SXV = NUM
         skills: h.skills.map(s => ({ name: nm(s), d: s.d })) }; });
   }, [SXV, TV]);
   await b.close();
+  { // hp as shown in a match: x HP_SCALE x BAL_HP (2026-12-08, the site showed the unscaled number)
+    const HPS = NUM(/const HP_SCALE = ([\d.]+)/) || 1, bm = G.match(/const BAL_HP = (\{[^}]*\})/), BAL = bm ? Function('return ' + bm[1])() : {};
+    for (const h of data) h.hp = Math.round(h.hp * HPS * (BAL[h.id] || 1)); }
   const warn = [];
   for (const h of data) {
     const t = TEXT[h.id]; if (!t) { warn.push(h.id + ': 공략 글 없음'); continue; }
