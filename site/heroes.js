@@ -1,9 +1,9 @@
-/* made by tools/gen-tips.js from the game (2026-12-07). Do not edit by hand: change the game or tools/tips-text.js and run it again. */
+/* made by tools/gen-tips.js from the game (2026-12-08). Do not edit by hand: change the game or tools/tips-text.js and run it again. */
 const HERO_DATA = [
  {
   "id": "sword",
   "name": "기사",
-  "hp": 5800,
+  "hp": 3326,
   "melee": true,
   "range": 1.7,
   "dmg": 384,
@@ -54,7 +54,7 @@ const HERO_DATA = [
  {
   "id": "wizard",
   "name": "마법사",
-  "hp": 6400,
+  "hp": 3200,
   "melee": false,
   "range": 9.5,
   "dmg": 175,
@@ -105,7 +105,7 @@ const HERO_DATA = [
  {
   "id": "magiccard",
   "name": "마술사",
-  "hp": 6100,
+  "hp": 3221,
   "melee": false,
   "range": 7.7,
   "dmg": 360,
@@ -156,7 +156,7 @@ const HERO_DATA = [
  {
   "id": "bow",
   "name": "궁수",
-  "hp": 6900,
+  "hp": 3702,
   "melee": false,
   "range": 10.3,
   "dmg": 438,
@@ -207,7 +207,7 @@ const HERO_DATA = [
  {
   "id": "shade",
   "name": "네온",
-  "hp": 4900,
+  "hp": 2715,
   "melee": true,
   "range": 2.2,
   "dmg": 425,
@@ -258,7 +258,7 @@ const HERO_DATA = [
  {
   "id": "tionis",
   "name": "티오니스",
-  "hp": 8300,
+  "hp": 5163,
   "melee": false,
   "range": 6,
   "dmg": 260,
@@ -309,7 +309,7 @@ const HERO_DATA = [
  {
   "id": "harald",
   "name": "바이킹",
-  "hp": 5000,
+  "hp": 2968,
   "melee": true,
   "range": 2,
   "dmg": 694,
@@ -360,7 +360,7 @@ const HERO_DATA = [
  {
   "id": "pistol",
   "name": "제임스",
-  "hp": 7200,
+  "hp": 4795,
   "melee": false,
   "range": 8.9,
   "dmg": 238,
@@ -411,7 +411,7 @@ const HERO_DATA = [
  {
   "id": "rifle",
   "name": "군인",
-  "hp": 6000,
+  "hp": 3000,
   "melee": false,
   "range": 9.4,
   "dmg": 257,
@@ -462,7 +462,7 @@ const HERO_DATA = [
  {
   "id": "smg",
   "name": "특수요원",
-  "hp": 7600,
+  "hp": 3800,
   "melee": false,
   "range": 8.4,
   "dmg": 660,
@@ -513,7 +513,7 @@ const HERO_DATA = [
  {
   "id": "shuriken",
   "name": "닌자",
-  "hp": 7800,
+  "hp": 4021,
   "melee": false,
   "range": 9.8,
   "dmg": 224,
@@ -564,7 +564,7 @@ const HERO_DATA = [
  {
   "id": "grenade",
   "name": "폭발광",
-  "hp": 5400,
+  "hp": 2700,
   "melee": false,
   "range": 5.6,
   "dmg": 306,
@@ -615,7 +615,7 @@ const HERO_DATA = [
  {
   "id": "shotgun",
   "name": "보안관",
-  "hp": 6000,
+  "hp": 3000,
   "melee": false,
   "range": 5.5,
   "dmg": 600,
@@ -666,7 +666,7 @@ const HERO_DATA = [
  {
   "id": "portalgun",
   "name": "차원여행자",
-  "hp": 7700,
+  "hp": 4008,
   "melee": false,
   "range": 9,
   "dmg": 248,
@@ -717,7 +717,7 @@ const HERO_DATA = [
  {
   "id": "gloves",
   "name": "복서",
-  "hp": 9500,
+  "hp": 5738,
   "melee": true,
   "range": 1.2,
   "dmg": 213,
@@ -756,7 +756,7 @@ const HERO_DATA = [
  {
   "id": "samurai",
   "name": "사무라이",
-  "hp": 7200,
+  "hp": 4442,
   "melee": true,
   "range": 1.6,
   "dmg": 360,
@@ -791,7 +791,7 @@ const HERO_DATA = [
  {
   "id": "bazooka",
   "name": "중화기병",
-  "hp": 7000,
+  "hp": 3500,
   "melee": false,
   "range": 7,
   "dmg": 420,
@@ -826,7 +826,7 @@ const HERO_DATA = [
  {
   "id": "gardener",
   "name": "정원사",
-  "hp": 5400,
+  "hp": 2970,
   "melee": false,
   "range": 6,
   "dmg": 288,
@@ -877,7 +877,7 @@ const HERO_DATA = [
  {
   "id": "chef",
   "name": "셰프",
-  "hp": 6600,
+  "hp": 3861,
   "melee": false,
   "range": 8,
   "dmg": 240,
@@ -912,7 +912,7 @@ const HERO_DATA = [
  {
   "id": "herbal",
   "name": "약초꾼",
-  "hp": 5000,
+  "hp": 2500,
   "melee": false,
   "range": 6,
   "dmg": 126,
@@ -951,7 +951,7 @@ const HERO_DATA = [
  {
   "id": "shieldman",
   "name": "방패병",
-  "hp": 7800,
+  "hp": 3900,
   "melee": true,
   "range": 1.6,
   "dmg": 420,
@@ -990,7 +990,7 @@ const HERO_DATA = [
  {
   "id": "brute",
   "name": "부르트",
-  "hp": 10000,
+  "hp": 5000,
   "melee": true,
   "range": 2,
   "dmg": 284,
@@ -1029,7 +1029,7 @@ const HERO_DATA = [
  {
   "id": "bounty",
   "name": "현상금 사냥꾼",
-  "hp": 9000,
+  "hp": 4500,
   "melee": false,
   "range": 9,
   "dmg": 624,
@@ -1064,7 +1064,7 @@ const HERO_DATA = [
  {
   "id": "nightknight",
   "name": "흑기사",
-  "hp": 3600,
+  "hp": 2400,
   "melee": true,
   "range": 1.9,
   "dmg": 340,

@@ -87,7 +87,7 @@ function netReset() {
   const shut = () => { for (const c of cs) try { c.close(); } catch (e) { quietErr(e); } if (pr) try { pr.destroy(); } catch (e) { quietErr(e); } };
   if (linger) setTimeout(shut, 600); else shut();      // give the last message time to leave before the connections go
   if (NET.hostConn) try { NET.hostConn.close(); } catch (e) { quietErr(e); }
-  Object.assign(NET, { role: null, peer: null, hostConn: null, members: [], phase: 'idle', rec: false, evs: [], room: -1, me: -1, waitEnd: 0, onRoomGone: null, heard: 0, ps: null, rtt: 0, tOff: null, jit: .02, delay: .1, tok: null, rc: null, gone: [], res: null, draft: null, rkDrop: null, ptRes: {} }); netBadge(false);
+  Object.assign(NET, { role: null, peer: null, hostConn: null, members: [], phase: 'idle', rec: false, evs: [], room: -1, me: -1, waitEnd: 0, onRoomGone: null, heard: 0, ps: null, rtt: 0, tOff: null, jit: .02, delay: .1, tok: null, rc: null, gone: [], res: null, draft: null, rkDrop: null, ptRes: {}, pvCode: '', pvN: 0 }); netBadge(false);
   netOut = null; netSq = 0; inHist = [];
 }
 const newPeer = id => new Peer(id, Object.assign({ debug: 0 }, PEER_SERVER, PEERJS_ICE_CONFIG));
@@ -191,7 +191,7 @@ function netProbeAll(tok) {
     if (netRanked()) { const p = netRankPick(R); if (p === -2) { finish(() => { closeAll(-1); netRetry(true); }); return true; } best = p; }      // ranked: the room whose player is close in points (or wait for one)
     if (best < 0) return false;
     joining = best; const r = R[best];
-    try { r.c.send(Object.assign({ t: 'hello', lite: NET_LITE ? 1 : 0, mode: NET.mode, hero: chosen, lo: loadoutOf(chosen), name: netName(), cos: myCos(chosen), line: myDuelLine(), uid: MYFR.uid || undefined, fr: MYFR.uid ? MYFR.fr.concat(typeof guildMates === 'function' ? guildMates() : []).slice(0, 560) : undefined }, typeof ptHello === 'function' ? ptHello() : null, netRanked() ? netRankHello() : null)); } catch (e) { r.s = 'busy'; joining = -1; return false; }
+    try { r.c.send(Object.assign({ ...(typeof pvHello === 'function' ? pvHello() : {}), t: 'hello', lite: NET_LITE ? 1 : 0, mode: NET.mode, hero: chosen, lo: loadoutOf(chosen), name: netName(), cos: myCos(chosen), line: myDuelLine(), uid: MYFR.uid || undefined, fr: MYFR.uid ? MYFR.fr.concat(typeof guildMates === 'function' ? guildMates() : []).slice(0, 560) : undefined }, typeof ptHello === 'function' ? ptHello() : null, netRanked() ? netRankHello() : null)); } catch (e) { r.s = 'busy'; joining = -1; return false; }
     r.jt = setTimeout(() => { if (alive() && joining === best) { r.s = 'busy'; joining = -1; decide(); } }, 4500);
     return true;
   };
@@ -209,7 +209,7 @@ function netProbeAll(tok) {
   status();
   R.forEach((r, k) => {
     let c; try { c = r.c = NET.peer.connect(roomId(k), { reliable: true }); } catch (e) { r.s = 'busy'; return; }
-    c.on('open', () => { if (r.s === 'pend' && alive()) try { c.send({ t: 'peek' }); } catch (e) { quietErr(e); } });
+    c.on('open', () => { if (r.s === 'pend' && alive()) try { c.send({ t: 'peek', pv: typeof pvHello === 'function' && pvHello().pv ? 1 : 0 }); } catch (e) { quietErr(e); } });
     c.on('data', m => {
       if (tok !== netToken || !m) return;
       if (NET.hostConn === c) return guestMsg(m);
@@ -276,11 +276,11 @@ function hostAccept(c, tok) {
     if (tok !== netToken || !m || typeof m !== 'object') return;
     if (m.t === 'peek') {      // a searching screen asks whether this room has a free seat; it is not a member yet
       if (DED && NET.phase === 'wait' && NET.members.length && hostN() + hostRes() < NET.max) { const now = performance.now(); if (NET.waitEnd - now < 2000) NET.waitEnd = now + 2000; }      // someone is looking right now: do not start under them
-      try { c.send(Object.assign({ t: 'info', ok: NET.phase === 'wait' && hostN() + hostRes() < NET.max, n: hostN() + hostRes(), max: NET.max, mode: NET.mode }, netRanked() ? netRankInfo() : null)); } catch (e) { quietErr(e); }
+      try { c.send(Object.assign({ t: 'info', ok: NET.phase === 'wait' && hostN() + hostRes() < NET.max && !NET.pvCode && !(m.pv && NET.members.length), n: hostN() + hostRes(), max: NET.max, mode: NET.mode }, netRanked() ? netRankInfo() : null)); } catch (e) { quietErr(e); }
     } else if (m.t === 'hello') {
       if (NET.members.some(x => x.conn === c)) return;
       const pt = ptCleanId(m.pt), pn = pt ? Math.max(1, Math.min(3, m.pn | 0)) : 1, held = pt && NET.ptRes && NET.ptRes[pt];      // a party member whose seat is kept / a party leader bringing pn people
-      if (NET.phase !== 'wait' || (held ? hostN() >= NET.max : hostN() + hostRes() + pn > NET.max) || m.mode !== NET.mode || typeof m.hero !== 'string' || !Object.prototype.hasOwnProperty.call(HEROES, m.hero)) { try { c.send({ t: 'busy' }); } catch (e) { quietErr(e); } setTimeout(() => { try { c.close(); } catch (e) { quietErr(e); } }, 500); return; }
+      if (NET.phase !== 'wait' || (NET.pvCode ? m.pv !== NET.pvCode : !!m.pv && NET.members.length > 0) || (held ? hostN() >= NET.max : hostN() + hostRes() + pn > NET.max) || m.mode !== NET.mode || typeof m.hero !== 'string' || !Object.prototype.hasOwnProperty.call(HEROES, m.hero)) { try { c.send({ t: 'busy' }); } catch (e) { quietErr(e); } setTimeout(() => { try { c.close(); } catch (e) { quietErr(e); } }, 500); return; }
       const mem = { conn: c, hero: m.hero, lo: Array.isArray(m.lo) ? m.lo : null, name: cleanName(m.name) || '게스트', cos: cleanCos(m.cos, m.hero), f: null, fi: -1, heard: performance.now(), inAt: 0, sq: 0, sqAt: 0, lite: !!m.lite, evq: [], mv: -1, line: Array.isArray(m.line) ? m.line.slice(0, DUEL_N).map(e => e && typeof e.hero === 'string' && Object.prototype.hasOwnProperty.call(HEROES, e.hero) ? { hero: e.hero, lo: Array.isArray(e.lo) ? e.lo.slice(0, 2) : null, cos: cleanCos(e.cos, e.hero) } : null).filter(Boolean) : null,
         uid: isUid(m.uid) ? m.uid : '', fr: Array.isArray(m.fr) ? m.fr.slice(0, 560).filter(isUid) : [], pt,
         tok: typeof m.tok === 'string' && m.tok.length < 4000 ? m.tok : '', rp: numIn(m.rp, 0, 1e6, 0), g: numIn(m.g, 0, 1e15, 0), grp: numIn(m.grp, -1, 1e6, -1), at: performance.now() };
@@ -288,10 +288,12 @@ function hostAccept(c, tok) {
       if (netRanked() && !mem.tok) { try { c.send({ t: 'busy' }); } catch (e) { quietErr(e); } setTimeout(() => { try { c.close(); } catch (e) { quietErr(e); } }, 500); return; }      // ranked: signed-in players only
       NET.members.push(mem); waitApply();
       { const now = performance.now(), g = Math.min(5, waitSec) * 1000; if (NET.waitEnd - now < g) NET.waitEnd = now + g; }
+      if (typeof m.pv === 'string' && /^[A-Z0-9]{5}$/.test(m.pv) && !NET.pvCode) { NET.pvCode = m.pv; NET.pvN = Math.max(1, Math.min(NET.max, m.pvn | 0)); NET.waitEnd = performance.now() + 40000; }      // 비공개 게임: the room is locked to its code
+      mem.pvt = NET.pvCode ? (m.pvt === 1 ? 1 : 0) : -1;
       if (pt && pn > 1 && !held) { (NET.ptRes || (NET.ptRes = {}))[pt] = { pn, at: performance.now() }; }      // the leader: keep the party's seats      // someone just arrived: leave time for the next one to find the room too
       mem.rtok = Math.random().toString(36).slice(2, 12); c.send({ t: 'welcome', room: NET.room, tok: mem.rtok });
       hostLobby();
-      if (hostN() >= NET.max) { if (NET.mode === 'rank') rankDraftStart(); else hostStart(); }
+      if (hostN() >= NET.max || (NET.pvCode && hostN() >= NET.pvN)) { if (NET.mode === 'rank') rankDraftStart(); else hostStart(); }
     } else if (m.t === 'rejoin') {      // a guest whose connection broke comes back to its own fighter
       const now = performance.now();
       const old = typeof m.tok === 'string' && NET.members.find(x => x.rtok === m.tok); if (old) hostDrop(old.conn, tok);      // the old link may still look open on this side
@@ -344,6 +346,7 @@ function hostStart() {
   NET.phase = 'play';
   const humans = (DED ? [] : [{ hero: chosen, lo: loadoutOf(chosen), local: true, cos: myCos(chosen), name: PROF.name, line: myDuelLine(), uid: MYFR.uid, fr: MYFR.fr }]).concat(NET.members.map(m => ({ hero: m.hero, lo: m.lo, remote: m, cos: m.cos, name: m.name, line: m.line, uid: m.uid, fr: m.fr, pt: m.pt })));
   try { const md = modeEntry(NET.mode), tm = md && friendTeams(humans, md.teams | 0, md.per | 0); if (tm) humans.forEach((h, i) => { h.tm = tm[i]; }); } catch (e) { quietErr(e); }
+  if (NET.pvCode && (modeEntry(NET.mode) || {}).teams === 2) humans.forEach(h => { if (h.remote && h.remote.pvt >= 0) h.tm = h.remote.pvt; });      // 비공개 게임: the teams picked in the room
   startMatchIn(NET.mode, humans);
   if (!NET.members.length) { const p = NET.peer; NET.peer = null; NET.role = null; NET.phase = 'idle'; try { p.destroy(); } catch (e) { quietErr(e); } return; }      // nobody came: the room closes, the match is offline
   NET.rec = true; NET.evs = []; snapAcc = 0;
@@ -422,7 +425,7 @@ function hostEnd() {
 function becomeGuest(c, k, m) {
   Object.assign(NET, { role: 'guest', hostConn: c, room: k, phase: 'joined', tok: m && typeof m.tok === 'string' ? m.tok : null, rc: null });
   roomUi('방에 들어왔어요', (k + 1) + '번 방 · 다른 사람을 기다리고 있어요');
-  if (typeof ptJoined === 'function') try { ptJoined(k); } catch (e) { quietErr(e); }      // a party leader calls the party in (party.js)
+  if (typeof ptJoined === 'function') try { ptJoined(k); } catch (e) { quietErr(e); } if (typeof pvJoined === 'function') try { pvJoined(k); } catch (e) { quietErr(e); }      // a party leader calls the party in (party.js)
 }
 function guestMsg(m) {
   NET.heard = performance.now();

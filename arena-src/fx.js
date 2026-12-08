@@ -1126,9 +1126,9 @@ function gzTrap(c, z, t) {      // 덫: open steel jaws with teeth, a bait plate
   c.restore(); gzTeamTag(c, z, x - 52 * s, y + 20 * s);
 }
 function gzMine(c, z, t) {      // 지뢰: flat green mine, bolts, blinking red light
-  const s = z.r / 40, x = z.x, y = z.y, b = Math.sin(t * 6 + z.x) > 0;
-  gzShadow(c, x, y + 10 * s * .75, 60 * s * .75, 18 * s * .75, .22);
-  c.save(); c.translate(x, y); c.scale(s * .75, s * .75);
+  const s = .65, x = z.x, y = z.y, b = Math.sin(t * 6 + z.x) > 0;
+  gzShadow(c, x, y + 10 * s * .45, 60 * s * .45, 18 * s * .45, .22);
+  c.save(); c.translate(x, y); c.scale(s * .45, s * .45);
   c.fillStyle = '#4d5a3c'; c.beginPath(); c.ellipse(0, 4, 54, 18, 0, 0, GZ_TAU); c.fill(); c.fillRect(-54, -4, 108, 8);
   c.fillStyle = '#64734d'; c.beginPath(); c.ellipse(0, -4, 54, 18, 0, 0, GZ_TAU); c.fill();
   c.fillStyle = '#768a5a'; c.beginPath(); c.ellipse(0, -6, 40, 12, 0, 0, GZ_TAU); c.fill();
@@ -1136,7 +1136,7 @@ function gzMine(c, z, t) {      // 지뢰: flat green mine, bolts, blinking red 
   c.fillStyle = '#3a3f46'; c.beginPath(); c.ellipse(0, -10, 14, 6, 0, 0, GZ_TAU); c.fill();
   c.fillStyle = b ? '#ff3b3b' : '#7a2020'; c.beginPath(); c.ellipse(0, -14, 8, 5, 0, 0, GZ_TAU); c.fill();
   if (b && !lowFx()) { const g = c.createRadialGradient(0, -14, 0, 0, -14, 40); g.addColorStop(0, 'rgba(255,60,60,.5)'); g.addColorStop(1, 'rgba(255,60,60,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, -14, 40, 0, GZ_TAU); c.fill(); }
-  c.restore(); gzTeamTag(c, z, x - 66 * s * .75, y + 34 * s * .75);
+  c.restore(); gzTeamTag(c, z, x - 66 * s * .45, y + 34 * s * .45);
 }
 function gzLight(c, z, t) {      // 무대 조명: a beam from above, a bright pool, little lamps going round, sparkles rising
   const R = z.r, ry = R * .85, x = z.x, y = z.y, H = R * 2.4, rnd = gzSeed(z);
