@@ -27,6 +27,10 @@ function nameColorFor(id) {       // (from Stickseum) the colour of a name tag
   if (id === 'name_rainbow') return 'hsl(' + ((performance.now() / 6) % 360) + ',95%,68%)';
   return COSMETICS[id].color;
 }
+function setNameCol(el, id, dflt) {      // DOM name tags: the rainbow tag keeps cycling (a colour set once stood still)
+  if (!el) return; el.classList.toggle('nmRainbow', id === 'name_rainbow'); el.style.color = id === 'name_rainbow' ? '' : (nameColorFor(id) || dflt || '');
+}
+(function () { try { const st = document.createElement('style'); st.textContent = '@keyframes nmRb{0%{color:hsl(0,95%,68%)}17%{color:hsl(60,95%,68%)}33%{color:hsl(120,95%,68%)}50%{color:hsl(180,95%,68%)}67%{color:hsl(240,95%,68%)}83%{color:hsl(300,95%,68%)}100%{color:hsl(360,95%,68%)}}.nmRainbow{animation:nmRb 2.16s linear infinite}'; document.head.appendChild(st); } catch (e) {} })();
 const PROF = { name: '', guest: true, uid: null, online: false };
 function guestName() {
   let n = null; try { n = localStorage.getItem('seumArenaGuest'); } catch (e) { quietErr(e); }
@@ -68,7 +72,7 @@ function loadAccount() {
 }
 function accountUi() {
   const n = document.getElementById('acctName'), b = document.getElementById('acctBtn'); if (!n) return;
-  n.textContent = PROF.name; n.style.color = nameColorFor(COS.name); goldUi();
+  n.textContent = PROF.name; setNameCol(n, COS.name); goldUi();
   { const t = document.getElementById('acctTitle'); if (t) { t.textContent = myTitle(); t.hidden = !t.textContent; } }
   b.hidden = false;
   b.disabled = false; b.title = ''; b.textContent = PROF.guest ? '로그인' : '프로필';      // a guest always gets a working login button, even while (or if) the account script has not loaded (user 2026-11-26)
@@ -456,7 +460,7 @@ function renderProfile() {
   const $i = id => document.getElementById(id), st = achSt(), l = levelOf(), h = favHero(), ms = masteryOf(h), tier = ['#9aa3b5', '#7fb4ff', '#c17bff', '#ffd34d'];
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }, num = v => typeof v === 'number' ? v.toLocaleString('en-US') : v;
   const stick = (cvs, id, sc, foot) => { const c = cvs.getContext('2d'), cos = myCos(id); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cvs.width, cvs.height); c.translate(cvs.width * .4, cvs.height - foot); c.scale(sc, sc); try { drawStick(c, id, bodyColor(cos, '#cfd3dc'), .3, 0, 0, 0, cos); } catch (e) { quietErr(e); } };
-  $i('profName').textContent = PROF.name; $i('profName').style.color = nameColorFor(COS.name) || '#ffb84d';
+  $i('profName').textContent = PROF.name; setNameCol($i('profName'), COS.name, '#ffb84d');
   { const t = $i('profTitle'), a = ACHS.find(x => x.id === COS.title); t.textContent = myTitle(); t.hidden = !myTitle(); if (a) t.style.setProperty('--tc', tier[a.t]); else if (String(COS.title).startsWith('mt:')) t.style.setProperty('--tc', '#ffd34d'); }
   $i('profLv').textContent = l.lv; $i('profRing').style.background = 'conic-gradient(#4aa6ff 0 ' + Math.round(l.into / l.need * 100) + '%,#2a3456 0)';
   { const e = $i('profHero'), i = el('i', '', ms.name); i.style.color = ms.col; e.textContent = '주력 · ' + HEROES[h].name + ' '; e.append(i); }
@@ -959,7 +963,7 @@ function renderCos() {
     const pv = document.createElement('div'); pv.className = 'cosPv';
     if (it.cat === 'emo') { pv.textContent = it.em; pv.setAttribute('data-noemo', ''); if (cosEquipped(id)) { const off = document.createElement('span'); off.className = 'cosOff'; off.textContent = '선택해제'; b.append(pv, off); } }
     else if (it.cat === 'kfx' || it.cat === 'pose') { const cv2 = document.createElement('canvas'); try { cosLive(cv2, id); } catch (e) { quietErr(e); } pv.append(cv2); }      // (the real effect / pose, moving)
-    else if (it.cat === 'name') { pv.textContent = 'Aa'; pv.style.color = nameColorFor(id); pv.style.fontWeight = '700'; }
+    else if (it.cat === 'name') { pv.textContent = 'Aa'; setNameCol(pv, id); pv.style.fontWeight = '700'; }
     else { const cv2 = document.createElement('canvas'); try { drawItemPreview(cv2, id, performance.now()); } catch (e) { quietErr(e); } pv.append(cv2); }
     const nm = document.createElement('span'); nm.textContent = (deal.includes(id) ? HEROES[it.char].name + ' · ' : '') + it.name;
     b.append(pv, nm);
