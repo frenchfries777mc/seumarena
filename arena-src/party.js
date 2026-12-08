@@ -175,6 +175,211 @@ function ptFollowMode() {
   const give0 = netGiveUp;
   netGiveUp = function (why) { if (ptLead() && PT.mem.length > 1) ptSendAll({ t: 'stop', pid: PT.id }); return give0.apply(this, arguments); };
 }
+/* ===== 비공개 게임 (user 2026-12-08, mockup approved as drawn): a room with a code. The host makes it, others join with the code or by a friend's invite
+   (one tap in the friend list sends it over the party inbox). Blue / red 3 seats each; tapping an empty seat moves you there. The host picks the mode and
+   presses start: the host takes an EMPTY server room and locks it with the code (net.js hello pv / pvn / pvt), then everyone else follows into it and
+   gets the team they sat in. Room talk: Supabase Realtime channel 'sa-pv-<code>' (test: BroadcastChannel when window.__ptFake is set).
+   Online only: inside the artifact the server is blocked, so start says so. ===== */
+const PV_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PV_LEN = 5, PV_SEATS = 3;
+let PVR = null, PVJ = null;      // PVR: the room on this screen { code, host, mode, mem:[{id,n,t}], ch, seen:{} }; PVJ: what the next 'hello' tells the server
+const pvHello = () => PVJ ? { pv: PVJ.code, pvn: PVJ.n, pvt: PVJ.t } : {};
+const pvMe = () => (typeof PTI === 'object' && PTI.me) || (pvMe.g || (pvMe.g = 'g' + Math.random().toString(36).slice(2, 10)));
+const pvName = () => (typeof PTI === 'object' && PTI.name) || (typeof PROF === 'object' && PROF.name) || '게스트';
+const pvEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const pvCode = () => { let s = ''; for (let i = 0; i < PV_LEN; i++) s += PV_ABC[Math.floor(Math.random() * PV_ABC.length)]; return s; };
+const pvCleanCode = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, PV_LEN);
+const pvNote = t => { try { if (typeof leaveNote === 'function') leaveNote(t, 2600); } catch (e) { quietErr(e); } };
+function pvChan(code, onMsg) {      // { send(msg), close() }
+  if (window.__ptFake) { const bc = new BroadcastChannel('pv-' + code); bc.onmessage = ({ data }) => onMsg(data); return { send: m => bc.postMessage(m), close: () => bc.close() }; }
+  const A = window.FFAuth, sb = A && A.client && A.client(); if (!sb || typeof sb.channel !== 'function') return null;
+  const c = sb.channel('sa-pv-' + code, { config: { broadcast: { self: false, ack: false } } }), q = []; let ready = false;
+  c.on('broadcast', { event: 'm' }, ({ payload }) => onMsg(payload));
+  c.subscribe(s => { if (s === 'SUBSCRIBED') { ready = true; for (const p of q.splice(0)) c.send({ type: 'broadcast', event: 'm', payload: p }); } });
+  return { send: m => { if (ready) c.send({ type: 'broadcast', event: 'm', payload: m }); else q.push(m); }, close: () => { try { sb.removeChannel(c); } catch (e) { quietErr(e); } } };
+}
+const pvSend = m => { if (PVR && PVR.ch) PVR.ch.send(Object.assign({ from: pvMe(), n: pvName(), code: PVR.code }, m)); };
+const pvSeatOk = (mem, t) => mem.filter(x => x.t === t).length < PV_SEATS;
+function pvShare() { if (PVR && PVR.host) { PVR.mode = modeSel; pvSend({ t: 'st', mem: PVR.mem, mode: PVR.mode, host: pvMe() }); } pvDraw(); }
+function pvIn(m) {
+  if (!PVR || !m || typeof m !== 'object' || m.code !== PVR.code || typeof m.from !== 'string' || m.from === pvMe()) return;
+  const nm = typeof m.n === 'string' ? m.n.slice(0, 24) : '게스트';
+  PVR.seen[m.from] = Date.now();
+  if (PVR.host) {
+    if (m.t === 'join') {
+      let x = PVR.mem.find(q => q.id === m.from);
+      if (!x) { const t = pvSeatOk(PVR.mem, 0) ? 0 : pvSeatOk(PVR.mem, 1) ? 1 : -1; if (t < 0) { pvSend({ t: 'full', to: m.from }); return; } x = { id: m.from, n: nm, t }; PVR.mem.push(x); pvNote(nm + '님이 들어왔어요.'); }
+      pvShare();
+    } else if (m.t === 'mv') { const x = PVR.mem.find(q => q.id === m.from), t = m.to === 1 ? 1 : 0; if (x && x.t !== t && pvSeatOk(PVR.mem, t)) { x.t = t; pvShare(); } }
+    else if (m.t === 'leave') { PVR.mem = PVR.mem.filter(q => q.id !== m.from); pvShare(); }
+    else if (m.t === 'hb' && !PVR.mem.some(q => q.id === m.from)) pvSend({ t: 'gone', to: m.from });
+  } else {
+    if (m.t === 'st' && Array.isArray(m.mem) && m.host === m.from) {
+      if (!m.mem.some(q => q && q.id === pvMe())) { if (PVR.in) { pvClose(); pvNote('방에서 나왔어요.'); } return; }
+      const first = !PVR.in; PVR.in = true; PVR.hostId = m.from; PVR.mem = m.mem.filter(q => q && typeof q.id === 'string').slice(0, PV_SEATS * 2).map(q => ({ id: q.id, n: String(q.n || '').slice(0, 24), t: q.t === 1 ? 1 : 0 }));
+      if (typeof m.mode === 'string' && m.mode !== modeSel && MODE_LIST.some(x => x.id === m.mode)) { modeSel = m.mode; try { mapByMode = {}; mapChoice = -1; modeApply(); savePrefs(); if (state === 'menu') setup(false); } catch (e) { quietErr(e); } }
+      PVR.mode = m.mode; if (first) pvOpen(true); else pvDraw();
+    } else if ((m.t === 'full' || m.t === 'gone') && m.to === pvMe()) { pvClose(); pvNote(m.t === 'full' ? '방이 가득 찼어요.' : '방에서 나왔어요.'); }
+    else if (m.t === 'bye' && m.from === PVR.hostId) { pvClose(); pvNote('방장이 나가서 방이 없어졌어요.'); }
+    else if (m.t === 'go' && m.from === PVR.hostId && Number.isInteger(m.k)) { const me = PVR.mem.find(q => q.id === pvMe()); PVJ = { code: PVR.code, n: PVR.mem.length, t: me ? me.t : 0 }; pvShow(false); PVR.back = true; ptFollow(m.k, String(m.mode || '')); }
+    else if (m.t === 'off' && m.from === PVR.hostId) pvNote('비공개 게임은 사이트(frenchfries777.com)에서만 시작할 수 있어요.');
+  }
+}
+function pvMake() {
+  pvClose(); const code = pvCode();
+  PVR = { code, host: true, in: true, mode: modeSel, mem: [{ id: pvMe(), n: pvName(), t: 0 }], seen: {} };
+  PVR.ch = pvChan(code, pvIn); if (!PVR.ch) { PVR = null; pvNote('온라인에 연결할 수 없어요.'); return; }
+  pvShare(); pvOpen(true);
+}
+function pvJoin(code) {
+  code = pvCleanCode(code); if (code.length !== PV_LEN) return;
+  pvClose(); PVR = { code, host: false, in: false, mode: modeSel, mem: [], seen: {} };
+  PVR.ch = pvChan(code, pvIn); if (!PVR.ch) { PVR = null; pvNote('온라인에 연결할 수 없어요.'); return; }
+  pvView('wait'); let n = 0;
+  const ask = () => { if (!PVR || PVR.code !== code || PVR.in) return; if (++n > 6) { pvClose(); pvView('code'); pvNote('그 코드의 방을 찾지 못했어요.'); return; } pvSend({ t: 'join' }); setTimeout(ask, 800); };
+  ask();
+}
+function pvClose() { if (!PVR) return; pvSend({ t: PVR.host ? 'bye' : 'leave' }); try { PVR.ch && PVR.ch.close(); } catch (e) { quietErr(e); } PVR = null; PVJ = null; pvShow(false); }
+function pvStart() {
+  if (!PVR || !PVR.host) return;
+  if (NET_OFFLINE) { pvSend({ t: 'off' }); pvNote('비공개 게임은 사이트(frenchfries777.com)에서만 시작할 수 있어요.'); return; }
+  const me = PVR.mem.find(q => q.id === pvMe());
+  PVJ = { code: PVR.code, n: PVR.mem.length, t: me ? me.t : 0 }; PVR.back = true; pvShow(false);
+  startOnline();
+}
+function pvJoined(k) {      // net.js becomeGuest: the host got its server room, so it calls the others in
+  if (PVR && PVR.host && PVJ) pvSend({ t: 'go', k, mode: NET.mode });
+  PVJ = null;
+}
+/* ---------- invites: through the party inbox (friends only) ---------- */
+const PVI = { sent: {}, got: null };
+function pvInvite(uid) { if (!PVR || !PTX.ok || !ptFriend(uid)) return; PVI.sent[uid] = Date.now() + 60000; PTX.send(uid, { t: 'pvinv', code: PVR.code }); pvDraw(); }
+{ const pi = ptIn; ptIn = function (m) {
+    const r = pi.apply(this, arguments);
+    try { if (m && m.t === 'pvinv' && isUid(m.from) && ptFriend(m.from) && typeof m.code === 'string' && pvCleanCode(m.code).length === PV_LEN && !(PVR && PVR.code === m.code)) { PVI.got = { from: m.from, n: (typeof m.n === 'string' && m.n.slice(0, 24)) || ptName(m.from), code: pvCleanCode(m.code), until: Date.now() + 60000 }; pvToast(); } } catch (e) { quietErr(e); }
+    return r;
+  }; }
+function pvToast() {
+  const t = ptEl('pvToast'); if (!t) return; const g = PVI.got;
+  if (!g || g.until < Date.now() || state === 'play') { t.hidden = true; if (g && g.until < Date.now()) PVI.got = null; return; }
+  const pct = Math.max(0, Math.min(100, (g.until - Date.now()) / 600));
+  const h = ptAvatar(g.from) + '<div class="ptTm"><div class="ptMsg"><b></b>님이 비공개 게임에 초대했어요</div><div class="ptBar"><i style="width:' + pct + '%"></i></div></div><button type="button" class="ptB g" data-pv="no">거절</button><button type="button" class="ptB" data-pv="yes">참가</button>';
+  t.innerHTML = h; t.querySelector('b').textContent = g.n; t.hidden = false;
+}
+/* ---------- screen (the mockup: entry / room / code; the room has the friend list on the right) ---------- */
+function pvShow(on) { const w = ptEl('pvWin'); if (w) w.hidden = !on; }
+function pvOpen(room) { pvView(room ? 'room' : 'entry'); pvShow(true); }
+let pvV = 'entry';
+function pvView(v) { pvV = v; pvDraw(true); pvShow(true); }
+const PV_HERO = c => '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="14" r="8" fill="' + c + '"/><rect x="17.5" y="20" width="5" height="12" rx="2.5" fill="' + c + '"/><path d="M20 31l-6 8M20 31l6 8M20 24l9-3" stroke="' + c + '" stroke-width="4" stroke-linecap="round"/></svg>';
+function pvDraw(force) {
+  const w = ptEl('pvWin'); if (!w) return; const box = w.querySelector('.pvIn');
+  let h = '';
+  if (pvV === 'entry') h = '<div class="pvCard pvE"><div class="pvHd"><div class="pvT">비공개 게임</div><button class="pvX" type="button" data-pv="x" aria-label="닫기">✕</button></div><div class="pvTwo"><button type="button" class="pvBig mk" data-pv="make"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3" fill="#3fe0c5"/><path d="M12 9v7M8.5 12.5h7" stroke="#0b2a25" stroke-width="2.6" stroke-linecap="round"/></svg>방 만들기</button><button type="button" class="pvBig cd" data-pv="code"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="3" fill="#b98cff"/><circle cx="7" cy="12" r="1.6" fill="#241550"/><circle cx="12" cy="12" r="1.6" fill="#241550"/><circle cx="17" cy="12" r="1.6" fill="#241550"/></svg>코드로 입장</button></div></div>';
+  else if (pvV === 'code' || pvV === 'wait') h = '<div class="pvCard pvC"><div class="pvHd"><div class="pvT">코드로 입장</div></div><label class="pvBoxes">' + Array.from({ length: PV_LEN }, (_, i) => '<span class="pvBx" data-i="' + i + '"></span>').join('') + '<input id="pvCodeIn" maxlength="' + PV_LEN + '" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="방 코드"' + (pvV === 'wait' ? ' disabled' : '') + '></label><div class="pvBtns"><button type="button" class="ptB g pvW" data-pv="back">취소</button><button type="button" class="ptB pvW2" data-pv="enter"' + (pvV === 'wait' ? ' disabled' : '') + '>' + (pvV === 'wait' ? '찾는 중' : '입장') + '</button></div></div>';
+  else if (PVR) {
+    const md = MODE_LIST.find(x => x.id === (PVR.mode || modeSel)), host = PVR.host;
+    h = '<div class="pvCard pvR"><div class="pvHd"><div class="pvT">비공개 게임</div><button type="button" class="pvMode" data-pv="mode"' + (host ? '' : ' disabled') + '>' + pvEsc(md ? md.name : '') + (md && md.size ? ' · ' + pvEsc(md.size) : '') + (host ? ' ▾' : '') + '</button></div>'
+      + '<div class="pvCodeRow"><span class="pvCl">방 코드</span><b class="pvCode">' + pvEsc(PVR.code) + '</b><button type="button" class="ptB pvCopy" data-pv="copy">복사</button></div><div class="pvTeams">';
+    for (const t of [0, 1]) {
+      h += '<div class="pvTeam"><span class="pvTag t' + t + '">' + (t ? '레드' : '블루') + '</span>';
+      const ms = PVR.mem.filter(q => q.t === t);
+      for (let i = 0; i < PV_SEATS; i++) { const q = ms[i]; const c = t ? '#ff5d5d' : '#4d9dff';
+        h += q ? '<div class="pvSlot" style="--c:' + c + '"><span class="pvAv">' + PV_HERO(c) + '</span><span class="pvNm">' + pvEsc(q.id === pvMe() ? pvName() : q.n) + '</span>' + (q.id === (host ? pvMe() : PVR.hostId) ? '<span class="pvCr">👑</span>' : '') + '</div>'
+          : '<button type="button" class="pvSlot e" data-pv="seat" data-t="' + t + '">+ ' + (PVR.mem.find(x => x.id === pvMe() && x.t !== t) ? '이동' : '초대') + '</button>'; }
+      h += '</div>';
+    }
+    h += '</div><div class="pvFoot"><button type="button" class="ptB r" data-pv="leave">방 나가기</button>' + (host ? '<button type="button" class="pvGo" data-pv="start"><span>▶ 게임 시작</span></button>' : '<span class="pvWaitT">방장이 시작하기를 기다리는 중</span>') + '</div></div>';
+    h += '<div class="pvCard pvF"><div class="pvT pvT2">친구 초대</div><div class="pvFl">';
+    if (!PTX.ok) h += '<div class="ptEmpty">로그인하면 친구를 초대할 수 있어요.</div>';
+    else if (!PTI.fr.length) h += '<div class="ptEmpty">아직 친구가 없어요.</div>';
+    else {
+      const now = Date.now(), rank = u => PVR.mem.some(q => q.id === u) ? 0 : PTI.on[u] ? (PTI.on[u].st === 'play' ? 2 : 1) : 3;
+      for (const u of PTI.fr.slice().sort((a, b) => rank(a) - rank(b))) { const r = rank(u), sent = PVI.sent[u] > now;
+        const st = r === 0 ? '<span class="on">방에 있어요</span>' : r === 1 ? '로비' : r === 2 ? '<span class="busy">경기 중</span>' : '오프라인';
+        const b = r === 0 ? '<span class="pvOk">✓</span>' : sent ? '<button type="button" class="ptB g" disabled>보냄 ' + Math.ceil((PVI.sent[u] - now) / 1000) + '</button>' : '<button type="button" class="ptB" data-pv="inv" data-u="' + u + '"' + (r === 1 ? '' : ' disabled') + '>초대</button>';
+        h += '<div class="ptFr' + (r === 3 ? ' off' : '') + '">' + ptAvatar(u) + '<div class="ptSt"><b>' + pvEsc(ptName(u)) + '</b><span>' + st + '</span></div>' + b + '</div>'; }
+    }
+    h += '</div></div>';
+  }
+  if (!force && box.dataset.h === h) return;
+  const ae = document.activeElement, keep = ae && ae.id === 'pvCodeIn' ? ae.value : null;
+  box.dataset.h = h; box.innerHTML = h; box.className = 'pvIn v-' + pvV;
+  const ci = ptEl('pvCodeIn');
+  if (ci) { if (keep != null) ci.value = keep; else if (pvV === 'wait' && PVR) ci.value = PVR.code; const fill = () => { const v = pvCleanCode(ci.value); if (ci.value !== v) ci.value = v; box.querySelectorAll('.pvBx').forEach((b, i) => { b.textContent = v[i] || ''; b.classList.toggle('on', i === v.length && pvV === 'code'); }); }; ci.oninput = fill; fill(); if (pvV === 'code') setTimeout(() => ci.focus(), 30);
+    ci.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) pvJoin(ci.value); else if (e.key === 'Escape') pvView('entry'); }; }
+}
+(function pvInit() {
+  if (DED) return;
+  const css = document.createElement('style');
+  css.textContent = `#pvWin{position:fixed;inset:0;z-index:71;background:rgba(5,4,14,.6);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 12px) max(12px,env(safe-area-inset-left,0px));color:#e8eaf0;font-family:'IBM Plex Sans KR',sans-serif}#pvWin[hidden]{display:none}
+.pvIn{display:flex;gap:18px;align-items:stretch;justify-content:center;width:100%;max-height:100%}
+.pvCard{background:#151a26;border-radius:20px;padding:26px 28px;display:flex;flex-direction:column;min-height:0}
+.pvHd{display:flex;align-items:center;justify-content:space-between;gap:12px}.pvT{font:400 30px 'Black Han Sans','IBM Plex Sans KR',sans-serif;color:#cffff5}.pvT2{font-size:24px;margin-bottom:8px}
+.pvX{border:0;background:none;color:#9aa3b5;font:700 22px sans-serif;width:44px;height:44px;cursor:pointer}
+.pvE{width:min(720px,100%)}.pvTwo{display:flex;gap:22px;margin-top:26px}
+.pvBig{flex:1;height:clamp(150px,36vh,300px);border:0;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;font:400 26px 'Black Han Sans','IBM Plex Sans KR',sans-serif;cursor:pointer}.pvBig svg{width:clamp(56px,10vh,92px);height:auto}.pvBig.mk{background:#12302c}.pvBig.cd{background:#241550}
+.pvC{width:min(620px,100%);align-items:stretch}.pvBoxes{position:relative;display:flex;gap:14px;justify-content:center;margin:34px 0}
+.pvBx{width:clamp(48px,9vw,72px);height:clamp(58px,11vw,88px);border-radius:12px;background:#0c0f17;display:grid;place-items:center;font:700 clamp(32px,6vw,52px) 'Rajdhani',sans-serif;color:#fff}.pvBx.on{background:#12302c;box-shadow:inset 0 -4px 0 #3fe0c5}
+#pvCodeIn{position:absolute;inset:0;opacity:0;width:100%;font-size:16px;text-transform:uppercase}
+.pvBtns{display:flex;gap:14px;justify-content:center}.pvW{width:160px;height:56px;font-size:17px}.pvW2{width:240px;height:56px;font-size:19px}
+.ptB:disabled{opacity:.5;cursor:default}
+.pvR{width:min(900px,62vw)}.pvF{width:min(420px,32vw)}
+.pvMode{border:0;border-radius:10px;background:#2a1a52;color:#d9b8ff;font:700 16px 'IBM Plex Sans KR',sans-serif;padding:8px 14px;cursor:pointer}.pvMode:disabled{cursor:default}
+.pvCodeRow{display:flex;align-items:center;gap:20px;margin-top:18px;background:#0c0f17;border-radius:16px;padding:12px 22px}.pvCl{color:#9aa3b5;font-weight:700}
+.pvCode{font:700 clamp(34px,5vw,58px) 'Rajdhani',sans-serif;letter-spacing:.22em;color:#ffd34d}.pvCopy{margin-left:auto;width:110px;height:48px;font-size:16px}
+.pvTeams{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;flex:1;min-height:0}.pvTeam{display:flex;flex-direction:column;gap:10px}
+.pvTag{align-self:flex-start;font-weight:700;font-size:14px;border-radius:8px;padding:3px 12px}.pvTag.t0{background:#14284d;color:#9fd0ff}.pvTag.t1{background:#3a1a24;color:#ffb0b0}
+.pvSlot{display:flex;align-items:center;gap:12px;height:clamp(54px,9vh,84px);border-radius:14px;padding:0 14px;background:#1c2232;box-shadow:inset 6px 0 0 var(--c);font:700 17px 'IBM Plex Sans KR',sans-serif;color:#fff}
+.pvSlot.e{background:none;box-shadow:none;border:3px dashed #2f3850;color:#5d6780;justify-content:center;cursor:pointer}
+.pvAv{width:44px;height:44px;border-radius:50%;background:#0c0f17;display:grid;place-items:center;flex:none}.pvAv svg{width:34px;height:34px}.pvNm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pvCr{font-size:20px}
+.pvFoot{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:18px}.pvFoot .ptB.r{height:48px;width:140px;font-size:15px}
+.pvGo{border:0;cursor:pointer;width:min(360px,60%);height:72px;transform:skewX(-12deg);border-radius:3px;background:linear-gradient(100deg,#4d9dff,#8a5cf0 52%,#ff5d5d);font:400 26px 'Black Han Sans','IBM Plex Sans KR',sans-serif;color:#fff;letter-spacing:.06em}.pvGo>span{display:inline-block;transform:skewX(12deg)}
+.pvWaitT{color:#9aa3b5;font-weight:700}
+.pvFl{overflow-y:auto;min-height:0;flex:1;margin:0 -12px}.pvF .ptFr{padding:9px 12px}.pvF .ptFr.off{opacity:.5}.pvF .ptSt .busy{color:#ff9a5d}.pvOk{color:#3fe0c5;font-weight:800;font-size:20px;padding:0 10px}
+#pvToast{position:fixed;z-index:76;left:50%;top:calc(env(safe-area-inset-top,0px) + 12px);transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:min(620px,calc(100vw - 32px));background:#151a26;border:3px solid #ffd34d;border-radius:16px;padding:12px 16px;color:#e8eaf0;font-family:'IBM Plex Sans KR',sans-serif}#pvToast[hidden]{display:none}#pvToast .ptAv{width:52px;height:52px}#pvToast .ptB{height:46px;padding:0 18px;font-size:15px}
+@media (max-height:520px){.pvCard{padding:12px 14px;border-radius:14px}.pvT{font-size:20px}.pvT2{font-size:17px;margin-bottom:4px}.pvIn{gap:10px}.pvR{width:62vw}.pvF{width:34vw}
+ .pvCodeRow{margin-top:8px;padding:4px 12px;gap:10px}.pvCode{font-size:28px}.pvCopy{width:60px;height:32px;font-size:13px}.pvTeams{gap:8px;margin-top:8px}.pvTeam{gap:6px}.pvTag{font-size:11px;padding:1px 8px}
+ .pvSlot{height:42px;font-size:13px;gap:8px;padding:0 8px;box-shadow:inset 4px 0 0 var(--c)}.pvSlot.e{border-width:2px}.pvAv{width:30px;height:30px}.pvAv svg{width:24px;height:24px}
+ .pvFoot{margin-top:8px}.pvFoot .ptB.r{height:36px;width:96px;font-size:12px}.pvGo{height:44px;font-size:18px}.pvMode{font-size:12px;padding:4px 8px}
+ .pvF .ptFr{padding:5px 10px;gap:8px}.pvF .ptFr .ptAv{width:34px;height:34px}.pvF .ptSt b{font-size:13px}.pvF .ptSt span{font-size:11px}.pvF .ptB{padding:5px 10px;font-size:12px}
+ .pvTwo{margin-top:12px}.pvBoxes{margin:14px 0}.pvW,.pvW2{height:44px}#pvToast{padding:6px 10px}#pvToast .ptAv{width:36px;height:36px}}
+@media (max-width:640px) and (orientation:portrait){.pvIn{flex-direction:column;overflow-y:auto}.pvR,.pvF{width:100%}}`;
+  document.head.append(css);
+  const w = document.createElement('div'); w.id = 'pvWin'; w.hidden = true; w.innerHTML = '<div class="pvIn"></div>'; document.body.append(w);
+  const t = document.createElement('div'); t.id = 'pvToast'; t.hidden = true; document.body.append(t);
+  w.addEventListener('keydown', e => e.stopPropagation());
+  w.addEventListener('click', e => {
+    if (e.target === w) { if (!PVR) pvShow(false); return; }
+    const b = e.target.closest('[data-pv]'); if (!b) return; const a = b.dataset.pv;
+    if (a === 'x') pvShow(false);
+    else if (a === 'make') pvMake();
+    else if (a === 'code') pvView('code');
+    else if (a === 'back') { if (PVR && !PVR.in) pvClose(); pvView('entry'); }
+    else if (a === 'enter') { const ci = ptEl('pvCodeIn'); if (ci) pvJoin(ci.value); }
+    else if (a === 'copy') { try { navigator.clipboard.writeText(PVR.code).then(() => pvNote('방 코드를 복사했어요.'), () => pvNote('방 코드: ' + PVR.code)); } catch (er) { pvNote('방 코드: ' + PVR.code); } }
+    else if (a === 'leave') { pvClose(); pvView('entry'); pvShow(false); }
+    else if (a === 'start') pvStart();
+    else if (a === 'inv') pvInvite(b.dataset.u);
+    else if (a === 'seat') { const to = +b.dataset.t, me = PVR && PVR.mem.find(q => q.id === pvMe());
+      if (me && me.t !== to) { if (PVR.host) { if (pvSeatOk(PVR.mem, to)) { me.t = to; pvShare(); } } else pvSend({ t: 'mv', to }); } }
+    else if (a === 'mode' && PVR && PVR.host) { pvShow(false); PVR.back = true; const c = ptEl('modeChip'); if (c) c.click(); }
+  });
+  t.addEventListener('click', e => { const b = e.target.closest('[data-pv]'); if (!b) return; const g = PVI.got; PVI.got = null; t.hidden = true; if (b.dataset.pv === 'yes' && g && g.until > Date.now()) { if (state === 'play') return; pvJoin(g.code); } });
+  setInterval(() => {
+    pvToast();
+    if (PVR) {
+      const now = Date.now();
+      if (PVR.host) { const gone = PVR.mem.filter(q => q.id !== pvMe() && (PVR.seen[q.id] || now) < now - 9000); if (gone.length) { PVR.mem = PVR.mem.filter(q => !gone.includes(q)); } if (PVR.mode !== modeSel || gone.length || !(now % 3)) pvShare(); else pvSend({ t: 'st', mem: PVR.mem, mode: PVR.mode, host: pvMe() }); }
+      else if (PVR.in) { pvSend({ t: 'hb' }); if (PVR.hostId && (PVR.seen[PVR.hostId] || now) < now - 10000) { pvClose(); pvNote('방장과 연결이 끊겼어요.'); } }
+      const lobby = state === 'menu' && NET.phase === 'idle' && ptEl('menuScreen').classList.contains('active');
+      if (PVR.back && lobby) { PVR.back = false; pvOpen(true); }
+      if (!ptEl('pvWin').hidden) pvDraw();
+    }
+  }, 1000);
+  if (typeof ptFriends === 'function') setInterval(() => { if (PVR && !ptEl('pvWin').hidden && PTX.ok) ptFriends().then(() => pvDraw(), () => {}); }, 30000);
+  window.pvOpenMenu = () => { if (PVR) pvOpen(true); else pvOpen(false); if (PTX.ok && typeof ptFriends === 'function') ptFriends().then(() => pvDraw(), () => {}); };
+})();
+
 function ptJoined(k) { if (ptLead() && PT.mem.length > 1) ptSendAll({ t: 'go', pid: PT.id, k, mode: NET.mode }); }
 function ptWaitLead() {      // the leader pressed start: this screen waits for the room number
   if (NET.role || state === 'play') return;
@@ -199,7 +404,7 @@ function ptFollow(k, mode, tries = 0) {
   p.on('open', () => {
     if (tk !== netToken) return;
     const c = p.connect(roomId(k), { reliable: true });
-    c.on('open', () => { try { c.send(Object.assign({ t: 'hello', lite: NET_LITE ? 1 : 0, mode: NET.mode, hero: chosen, lo: loadoutOf(chosen), name: netName(), cos: myCos(chosen), line: myDuelLine(), uid: MYFR.uid || PTI.me || undefined, fr: MYFR.uid ? MYFR.fr.slice(0, 560) : PTI.fr.slice(0, 560) }, ptHello())); } catch (e) { quietErr(e); } });
+    c.on('open', () => { try { c.send(Object.assign({ ...(typeof pvHello === 'function' ? pvHello() : {}), t: 'hello', lite: NET_LITE ? 1 : 0, mode: NET.mode, hero: chosen, lo: loadoutOf(chosen), name: netName(), cos: myCos(chosen), line: myDuelLine(), uid: MYFR.uid || PTI.me || undefined, fr: MYFR.uid ? MYFR.fr.slice(0, 560) : PTI.fr.slice(0, 560) }, ptHello())); } catch (e) { quietErr(e); } });
     c.on('data', m => {
       if (tk !== netToken || !m) return;
       if (NET.hostConn === c) return guestMsg(m);
