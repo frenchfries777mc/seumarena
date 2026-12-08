@@ -1,4 +1,52 @@
-<title>SeumArena</title>
+<title>SeumArena</title><script>/* 로비 사이드 탭 (user 2026-12-08): the lobby's side buttons go into one 메뉴 tab on the left, one per row, all the same size.
+   Rows click the original (hidden) buttons, so every screen they open stays as it was. Dots copy the originals' dots. 맵 만들기 waits for the map editor (window.mapEditOpen). */
+(function(){
+const R=[['pass','시즌 패스','#3a2c10','passDot'],['karma','카르마 로드','#2a1a52','karmaDot'],['quest','일일 과제','#14301d','questDot'],['seasonBtn','Knight of Night','#241550','seasonDot'],['@pv','비공개 게임','#12302c',''],
+ ['ptBtn','친구 · 파티','#11302c','ptDot'],['guild','길드','#12301f','guildDot'],['modeChip','랭크전','#33290c',''],['@map','맵 만들기','#12284d',''],['newsBtn','뉴스','#3a2710','newsDot'],['siteBtn','사이트','#12284d',''],['setLobbyBtn','설정','#232838','']];
+const css=`html body #topRight#topRight#topRight,html body #setLobbyBtn#setLobbyBtn{display:none!important}
+#stTab{position:fixed;z-index:60;left:0;top:50%;transform:translateY(-50%);width:58px;height:140px;border:0;border-radius:0 16px 16px 0;background:#1c2230;color:#cffff5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 13px 'IBM Plex Sans KR',sans-serif;cursor:pointer;padding:0}
+#stTab[hidden],#stPan[hidden]{display:none}#stTab .b{display:flex;flex-direction:column;gap:4px}#stTab .b i{display:block;width:22px;height:3px;border-radius:2px;background:#3fe0c5}
+#stTab .n{position:absolute;top:-6px;right:-8px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#ff5d5d;color:#fff;font:700 12px/20px sans-serif}
+#stPan{position:fixed;inset:0;z-index:72;background:rgba(5,4,14,.55)}
+#stPan .p{position:absolute;left:0;top:0;bottom:0;width:min(400px,86vw);background:#151a26;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 14px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:8px;overflow-y:auto;overscroll-behavior:contain}
+#stPan .h{display:flex;justify-content:space-between;align-items:center;font:400 26px 'Black Han Sans','IBM Plex Sans KR',sans-serif;color:#cffff5;margin-bottom:4px}
+#stPan .x{border:0;background:none;color:#9aa3b5;font:700 22px sans-serif;cursor:pointer;width:44px;height:44px}
+.stR{flex:none;position:relative;display:flex;align-items:center;gap:14px;height:56px;padding:0 16px;border:0;border-radius:14px;background:var(--c);color:#fff;font:700 17px 'IBM Plex Sans KR',sans-serif;cursor:pointer;text-align:left}
+.stR .ic{width:30px;height:30px;display:grid;place-items:center;flex:none}.stR .ic svg,.stR .ic img{width:100%;height:100%}
+.stR .d{margin-left:auto;width:12px;height:12px;border-radius:50%;background:#ff5d5d}.stR .nw{margin-left:auto;font:800 11px 'Rajdhani',sans-serif;background:#ffd34d;color:#2a1d00;border-radius:6px;padding:1px 6px}
+body.mob #stTab{width:40px;height:100px;font-size:11px}
+@media (max-height:520px){.stR{height:40px;font-size:14px;gap:10px}.stR .ic{width:24px;height:24px}#stPan .p{gap:6px;width:min(330px,70vw)}#stPan .h{font-size:20px}}`;
+const MAPIC='<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" fill="#4da3ff"/><rect x="6" y="6" width="5" height="5" fill="#1b3c6e"/><rect x="13" y="13" width="5" height="5" fill="#1b3c6e"/><rect x="13" y="6" width="5" height="5" fill="#9fd0ff"/></svg>';
+const RKIC='<svg viewBox="0 0 24 24"><path d="M5 4h14v5a7 7 0 01-14 0z" fill="#ffcc33"/><rect x="10" y="15" width="4" height="4" fill="#ffcc33"/><rect x="7" y="19" width="10" height="3" rx="1" fill="#c99a1a"/></svg>';
+const PVIC='<svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3" fill="#3fe0c5"/><path d="M8 10V7a4 4 0 018 0v3" stroke="#3fe0c5" stroke-width="2.6" fill="none"/><circle cx="12" cy="16" r="2" fill="#0b2a25"/></svg>';
+const SETIC='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#9aa3b5"/><circle cx="12" cy="12" r="3" fill="#151a26"/></svg>';
+const $=id=>document.getElementById(id);
+const on=el=>{const d=el&&$(el);return !!d&&!d.hidden&&getComputedStyle(d).display!=='none';};
+function icon(id){if(id==='@map')return MAPIC;if(id==='@pv')return PVIC;if(id==='modeChip')return RKIC;if(id==='setLobbyBtn')return SETIC;const o=$(id),s=o&&o.querySelector('svg,img,canvas');if(!s)return '';if(s.tagName==='CANVAS'){try{return '<img alt="" src="'+s.toDataURL()+'">';}catch(e){return '';}}return s.outerHTML;}
+function init(){
+ if($('stTab')||!$('topRight'))return !!$('stTab');
+ const st=document.createElement('style');st.textContent=css;document.head.append(st);
+ const t=document.createElement('button');t.id='stTab';t.type='button';t.setAttribute('aria-label','메뉴');t.innerHTML='<span class="b"><i></i><i></i><i></i></span>메뉴<span class="n" hidden></span>';
+ const p=document.createElement('div');p.id='stPan';p.hidden=true;p.innerHTML='<div class="p" role="dialog" aria-label="메뉴"><div class="h">메뉴<button class="x" type="button" aria-label="닫기">✕</button></div></div>';
+ document.body.append(t,p);
+ t.onclick=()=>{draw();p.hidden=false;};
+ p.addEventListener('click',e=>{if(e.target===p||e.target.closest('.x')){p.hidden=true;return;}const r=e.target.closest('.stR');if(!r)return;p.hidden=true;const id=r.dataset.id;
+  if(id==='@pv'){if(typeof window.pvOpenMenu==='function')window.pvOpenMenu();return;}
+  if(id==='@map'){if(typeof window.mapEditOpen==='function')window.mapEditOpen();else{const n=document.createElement('div');n.className='leaveNote';n.textContent='맵 만들기는 곧 열려요.';document.body.append(n);setTimeout(()=>n.remove(),2200);}return;}
+  const o=$(id);if(o)o.click();});
+ p.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')p.hidden=true;},true);
+ setInterval(tick,500);return true;}
+function draw(){const box=p().querySelector('.p');box.querySelectorAll('.stR').forEach(x=>x.remove());
+ for(const [id,lab,c,dot] of R){if(id[0]!=='@'&&!$(id))continue;if(id==='@pv'&&typeof window.pvOpenMenu!=='function')continue;if(id==='ptBtn'&&$(id).hidden)continue;
+  const b=document.createElement('button');b.type='button';b.className='stR';b.dataset.id=id;b.style.setProperty('--c',c);
+  b.innerHTML='<span class="ic">'+icon(id)+'</span><span></span>'+(id==='@map'?'<span class="nw">NEW</span>':on(dot)?'<span class="d"></span>':'');b.children[1].textContent=lab;box.append(b);}}
+const p=()=>$('stPan');
+function tick(){const tr=$('topRight'),t=$('stTab');if(!tr||!t)return;
+ const lobby=!tr.hidden&&$('menuScreen')&&$('menuScreen').classList.contains('active');t.hidden=!lobby;if(!lobby)p().hidden=true;
+ const n=R.filter(r=>r[3]&&on(r[3])).length,c=t.querySelector('.n');c.hidden=!n;c.textContent=n;}
+const go=()=>{if(!init())setTimeout(go,300);};
+if(document.readyState==='loading')addEventListener('DOMContentLoaded',go);else go();
+})();</script>
 <meta name="author" content="Frenchfries777">
 <meta name="license" content="CC BY-NC-ND 4.0">
 <link rel="license" href="https://creativecommons.org/licenses/by-nc-nd/4.0/">
