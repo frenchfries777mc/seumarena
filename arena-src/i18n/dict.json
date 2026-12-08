@@ -1862,7 +1862,12 @@
 "허브": ["Hub", "Hub", "Inicio", "ハブ", "主页"],
 "이전 버전": ["Older version", "Ancienne version", "Versión anterior", "以前のバージョン", "旧版本"],
 "· 업데이트": ["· Update", "· Mise à jour", "· Actualización", "· アップデート", "· 更新"],
-"캐릭터 마스터리": ["Character Mastery", "Maîtrise des personnages", "Maestría de personajes", "キャラクターマスタリー", "角色精通"],
-"칠면조 시즌": ["Turkey Season", "Saison de la dinde", "Temporada del pavo", "ターキーシーズン", "火鸡赛季"],
-"정식 출시": ["Official launch", "Sortie officielle", "Lanzamiento oficial", "正式リリース", "正式发布"]
+"업적을 허브 계정에도 기록": ["Achievements also saved to your hub account", "Succès enregistrés aussi sur le compte du hub", "Logros guardados también en la cuenta del hub", "実績をハブのアカウントにも記録", "成就也会记录到主页账号"],
+"길드 코인, 길드 상점, 길드 스킨, 길드 XP": ["Guild coins, guild shop, guild skins, guild XP", "Pièces de guilde, boutique de guilde, skins de guilde, XP de guilde", "Monedas de gremio, tienda de gremio, aspectos de gremio, XP de gremio", "ギルドコイン、ギルドショップ、ギルドスキン、ギルドXP", "公会币、公会商店、公会皮肤、公会经验"],
+"새 모드 선택 화면": ["New mode select screen", "Nouvel écran de choix du mode", "Nueva pantalla de selección de modo", "新しいモード選択画面", "全新模式选择界面"],
+"셰프 수정": ["Chef fixes", "Corrections du Chef", "Correcciones del Chef", "シェフの修正", "厨师修正"],
+"정식 출시": ["Official launch", "Sortie officielle", "Lanzamiento oficial", "正式リリース", "正式发布"],
+"칠면조 시즌: 칠면조 잡기, 칠면조 사냥 맵, 시즌 뽑기, 칠면조 스킨": ["Turkey season: Turkey Hunt, turkey hunting map, season draw, turkey skins", "Saison de la dinde : Chasse à la dinde, carte de chasse, tirage de saison, skins de dinde", "Temporada del pavo: Caza del pavo, mapa de caza, sorteo de temporada, aspectos de pavo", "ターキーシーズン：ターキー狩り、ターキー狩りマップ、シーズンガチャ、ターキースキン", "火鸡赛季：抓火鸡、火鸡狩猎地图、赛季抽奖、火鸡皮肤"],
+"캐릭터 #명 각성": ["Awakening for # characters", "Éveil pour # personnages", "Despertar para # personajes", "キャラクター#人の覚醒", "#名角色觉醒"],
+"연습장, 튜토리얼, #개 언어": ["Training ground, tutorial, # languages", "Terrain d'entraînement, tutoriel, # langues", "Campo de entrenamiento, tutorial, # idiomas", "練習場、チュートリアル、#言語", "训练场、教程、#种语言"]
 }
