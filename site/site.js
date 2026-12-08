@@ -35,7 +35,7 @@ if (typeof HERO_DATA !== 'undefined') for (const h of HEROES) { const d = HERO_D
 function siteChrome(page) {
   const nav = [['index.html', '소개', 'home'], ['index.html#chars', '캐릭터', 'chars'], ['tips.html', '팁', 'tips'], ['index.html#news', '소식', 'news'], ['community.html', '커뮤니티', 'community']];
   const h = document.createElement('header'); h.className = 'top';
-  h.innerHTML = '<div class="wrap"><a class="brand" href="index.html">' + NAME_HTML + '</a><nav aria-label="사이트 메뉴">' +
+  h.innerHTML = '<div class="wrap"><a class="hubBtn" href="https://frenchfries777.com/" aria-label="허브"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2" fill="#ff4d6d"/></svg><span>허브</span></a><a class="brand" href="index.html">' + NAME_HTML + '</a><nav aria-label="사이트 메뉴">' +
     nav.map(n => '<a href="' + n[0] + '"' + (n[2] === page ? ' class="on" aria-current="page"' : '') + '>' + n[1] + '</a>').join('') +
     '</nav><select class="langSel" id="langSel" aria-label="Language" data-noi18n hidden></select><span class="acct" id="acct"></span></div>';
   document.body.prepend(h);
@@ -58,15 +58,24 @@ function playLinks() {
   document.querySelectorAll('[data-play]').forEach(a => { a.href = SITE.game; a.target = '_blank'; a.rel = 'noopener'; });
   const sel = $('#verSel'), go = $('#verGo');
   if (sel) { sel.textContent = ''; VERSIONS.forEach((v, i) => { const o = document.createElement('option'); o.value = v.v; o.textContent = 'v' + v.v + ' · ' + v.date + (i ? '' : ' · 최신'); sel.append(o); }); }
-  if (sel && go) go.onclick = () => { const v = VERSIONS.find(x => x.v === sel.value) || VERSIONS[0]; window.open(v.url || SITE.game, '_blank', 'noopener'); };
+  if (go) go.remove();
+  /* picked version: a card shaped like the latest-version card, under the picker (user 2026-12-08) */
+  if (sel) { const bar = sel.closest('.vBar'), card = document.createElement('div'); card.className = 'vLatest vPk'; card.hidden = true; bar.after(card);
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const show = () => { const i = VERSIONS.findIndex(x => x.v === sel.value), v = VERSIONS[i]; if (!v || i === 0) { card.hidden = true; return; }
+      card.innerHTML = '<span class="vBadge old">이전 버전</span><div class="vh"><b>v' + esc(v.v) + '</b><span>' + esc(v.date) + ' · 업데이트</span></div>' + (v.title ? '<h3>' + esc(v.title) + '</h3>' : '') +
+        (v.notes && v.notes.length ? '<ul>' + v.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '') +
+        '<a class="playBig small" target="_blank" rel="noopener" href="' + esc(v.url || SITE.game) + '"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>v' + esc(v.v) + ' 플레이</a>';
+      card.hidden = false; };
+    sel.onchange = show; show(); }
 }
 /* version list, newest first. The newest plays the live game; each older one has its own copy at /seumarena/versions/v<ver>/
    (made by tools/version-snapshot.js on every version bump: offline bot matches, its own save, no account, so it never touches the live game or the real save) */
 const VERSIONS = [
   { v: '1.1', date: '2026-12-03', url: '' },
-  { v: '1.0.2', date: '2026-12-02', url: 'https://frenchfries777.com/seumarena/versions/v1.0.2/' },
-  { v: '1.0.1', date: '2026-11-28', url: 'https://frenchfries777.com/seumarena/versions/v1.0.1/' },
-  { v: '1.0.0', date: '2026-11-23', url: 'https://frenchfries777.com/seumarena/versions/v1.0.0/' }
+  { v: '1.0.2', date: '2026-12-02', title: '캐릭터 마스터리', notes: ['캐릭터 마스터리 보상: 티어마다 보상, 전용 스킨, 칭호', '여러 버그 수정'], url: 'https://frenchfries777.com/seumarena/versions/v1.0.2/' },
+  { v: '1.0.1', date: '2026-11-28', title: '칠면조 시즌', notes: ['새 이벤트 모드 칠면조 잡기, 시즌 뽑기와 칠면조 스킨', '새 캐릭터 셰프'], url: 'https://frenchfries777.com/seumarena/versions/v1.0.1/' },
+  { v: '1.0.0', date: '2026-11-23', title: '정식 출시', notes: ['모든 캐릭터 각성', '연습장, 6개 언어'], url: 'https://frenchfries777.com/seumarena/versions/v1.0.0/' }
 ];
 
 /* login state in the header (FFAuth from frenchfries777.com; missing = guest, the site still works) */
