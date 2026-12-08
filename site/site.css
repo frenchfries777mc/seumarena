@@ -201,3 +201,12 @@ footer.foot nav{display:flex;flex-wrap:wrap;gap:6px 18px}
 .hubBtn:hover{background:#242c40}.hubBtn svg{width:22px;height:22px}
 .vPk{margin-top:12px;border-color:var(--gold)}.vPk[hidden]{display:none}.vBadge.old{background:#2a3142;color:#cfd6e4}
 @media (max-width:600px){.hubBtn span{display:none}.hubBtn{padding:0 9px}.vBar label{display:none}}
+
+/* character guide sub tabs (user 2026-12-08: the card was too long) */
+.guide .gtabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 6px}
+.guide .gt{height:40px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:#151a26;color:var(--soft);font:700 15px inherit;font-family:inherit;cursor:pointer}
+.guide .gt.on{background:#fff;color:#0c0e13;border-color:#fff}
+.guide .gp[hidden]{display:none}
+.guide .awc{background:#2a2410;border-radius:10px;padding:10px 14px;color:#ffe9a8}.guide .awc b{color:var(--gold);margin-right:6px}
+.guide .awr{color:var(--dim);font-size:14px}
+.dex .big .awl{margin:0;color:#ffe9a8;font-size:15px}.dex .big .awl b{color:var(--gold)}
