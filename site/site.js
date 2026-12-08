@@ -118,7 +118,7 @@ function heroDex(root, opts) {
     const h = HEROES.find(x => x.id === id) || HEROES[0];
     grid.querySelectorAll('.hb').forEach(b => { const on = b.dataset.id === h.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     big.innerHTML = '<img src="' + h.img + '" alt="' + esc(h.name) + '" width="474" height="360"><h3>' + esc(h.name) + '</h3><p class="ult">궁극기 · ' + esc(h.ult) + '</p>' +
-      '<div class="tags">' + h.skills.map(s => '<span>' + esc(s) + '</span>').join('') + '</div>' + (opts.extra ? opts.extra(h) : '');
+      '<div class="tags">' + h.skills.map(s => '<span>' + esc(s) + '</span>').join('') + '</div>' + (typeof AW_DATA === 'object' && AW_DATA[h.id] && AW_DATA[h.id].cond ? '<p class="awl"><b>각성</b> · ' + esc(AW_DATA[h.id].cond) + '</p>' : '') + (opts.extra ? opts.extra(h) : '');
     if (opts.onPick) opts.onPick(h);
   };
   grid.addEventListener('click', e => { const b = e.target.closest('.hb'); if (b) pick(b.dataset.id); });
