@@ -73,9 +73,9 @@ function playLinks() {
    (made by tools/version-snapshot.js on every version bump: offline bot matches, its own save, no account, so it never touches the live game or the real save) */
 const VERSIONS = [
   { v: '1.1', date: '2026-12-03', url: '' },
-  { v: '1.0.2', date: '2026-12-02', title: '캐릭터 마스터리', notes: ['캐릭터 마스터리 보상: 티어마다 보상, 전용 스킨, 칭호', '여러 버그 수정'], url: 'https://frenchfries777.com/seumarena/versions/v1.0.2/' },
-  { v: '1.0.1', date: '2026-11-28', title: '칠면조 시즌', notes: ['새 이벤트 모드 칠면조 잡기, 시즌 뽑기와 칠면조 스킨', '새 캐릭터 셰프'], url: 'https://frenchfries777.com/seumarena/versions/v1.0.1/' },
-  { v: '1.0.0', date: '2026-11-23', title: '정식 출시', notes: ['모든 캐릭터 각성', '연습장, 6개 언어'], url: 'https://frenchfries777.com/seumarena/versions/v1.0.0/' }
+  { v: '1.0.2', date: '2026-12-02', notes: ['캐릭터 마스터리 보상: 티어마다 보상, 전용 스킨, 칭호', '업적을 허브 계정에도 기록'], url: 'https://frenchfries777.com/seumarena/versions/v1.0.2/' },
+  { v: '1.0.1', date: '2026-11-28', notes: ['길드 코인, 길드 상점, 길드 스킨, 길드 XP', '새 모드 선택 화면', '셰프 수정', '여러 버그 수정'], url: 'https://frenchfries777.com/seumarena/versions/v1.0.1/' },
+  { v: '1.0.0', date: '2026-11-23', title: 'The Key of Turkey', notes: ['정식 출시', '칠면조 시즌: 칠면조 잡기, 칠면조 사냥 맵, 시즌 뽑기, 칠면조 스킨', '새 캐릭터 셰프', '캐릭터 20명 각성', '연습장, 튜토리얼, 6개 언어', '파티'], url: 'https://frenchfries777.com/seumarena/versions/v1.0.0/' }
 ];
 
 /* login state in the header (FFAuth from frenchfries777.com; missing = guest, the site still works) */
