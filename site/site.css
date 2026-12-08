@@ -195,3 +195,9 @@ footer.foot nav{display:flex;flex-wrap:wrap;gap:6px 18px}
 .vLatest .vh{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.vLatest .vh b{font-size:40px;font-weight:900}.vLatest .vh span{color:var(--dim)}
 .vLatest h3{margin:0;font-size:18px}.vLatest ul{margin:0;padding-left:20px;color:var(--soft);display:flex;flex-direction:column;gap:4px}
 @media (max-width:600px){.playBig{height:60px;font-size:22px}.vGo{width:100%}}
+
+/* hub button in the header, picked-version card (user 2026-12-08) */
+.hubBtn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 10px;border-radius:10px;background:#1a2030;color:#fff;text-decoration:none;font-weight:700;font-size:15px;margin-right:-8px}
+.hubBtn:hover{background:#242c40}.hubBtn svg{width:22px;height:22px}
+.vPk{margin-top:12px;border-color:var(--gold)}.vPk[hidden]{display:none}.vBadge.old{background:#2a3142;color:#cfd6e4}
+@media (max-width:600px){.hubBtn span{display:none}.hubBtn{padding:0 9px}.vBar label{display:none}}
