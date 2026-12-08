@@ -87,7 +87,7 @@ function bkDashTo(f, len, end) {      // dash toward the nearest enemy in reach 
   f.st.bkDash = time; lunge(f, a, d, Math.max(.16, d / 1400), { onHit: () => 'stop', end: g => end && end(g) });
 }
 hero('nightknight', { p: ['밤사냥', '일반 공격이 맞을 때마다 대쉬 쿨타임이 바로 돌아오고 체력 5% 회복'],
-  spd: f => 1.45 * (f.awT > 0 && bushAt(f.x, f.y) ? 1.5 : 1),
+  spd: f => 1.3 * (f.awT > 0 && bushAt(f.x, f.y) ? 1.5 : 1),
   atk(f, ang) {
     const aw = f.awT > 0;
     const hits = bkSwing(f, f.h.range, f.h.dmg * awDmgM(f), { basic: 1 });
@@ -141,7 +141,7 @@ hero('nightknight', { p: ['밤사냥', '일반 공격이 맞을 때마다 대쉬
 });
 HEROES.nightknight.name = '흑기사';
 { const td = tryDash; tryDash = function (f) { const sh = f.h && f.h.id === 'nightknight' && f.st && f.st.bkShort; const r = td.apply(this, arguments); if (r && sh) { f.st.bkShort = 0; if (f.dash) f.dash.v /= 1.75; } return r; }; }      // a dash refilled by a hit goes 1.75x shorter (user 2026-12-03)
-HEROES.nightknight.hp = 360 * STAT_X;      // = 1800 in game (user 2026-12-07)
+HEROES.nightknight.hp = 480 * STAT_X;      // = 2400 in game (user 2026-12-08)
 ACTIVE_HEROES.push('nightknight');
 AW_COND.nightknight = { kind: 'bkhit', need: 30 };
 AW_BOOST.nightknight = {};
