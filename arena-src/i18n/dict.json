@@ -1858,5 +1858,11 @@
 "방 코드:": ["Room code:", "Code du salon :", "Código de sala:", "部屋コード：", "房间代码："],
 "방장과 연결이 끊겼어요.": ["Lost connection to the host.", "Connexion avec l'hôte perdue.", "Se perdió la conexión con el anfitrión.", "ホストとの接続が切れました。", "与房主的连接已断开。"],
 "파티 채팅, 비공개 게임 (방 코드로 친구와 같이)": ["Party chat, private games (play with friends by room code)", "Chat de groupe, parties privées (jouez entre amis avec un code)", "Chat de grupo, partidas privadas (juega con amigos con un código)", "パーティーチャット、プライベートゲーム（部屋コードでフレンドと）", "队伍聊天、私人游戏（用房间代码和好友一起）"],
-"로비 메뉴 탭": ["Lobby menu tab", "Onglet menu du salon", "Pestaña de menú del lobby", "ロビーのメニュータブ", "大厅菜单标签"]
+"로비 메뉴 탭": ["Lobby menu tab", "Onglet menu du salon", "Pestaña de menú del lobby", "ロビーのメニュータブ", "大厅菜单标签"],
+"허브": ["Hub", "Hub", "Inicio", "ハブ", "主页"],
+"이전 버전": ["Older version", "Ancienne version", "Versión anterior", "以前のバージョン", "旧版本"],
+"· 업데이트": ["· Update", "· Mise à jour", "· Actualización", "· アップデート", "· 更新"],
+"캐릭터 마스터리": ["Character Mastery", "Maîtrise des personnages", "Maestría de personajes", "キャラクターマスタリー", "角色精通"],
+"칠면조 시즌": ["Turkey Season", "Saison de la dinde", "Temporada del pavo", "ターキーシーズン", "火鸡赛季"],
+"정식 출시": ["Official launch", "Sortie officielle", "Lanzamiento oficial", "正式リリース", "正式发布"]
 }
