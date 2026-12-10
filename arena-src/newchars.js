@@ -104,7 +104,7 @@ hero('nightknight', { p: ['밤사냥', '일반 공격이 맞을 때마다 대쉬
   },
   onKill(f, e) {
     const x = f.st.bkEx; if (!x || x.t <= time || e.minion) return;
-    if (++x.k >= 2 && !x.done) { x.done = 1; f.hp = f.giant && curMode === 'giant' ? Math.min(f.mhp, f.hp + f.mhp / GI_X.hp) : f.mhp; fx('heal', f.x, f.y - 40, { v: 0 }); say(f, '처형 완료', '#e9d8ff'); if (!(f.awT > 0)) awStart(f); }
+    if (++x.k >= 2 && !x.done) { x.done = 1; f.hp = f.giant && curMode === 'giant' ? Math.min(f.mhp, f.hp + f.mhp / giHpX(f)) : f.mhp; fx('heal', f.x, f.y - 40, { v: 0 }); say(f, '처형 완료', '#e9d8ff'); if (!(f.awT > 0)) awStart(f); }
   },
   tick(f) {
     if (f.awT > 0) { const near = foes(f).some(e => !e.minion && Math.hypot(e.x - f.x, e.y - f.y) < BK.near); if (!near) buff(f, 'stealth', .15); else unbuff(f, 'stealth'); }      // 각성: invisible until an enemy is close

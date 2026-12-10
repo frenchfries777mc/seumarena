@@ -565,9 +565,9 @@ function lobbyCharPlace() {
   box.style.bottom = 'auto';
   const tr = $('topRight'), rowTop = document.body.classList.contains('mob') && innerHeight <= 520 && tr && !tr.hidden ? tr.getBoundingClientRect().top : 0;
   box.style.top = Math.round((rowTop ? Math.min(r.bottom, rowTop - 40) : r.bottom) - feet) + 'px';      // phones held sideways: the name stays above the bottom row of buttons
-  box.style.left = Math.round(Math.max(80, Math.min(150, innerWidth * .1 + 40)) - dw / 2) + 'px';      // the figure stands near the left edge of the screen (the empty sides of the canvas may run off-screen)
+  box.style.left = Math.round(Math.max(190, Math.min(260, innerWidth * .1 + 150)) - dw / 2) + 'px';      /* moved right 50 px, then 60 px more, user 2026-12-10 */      // the figure stands near the left edge of the screen (the empty sides of the canvas may run off-screen)
   $('lobbyCharName').style.marginTop = Math.round(-(dh * .3) + (isDuelMode(modeSel) ? dh * .1 : 0) + 8) + 'px';
-  lobbyDuelPlace(cr, r.bottom, Math.min(...rs.map(q => q.left)));
+  lobbyDuelPlace(cvs.getBoundingClientRect(), r.bottom, Math.min(...rs.map(q => q.left)));
 }
 /* 듀얼 배틀 on a wide screen (user 2026-11-15): picks 2 and 3 stand to the right of the big figure on the same floor; an empty pick is a '+' that opens the character list */
 function renderLobbyDuel() {
@@ -1196,7 +1196,7 @@ function giantStart() {
   GI.on = true; GI.gi = giRot() % n; let hs = 0;
   fighters.forEach((f, i) => {
     f.gd = 0;
-    if (i === GI.gi) { f.team = 1; f.slot = 1; f.giant = 1; f.big = 2; f.gR = GI_R; f.mhp = f.hp = Math.round(f.mhp * GI_X.hp); }
+    if (i === GI.gi) { f.team = 1; f.slot = 1; f.giant = 1; f.big = 2; f.gR = GI_R; f.mhp = f.hp = Math.round(f.mhp * giHpX(f)); }
     else { f.team = 0; f.slot = hs++; f.giant = 0; f.big = 0; f.gR = 0; }
     const p = giSpawn(f.team, f.slot); f.x = f.tx = p.x; f.y = f.ty = p.y; f.aim = f.team ? Math.PI : 0;
   });
@@ -1226,7 +1226,7 @@ function giantStep(dt) {
 /* heals on the giant: at most what a normal-size fighter would heal (a heal worked out from max health would be x GI_X.hp): a budget of 12 % of the
    normal-size health per second, refilled each second */
 { const h0 = heal; heal = function (f, n) {
-    if (f && f.giant && curMode === 'giant' && n > 0 && !(arguments[2] && arguments[2].refund)) { const base = f.mhp / GI_X.hp; if (!(f.giHT > time - 1)) { f.giHT = time; f.giHB = base * .12; } n = Math.min(n, f.giHB / STAT_X); if (n <= 0) return; f.giHB -= n * STAT_X; }
+    if (f && f.giant && curMode === 'giant' && n > 0 && !(arguments[2] && arguments[2].refund)) { const base = f.mhp / giHpX(f); if (!(f.giHT > time - 1)) { f.giHT = time; f.giHB = base * .12; } n = Math.min(n, f.giHB / STAT_X); if (n <= 0) return; f.giHB -= n * STAT_X; }
     return h0.apply(this, [f, n].concat([].slice.call(arguments, 2)));
   }; }
 /* hunters: a death takes one shared life and they come back as usual; with no life left they stay down. The giant never comes back (its death ends the match) */
@@ -1364,6 +1364,26 @@ const heroHas = id => Array.isArray(COS.hu) && COS.hu.includes(id);
       box.append(b);
     }
     d.prepend(box);
+  }; }
+
+/* ===== event-only characters (user 2026-12-10): a character that only came from an event can be bought for EVENT_HERO_CR crystals once that event is over
+   (the version moved on). To add one later: put its id and an "event still running" test in EVENT_HEROES. Players who own it keep it (COS.hu). ===== */
+const EVENT_HERO_CR = 1000;
+const EVENT_HEROES = { chef: () => tkOn(), nightknight: () => knOn() };
+const eventHeroBuyable = id => !!EVENT_HEROES[id] && !EVENT_HEROES[id]();
+{ const cl = chefLockUi; chefLockUi = function (id) {
+    if (!eventHeroBuyable(id)) return cl.apply(this, arguments);
+    const btn = document.getElementById('weaponLockBtn'), d = document.getElementById('weaponDetail'); if (!btn || !d) return;
+    btn.disabled = true; btn.textContent = '🔒 잠김'; const box = document.createElement('div'); box.className = 'hLockBox';
+    box.textContent = '이벤트가 끝나서 이제 크리스탈로 얻을 수 있어요.';
+    const p = EVENT_HERO_CR, b = document.createElement('button'); b.type = 'button'; b.className = 'skBuy hBuy'; b.id = 'heroBuy-' + id;
+    b.innerHTML = '<span>얻기</span><i class="ic-cr"></i><b></b>'; b.querySelector('b').textContent = p.toLocaleString('en-US'); if ((COS.cr | 0) < p) b.classList.add('poor');
+    b.addEventListener('click', () => {
+      if ((COS.cr | 0) < p) { b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); return; }
+      if (!b.classList.contains('ask')) { b.classList.add('ask'); b.firstChild.textContent = '얻을까요?'; return; }
+      COS.cr -= p; heroGive(id); saveCos(); goldUi(); try { sfx(1320, .16, 'triangle', .07); } catch (e) { quietErr(e); } openDetail(id);
+    });
+    box.append(b); d.prepend(box);
   }; }
 
 /* ===== win and lose poses wear the match look (user 2026-12-03): the pose figure (art: drawWinPose / drawLosePose) only had the head piece, so
@@ -1550,8 +1570,8 @@ body.mob .ptcRow{padding:4px 6px 6px}body.mob #ptcIn{padding:5px 8px;font-size:1
   ptcDraw();
 })();
 
-window.__arena = { get zones() { return zones; }, get strikes() { return strikes; }, modeLineup, modeDay, modeOpen, modeDayTick, get modeChoice() { return modeChoice; }, sqList, sqState, sqTake, sqOpen, swList, swState, PASS, GAME_VER, passXp, passAdd, passTake, renderPass, passLimited, modes: MODE_LIST, ACHS, achMatch, achScan, achSt, renderAch, questTab, setAchRates(r) { achRates = r; }, dqList, dqMatch, dqState, renderQuests, wqList, wqState, attSt, attTake, dealIds, cosPrice, TITLES, renderProfile, renderCos, rewardFx, matchMvp, endGame, goldUi, matchPay, masteryOf, levelOf, KARMA_ROAD, MASTERY, giveReward, COSMETICS, skinPrice, get COS() { return COS; }, get state() { return state; }, get score() { return score; }, get player() { return player; }, get fighters() { return fighters; }, step, MAPS, ROSTER, HEROES, useSkill, useUlt, render,
-  setChar(id) { chosen = id; }, awStart() { awStart(player); }, awOf: () => player && ({ T: player.awT, G: player.awG }), setMap(i) { mapChoice = i; }, tileAt: (x, y) => tile(Math.floor(x / T), Math.floor(y / T)), auto(v) { AUTO = v; }, nearest, angTo, get NET() { return NET; }, get VIEW() { return VIEW; }, get PV() { return { sk: PV.sk, ult: PV.ult, dash: PV.dash }; }, get bullets() { return bullets; }, BALL, offline() { netReset(); startMatch(null); } };
+window.__arena = { get minions() { return minions; }, get RD() { return RD; }, get zones() { return zones; }, get strikes() { return strikes; }, modeLineup, modeDay, modeOpen, modeDayTick, get modeChoice() { return modeChoice; }, sqList, sqState, sqTake, sqOpen, swList, swState, PASS, GAME_VER, passXp, passAdd, passTake, renderPass, passLimited, modes: MODE_LIST, ACHS, achMatch, achScan, achSt, renderAch, questTab, setAchRates(r) { achRates = r; }, dqList, dqMatch, dqState, renderQuests, wqList, wqState, attSt, attTake, dealIds, cosPrice, TITLES, renderProfile, renderCos, rewardFx, matchMvp, endGame, goldUi, matchPay, masteryOf, levelOf, KARMA_ROAD, MASTERY, giveReward, COSMETICS, skinPrice, get COS() { return COS; }, get state() { return state; }, get score() { return score; }, get player() { return player; }, get fighters() { return fighters; }, step, MAPS, ROSTER, HEROES, useSkill, useUlt, render,
+  setChar(id) { chosen = id; }, setMode(m) { modeChoice = m; }, awStart() { awStart(player); }, awOf: () => player && ({ T: player.awT, G: player.awG }), setMap(i) { mapChoice = i; }, tileAt: (x, y) => tile(Math.floor(x / T), Math.floor(y / T)), auto(v) { AUTO = v; }, nearest, angTo, get NET() { return NET; }, get VIEW() { return VIEW; }, get PV() { return { sk: PV.sk, ult: PV.ult, dash: PV.dash }; }, get bullets() { return bullets; }, BALL, offline() { netReset(); startMatch(null); } };
 })();
 </script>
 

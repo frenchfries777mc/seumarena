@@ -357,7 +357,7 @@ function koSpawn(team, slot) {      // 라스트 팀: three corners of a triangl
   const a = -Math.PI / 2 + team * Math.PI * 2 / 3, bx = WW / 2 + Math.cos(a) * (WW / 2 - 5 * T), by = WH / 2 + Math.sin(a) * (WH / 2 - 4 * T);
   return freeNear(bx + ((slot % 2) - .5) * 1.8 * T, by + ((slot >> 1) - .5) * 1.8 * T);
 }
-const spawnPos = (team, slot) => curMode === 'giant' ? giSpawn(team, slot) : curMode === 'ball' ? ballSpawn(team, slot) : curMode === 'ko3' ? koSpawn(team, slot) : curMode === 'star' ? starSpawn(team) : curMode === 'solo' && SOLO_SP[team] ? SOLO_SP[team] : curMode === 'duo' && DUO_SP[team] ? DUO_SP[team][slot % 2] : curMode === 'hot4' && HZ.SP[team] ? HZ.SP[team][slot % 3] : ({ x: (team === 0 ? 1.5 : COLS - 1.5) * T, y: (ROWS / 2 - 2 + slot * 2) * T });
+const spawnPos = (team, slot) => curMode === 'giant' ? giSpawn(team, slot) : curMode === 'ball' ? ballSpawn(team, slot) : curMode === 'ko3' ? koSpawn(team, slot) : curMode === 'star' ? starSpawn(team) : curMode === 'solo' && SOLO_SP[team] ? SOLO_SP[team] : curMode === 'duo' && DUO_SP[team] ? DUO_SP[team][slot % 2] : curMode === 'hot4' && HZ.SP[team] ? HZ.SP[team][slot % 3] : (MAPS[curMap] && MAPS[curMap].sp && MAPS[curMap].sp.length) ? (p => ({ x: ((team === 0 ? p[0] : COLS - 1 - p[0]) + .5) * T, y: (p[1] + .5) * T }))(MAPS[curMap].sp[slot % MAPS[curMap].sp.length]) : ({ x: (team === 0 ? 1.5 : COLS - 1.5) * T, y: (ROWS / 2 - 2 + slot * 2) * T });
 function los(ax, ay, bx, by, walk) {
   const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 14), test = walk ? blockedAt : solidAt;
   for (let i = 1; i < n; i++) { const t = i / n; if (test(ax + (bx - ax) * t, ay + (by - ay) * t)) return false; }
@@ -730,7 +730,9 @@ function tryDash(f, dx, dy) {
   if (f.isPlayer) sfx(400, .1, 'triangle', .05, 2);
   return true;
 }
+let KSEQ = 0;
 function kill(e, by) {
+  e.kSeq = ++KSEQ; e.kHit = !!(by && by !== e && by.h && by.team !== e.team);      // 듀얼 동시 사망: who fell first, and was it an enemy's hit (not fog)
   // 2026-11-12 (user): a death with no enemy killer (safe zone, lava, vents, self) goes to the last enemy who hit them within 5 s
   if ((!by || by === e || !by.h) && e.lastAtk && time - e.lastAtk.t <= 5 && fighters.includes(e.lastAtk.f)) by = e.lastAtk.f;
   e.lastAtk = null;
@@ -996,7 +998,7 @@ function updateFighter(f, dt) {
     f.infTick -= dt;
     if (f.infTick <= 0) { f.infTick = .5; const by = f.b.infect.v; damage(f, 1, by, { quiet: 1, el: 1, raw: 1 }); if (f.dead) return; for (const o of fighters) if (o !== f && !o.dead && o.team === f.team && !B(o, 'infect') && dist(o, f) < 46) buff(o, 'infect', 5, by); }
   }
-  if (time - Math.max(f.lastHit, f.lastFire) > (h.rest || 3) && f.hp < f.mhp) f.hp = Math.min(f.mhp, f.hp + f.mhp * .1 * dt / (f.giant && curMode === 'giant' ? GI_X.hp : 1));      // (거인 사냥: the giant heals like a normal-size fighter)
+  if (time - Math.max(f.lastHit, f.lastFire) > (h.rest || 3) && f.hp < f.mhp) f.hp = Math.min(f.mhp, f.hp + f.mhp * .1 * dt / (f.giant && curMode === 'giant' ? giHpX(f) : 1));      // (거인 사냥: the giant heals like a normal-size fighter)
   for (let i = f.queue.length - 1; i >= 0; i--) { const q = f.queue[i]; q.t -= dt; if (q.t <= 0) { withSrc(q.src, () => emit(f, q.ang, q.o)); f.queue.splice(i, 1); } }
   const px = f.x, py = f.y, stunned = B(f, 'stun');
   if (f.dash) {
@@ -1166,7 +1168,11 @@ function roundStep(dt) {
   if (MODE.fog) fogStep(dt); else timeLeft = Math.max(0, timeLeft - dt);
   const hpOf = t => fighters.filter(f => f.team === t && !f.dead && !f.minion).reduce((s, f) => s + f.hp / f.mhp, 0), hp = score.map((_, t) => hpOf(t)), up = hp.map((v, t) => t).filter(t => hp[t] > 0);
   let w = -2;
-  if (!up.length) w = -1; else if (up.length === 1) w = up[0];
+  if (!up.length) {      // both sides fell in the same frame: the side whose last fighter fell first (to an enemy hit) loses; no enemy hit (fog) replays (user 2026-12-10)
+    w = -1; RD.dbl = (RD.dbl || 0) + 1;
+    if (score.length === 2) { const last = [0, 1].map(t => fighters.filter(f => f.team === t && !f.minion).reduce((a, f) => !a || (f.kSeq || 0) > (a.kSeq || 0) ? f : a, null));
+      if (last[0] && last[1]) { const first = (last[0].kSeq || 0) < (last[1].kSeq || 0) ? last[0] : last[1]; if (first.kHit) { w = 1 - first.team; RD.dblWin = (RD.dblWin || 0) + 1; } } }
+  } else if (up.length === 1) w = up[0];
   else if (MODE.time && timeLeft <= 0) { const mx = Math.max(...hp), top = up.filter(t => Math.abs(hp[t] - mx) < 1e-6); w = top.length === 1 ? top[0] : -1; }      // on time: the most health left (a tie replays the round)
   if (w === -2) return;
   if (w >= 0) score[w]++;
