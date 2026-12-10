@@ -19,8 +19,10 @@ const chefOwned = () => Array.isArray(COS.hu) && COS.hu.includes('chef');
 let heroLocked = id => id === 'chef' && !chefOwned();
 function chefGive() { if (!Array.isArray(COS.hu)) COS.hu = []; if (!COS.hu.includes('chef')) COS.hu.push('chef'); heroLockRefresh(); }
 function heroLockRefresh() {      // user 2026-11-28: the 🔒 stayed on the 셰프 card after getting him from the season draw (only buying cleared it) or from the cloud save
-  const card = document.getElementById('char-chef'); if (!card || heroLocked('chef')) return;
-  card.classList.remove('heroLock'); const l = card.querySelector('.hLock'); if (l) l.remove();
+  for (const id of ROSTER) {      // all locked characters, not only 셰프 (user 2026-12-10: 부르트 etc. got from a cloud save still said 잠김)
+    const card = document.getElementById('char-' + id); if (!card || heroLocked(id)) continue;
+    card.classList.remove('heroLock'); const l = card.querySelector('.hLock'); if (l) l.remove();
+  }
 }
 
 /* ---------- puddles (soup / oil): irregular, made of a few blobs that share one damage tick ---------- */
