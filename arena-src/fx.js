@@ -220,7 +220,11 @@ function drawHatThrow(f) {                 // tail.js calls this instead of its 
   const h = f.st && f.st.hat; if (!h) return;
   const now = performance.now(), t = now / 1000;
   if (!f._hatT0) f._hatT0 = now;
-  const age = (now - f._hatT0) / 1000, lift = 26 + Math.sin(Math.min(1, age / .5) * Math.PI) * 26, x = h.x, gy = h.y + 16, y = gy - lift;
+  { const dt = Math.min(.05, (now - (f._hatLast || now)) / 1000); f._hatLast = now;      // guests get the hat 20 times a second: slide between those positions instead of jumping (user 2026-12-10)
+    if (f._hsx !== h.x || f._hsy !== h.y) { const sdt = f._hst ? Math.max(.016, (now - f._hst) / 1000) : 0; f._hvx = sdt ? (h.x - (f._hsx ?? h.x)) / sdt : 0; f._hvy = sdt ? (h.y - (f._hsy ?? h.y)) / sdt : 0; f._hsx = h.x; f._hsy = h.y; f._hst = now; if (f._hx == null || Math.hypot(h.x - f._hx, h.y - f._hy) > 200) { f._hx = h.x; f._hy = h.y; } }
+    const ahead = Math.min(.06, (now - f._hst) / 1000), tx = h.x + (f._hvx || 0) * ahead, ty = h.y + (f._hvy || 0) * ahead, kk = Math.min(1, dt * 24);
+    f._hx += (tx - f._hx) * kk; f._hy += (ty - f._hy) * kk; }
+  const age = (now - f._hatT0) / 1000, lift = 26 + Math.sin(Math.min(1, age / .5) * Math.PI) * 26, x = f._hx, gy = f._hy + 16, y = gy - lift;
   ctx.save(); ctx.globalAlpha = .3; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(x, gy, 16, 5, 0, 0, 7); ctx.fill(); ctx.restore();
   if (!lowFx() && Math.random() < .8) addP({ x: x + RND(-8, 8), y: y + RND(-6, 6), vx: RND(-20, 20), vy: RND(-30, 10), drag: 2, life: RND(.35, .6), size: RND(1.6, 3), color: ['#ffd34d', '#ffffff', '#ff7bd9'][Math.floor(Math.random() * 3)] });
   ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 9) * .25); ctx.scale(Math.cos(t * 14) * .25 + .95, 1);
@@ -244,7 +248,7 @@ function hatPops() {                       // the moment he steps out of the hat
     const g = f.form === 'gone' && f.st && f.st.hat;
     if (g) f._hatAt = { x: f.st.hat.x, y: f.st.hat.y };
     else if (f._hatAt) {
-      const x = f.x, y = f.y + BODY; f._hatAt = null; f._hatT0 = 0;
+      const x = f.x, y = f.y + BODY; f._hatAt = null; f._hatT0 = 0; f._hx = f._hsx = null; f._hst = 0;
       if (!f.dead && (state === 'menu' || visibleTo(f, VIEW))) {
         addP({ x, y, life: .25, color: '#ffffff', shape: 'flash', size: 140 }); addP({ x, y, life: .45, color: '#ff7bd9', shape: 'ring', r0: 8, r1: 90, lw: 5 });
         for (let i = 0; i < 12; i++) { const a = Math.random() * 6.283; addP({ x: x + Math.cos(a) * 10, y: y + Math.sin(a) * 6 + 10, vx: Math.cos(a) * RND(40, 120), vy: Math.sin(a) * RND(20, 60) - 30, drag: 2, life: RND(.5, .8), size: RND(8, 13), color: '#cfc8dc', shape: 'smoke', add: false }); }

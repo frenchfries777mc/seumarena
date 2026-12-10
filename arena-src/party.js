@@ -182,7 +182,7 @@ function ptFollowMode() {
    Online only: inside the artifact the server is blocked, so start says so. ===== */
 const PV_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PV_LEN = 5, PV_SEATS = 3;
 let PVR = null, PVJ = null;      // PVR: the room on this screen { code, host, mode, mem:[{id,n,t}], ch, seen:{} }; PVJ: what the next 'hello' tells the server
-const pvHello = () => PVJ ? { pv: PVJ.code, pvn: PVJ.n, pvt: PVJ.t } : {};
+const pvHello = () => PVJ ? { pv: PVJ.code, pvn: PVJ.n, pvt: PVJ.t, pvm: PVJ.my || undefined } : {};
 const pvMe = () => (typeof PTI === 'object' && PTI.me) || (pvMe.g || (pvMe.g = 'g' + Math.random().toString(36).slice(2, 10)));
 const pvName = () => (typeof PTI === 'object' && PTI.name) || (typeof PROF === 'object' && PROF.name) || '게스트';
 const pvEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -199,7 +199,14 @@ function pvChan(code, onMsg) {      // { send(msg), close() }
 }
 const pvSend = m => { if (PVR && PVR.ch) PVR.ch.send(Object.assign({ from: pvMe(), n: pvName(), code: PVR.code }, m)); };
 const pvSeatOk = (mem, t) => mem.filter(x => x.t === t).length < PV_SEATS;
-function pvShare() { if (PVR && PVR.host) { PVR.mode = modeSel; pvSend({ t: 'st', mem: PVR.mem, mode: PVR.mode, host: pvMe() }); } pvDraw(); }
+const pvMyOk = mode => mode === 'team' || mode === 'duel';      // modes the map maker makes maps for
+const pvMyName = code => { const m = code && typeof meDecode === 'function' ? meDecode(code) : null; return m ? (m.name || '내 맵') : ''; };
+function pvShare() { if (PVR && PVR.host) { PVR.mode = modeSel; if (PVR.my) { const m = typeof meDecode === 'function' ? meDecode(PVR.my) : null; if (!m || m.mode !== PVR.mode) PVR.my = ''; } pvSend({ t: 'st', mem: PVR.mem, mode: PVR.mode, host: pvMe(), my: PVR.my || '' }); } pvDraw(); }
+function pvNextMap() {      // host: 무작위 맵 -> each saved map of this mode -> 무작위 맵
+  const mode = PVR.mode || modeSel, list = typeof meMyFor === 'function' ? meMyFor(mode) : [];
+  if (!list.length) { pvNote('이 모드로 저장한 내 맵이 없어요. 메뉴의 맵 만들기에서 만들 수 있어요.'); return; }
+  const codes = list.map(m => meCode(m)), i = codes.indexOf(PVR.my); PVR.my = i + 1 < codes.length ? codes[i + 1] : ''; pvShare();
+}
 function pvIn(m) {
   if (!PVR || !m || typeof m !== 'object' || m.code !== PVR.code || typeof m.from !== 'string' || m.from === pvMe()) return;
   const nm = typeof m.n === 'string' ? m.n.slice(0, 24) : '게스트';
@@ -217,7 +224,7 @@ function pvIn(m) {
       if (!m.mem.some(q => q && q.id === pvMe())) { if (PVR.in) { pvClose(); pvNote('방에서 나왔어요.'); } return; }
       const first = !PVR.in; PVR.in = true; PVR.hostId = m.from; PVR.mem = m.mem.filter(q => q && typeof q.id === 'string').slice(0, PV_SEATS * 2).map(q => ({ id: q.id, n: String(q.n || '').slice(0, 24), t: q.t === 1 ? 1 : 0 }));
       if (typeof m.mode === 'string' && m.mode !== modeSel && MODE_LIST.some(x => x.id === m.mode)) { modeSel = m.mode; try { mapByMode = {}; mapChoice = -1; modeApply(); savePrefs(); if (state === 'menu') setup(false); } catch (e) { quietErr(e); } }
-      PVR.mode = m.mode; if (first) pvOpen(true); else pvDraw();
+      PVR.mode = m.mode; PVR.my = typeof m.my === 'string' && m.my.length < 3000 ? m.my : ''; if (first) pvOpen(true); else pvDraw();
     } else if ((m.t === 'full' || m.t === 'gone') && m.to === pvMe()) { pvClose(); pvNote(m.t === 'full' ? '방이 가득 찼어요.' : '방에서 나왔어요.'); }
     else if (m.t === 'bye' && m.from === PVR.hostId) { pvClose(); pvNote('방장이 나가서 방이 없어졌어요.'); }
     else if (m.t === 'go' && m.from === PVR.hostId && Number.isInteger(m.k)) { const me = PVR.mem.find(q => q.id === pvMe()); PVJ = { code: PVR.code, n: PVR.mem.length, t: me ? me.t : 0 }; pvShow(false); PVR.back = true; ptFollow(m.k, String(m.mode || '')); }
@@ -243,7 +250,7 @@ function pvStart() {
   if (!PVR || !PVR.host) return;
   if (NET_OFFLINE) { pvSend({ t: 'off' }); pvNote('비공개 게임은 사이트(frenchfries777.com)에서만 시작할 수 있어요.'); return; }
   const me = PVR.mem.find(q => q.id === pvMe());
-  PVJ = { code: PVR.code, n: PVR.mem.length, t: me ? me.t : 0 }; PVR.back = true; pvShow(false);
+  PVJ = { code: PVR.code, n: PVR.mem.length, t: me ? me.t : 0, my: PVR.my || '' }; PVR.back = true; pvShow(false);
   startOnline();
 }
 function pvJoined(k) {      // net.js becomeGuest: the host got its server room, so it calls the others in
@@ -278,7 +285,7 @@ function pvDraw(force) {
   else if (pvV === 'code' || pvV === 'wait') h = '<div class="pvCard pvC"><div class="pvHd"><div class="pvT">코드로 입장</div></div><label class="pvBoxes">' + Array.from({ length: PV_LEN }, (_, i) => '<span class="pvBx" data-i="' + i + '"></span>').join('') + '<input id="pvCodeIn" maxlength="' + PV_LEN + '" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="방 코드"' + (pvV === 'wait' ? ' disabled' : '') + '></label><div class="pvBtns"><button type="button" class="ptB g pvW" data-pv="back">취소</button><button type="button" class="ptB pvW2" data-pv="enter"' + (pvV === 'wait' ? ' disabled' : '') + '>' + (pvV === 'wait' ? '찾는 중' : '입장') + '</button></div></div>';
   else if (PVR) {
     const md = MODE_LIST.find(x => x.id === (PVR.mode || modeSel)), host = PVR.host;
-    h = '<div class="pvCard pvR"><div class="pvHd"><div class="pvT">비공개 게임</div><button type="button" class="pvMode" data-pv="mode"' + (host ? '' : ' disabled') + '>' + pvEsc(md ? md.name : '') + (md && md.size ? ' · ' + pvEsc(md.size) : '') + (host ? ' ▾' : '') + '</button></div>'
+    h = '<div class="pvCard pvR"><div class="pvHd"><div class="pvT">비공개 게임</div><button type="button" class="pvMode" data-pv="mode"' + (host ? '' : ' disabled') + '>' + pvEsc(md ? md.name : '') + (md && md.size ? ' · ' + pvEsc(md.size) : '') + (host ? ' ▾' : '') + '</button>' + (pvMyOk(PVR.mode || modeSel) ? '<button type="button" class="pvMode pvMap" data-pv="map"' + (host ? '' : ' disabled') + '>' + pvEsc(PVR.my ? pvMyName(PVR.my) : '무작위 맵') + (host ? ' ▾' : '') + '</button>' : '') + '</div>'
       + '<div class="pvCodeRow"><span class="pvCl">방 코드</span><b class="pvCode">' + pvEsc(PVR.code) + '</b><button type="button" class="ptB pvCopy" data-pv="copy">복사</button></div><div class="pvTeams">';
     for (const t of [0, 1]) {
       h += '<div class="pvTeam"><span class="pvTag t' + t + '">' + (t ? '레드' : '블루') + '</span>';
@@ -324,7 +331,7 @@ function pvDraw(force) {
 .pvBtns{display:flex;gap:14px;justify-content:center}.pvW{width:160px;height:56px;font-size:17px}.pvW2{width:240px;height:56px;font-size:19px}
 .ptB:disabled{opacity:.5;cursor:default}
 .pvR{width:min(900px,62vw)}.pvF{width:min(420px,32vw)}
-.pvMode{border:0;border-radius:10px;background:#2a1a52;color:#d9b8ff;font:700 16px 'IBM Plex Sans KR',sans-serif;padding:8px 14px;cursor:pointer}.pvMode:disabled{cursor:default}
+.pvMode{border:0;border-radius:10px;background:#2a1a52;color:#d9b8ff;font:700 16px 'IBM Plex Sans KR',sans-serif;padding:8px 14px;cursor:pointer}.pvMode:disabled{cursor:default}.pvHd .pvMode{margin-left:auto}.pvHd .pvMap{margin-left:0;background:#123a33;color:#9ff5e3}
 .pvCodeRow{display:flex;align-items:center;gap:20px;margin-top:18px;background:#0c0f17;border-radius:16px;padding:12px 22px}.pvCl{color:#9aa3b5;font-weight:700}
 .pvCode{font:700 clamp(34px,5vw,58px) 'Rajdhani',sans-serif;letter-spacing:.22em;color:#ffd34d}.pvCopy{margin-left:auto;width:110px;height:48px;font-size:16px}
 .pvTeams{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;flex:1;min-height:0}.pvTeam{display:flex;flex-direction:column;gap:10px}
@@ -362,6 +369,7 @@ function pvDraw(force) {
     else if (a === 'inv') pvInvite(b.dataset.u);
     else if (a === 'seat') { const to = +b.dataset.t, me = PVR && PVR.mem.find(q => q.id === pvMe());
       if (me && me.t !== to) { if (PVR.host) { if (pvSeatOk(PVR.mem, to)) { me.t = to; pvShare(); } } else pvSend({ t: 'mv', to }); } }
+    else if (a === 'map' && PVR && PVR.host) pvNextMap();
     else if (a === 'mode' && PVR && PVR.host) { pvShow(false); PVR.back = true; const c = ptEl('modeChip'); if (c) c.click(); }
   });
   t.addEventListener('click', e => { const b = e.target.closest('[data-pv]'); if (!b) return; const g = PVI.got; PVI.got = null; t.hidden = true; if (b.dataset.pv === 'yes' && g && g.until > Date.now()) { if (state === 'play') return; pvJoin(g.code); } });
