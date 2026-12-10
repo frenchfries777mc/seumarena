@@ -69,7 +69,7 @@ function clApply(m) {
     try { if (clObj(P.l)) loadouts = JSON.parse(JSON.stringify(P.l)); if (HEROES[P.c]) chosen = P.c; } catch (e) { quietErr(e); }
   }
   try { if (achScan()) localStorage.setItem(COS_KEY, JSON.stringify(COS)); } catch (e) { quietErr(e); }      // merged stats may reach an achievement
-  for (const f of [goldUi, accountUi, updatePick, markSel]) try { f(); } catch (e) { quietErr(e); }
+  for (const f of [goldUi, accountUi, updatePick, markSel, typeof heroLockRefresh === 'function' ? heroLockRefresh : null]) if (f) try { f(); } catch (e) { quietErr(e); }
 }
 /* the server */
 async function clToken() {

@@ -87,7 +87,7 @@ function netReset() {
   const shut = () => { for (const c of cs) try { c.close(); } catch (e) { quietErr(e); } if (pr) try { pr.destroy(); } catch (e) { quietErr(e); } };
   if (linger) setTimeout(shut, 600); else shut();      // give the last message time to leave before the connections go
   if (NET.hostConn) try { NET.hostConn.close(); } catch (e) { quietErr(e); }
-  Object.assign(NET, { role: null, peer: null, hostConn: null, members: [], phase: 'idle', rec: false, evs: [], room: -1, me: -1, waitEnd: 0, onRoomGone: null, heard: 0, ps: null, rtt: 0, tOff: null, jit: .02, delay: .1, tok: null, rc: null, gone: [], res: null, draft: null, rkDrop: null, ptRes: {}, pvCode: '', pvN: 0 }); netBadge(false);
+  Object.assign(NET, { pvMy: '', role: null, peer: null, hostConn: null, members: [], phase: 'idle', rec: false, evs: [], room: -1, me: -1, waitEnd: 0, onRoomGone: null, heard: 0, ps: null, rtt: 0, tOff: null, jit: .02, delay: .1, tok: null, rc: null, gone: [], res: null, draft: null, rkDrop: null, ptRes: {}, pvCode: '', pvN: 0 }); netBadge(false);
   netOut = null; netSq = 0; inHist = [];
 }
 const newPeer = id => new Peer(id, Object.assign({ debug: 0 }, PEER_SERVER, PEERJS_ICE_CONFIG));
@@ -288,7 +288,7 @@ function hostAccept(c, tok) {
       if (netRanked() && !mem.tok) { try { c.send({ t: 'busy' }); } catch (e) { quietErr(e); } setTimeout(() => { try { c.close(); } catch (e) { quietErr(e); } }, 500); return; }      // ranked: signed-in players only
       NET.members.push(mem); waitApply();
       { const now = performance.now(), g = Math.min(5, waitSec) * 1000; if (NET.waitEnd - now < g) NET.waitEnd = now + g; }
-      if (typeof m.pv === 'string' && /^[A-Z0-9]{5}$/.test(m.pv) && !NET.pvCode) { NET.pvCode = m.pv; NET.pvN = Math.max(1, Math.min(NET.max, m.pvn | 0)); NET.waitEnd = performance.now() + 40000; }      // 비공개 게임: the room is locked to its code
+      if (typeof m.pv === 'string' && /^[A-Z0-9]{5}$/.test(m.pv) && !NET.pvCode) { NET.pvCode = m.pv; NET.pvN = Math.max(1, Math.min(NET.max, m.pvn | 0)); NET.waitEnd = performance.now() + 40000; NET.pvMy = typeof m.pvm === 'string' && m.pvm.length < 3000 ? m.pvm : ''; }      // 비공개 게임: the room is locked to its code (pvm: the host's own map, mapedit.js)
       mem.pvt = NET.pvCode ? (m.pvt === 1 ? 1 : 0) : -1;
       if (pt && pn > 1 && !held) { (NET.ptRes || (NET.ptRes = {}))[pt] = { pn, at: performance.now() }; }      // the leader: keep the party's seats      // someone just arrived: leave time for the next one to find the room too
       mem.rtok = Math.random().toString(36).slice(2, 12); c.send({ t: 'welcome', room: NET.room, tok: mem.rtok });
@@ -305,7 +305,7 @@ function hostAccept(c, tok) {
       mem.f.remote = mem; mem.f.human = true; mem.f.netIn = null; mem.fi = fighters.indexOf(mem.f);
       NET.members.push(mem); NET.rec = true; NET.rejoins = (NET.rejoins || 0) + 1;
       const roster = fighters.map(f => ({ nm: f.nick, cos: f.cos, hu: f.human ? 1 : 0 }));
-      try { c.send({ t: 'start', re: 1, you: mem.fi, team: mem.f.team, map: curMap, mode: NET.mode, roster, tok: mem.rtok }); } catch (e) { quietErr(e); }
+      try { c.send({ t: 'start', re: 1, you: mem.fi, team: mem.f.team, map: curMap, my: (MAPS[curMap] || {}).my ? NET.pvMy : undefined, mode: NET.mode, roster, tok: mem.rtok }); } catch (e) { quietErr(e); }
     } else if (m.t === 'in' || m.t === 'ping') {
       const mem = NET.members.find(x => x.conn === c); if (!mem) return;
       const now = performance.now(); mem.heard = now;
@@ -347,11 +347,13 @@ function hostStart() {
   const humans = (DED ? [] : [{ hero: chosen, lo: loadoutOf(chosen), local: true, cos: myCos(chosen), name: PROF.name, line: myDuelLine(), uid: MYFR.uid, fr: MYFR.fr }]).concat(NET.members.map(m => ({ hero: m.hero, lo: m.lo, remote: m, cos: m.cos, name: m.name, line: m.line, uid: m.uid, fr: m.fr, pt: m.pt })));
   try { const md = modeEntry(NET.mode), tm = md && friendTeams(humans, md.teams | 0, md.per | 0); if (tm) humans.forEach((h, i) => { h.tm = tm[i]; }); } catch (e) { quietErr(e); }
   if (NET.pvCode && (modeEntry(NET.mode) || {}).teams === 2) humans.forEach(h => { if (h.remote && h.remote.pvt >= 0) h.tm = h.remote.pvt; });      // 비공개 게임: the teams picked in the room
-  startMatchIn(NET.mode, humans);
+  const myI = NET.pvCode && NET.pvMy && typeof meUseCode === 'function' ? meUseCode(NET.pvMy, NET.mode) : -1;      // 비공개 게임 with the host's own map
+  if (myI >= 0) { const md = modeOf(NET.mode), had = md.maps.includes(myI), keep = mapChoice; if (!had) md.maps.push(myI); mapChoice = myI; try { startMatchIn(NET.mode, humans); } finally { mapChoice = keep; if (!had) md.maps.splice(md.maps.indexOf(myI), 1); } }
+  else startMatchIn(NET.mode, humans);
   if (!NET.members.length) { const p = NET.peer; NET.peer = null; NET.role = null; NET.phase = 'idle'; try { p.destroy(); } catch (e) { quietErr(e); } return; }      // nobody came: the room closes, the match is offline
   NET.rec = true; NET.evs = []; snapAcc = 0;
   const roster = fighters.map(f => ({ nm: f.nick, cos: f.cos, hu: f.human ? 1 : 0 }));
-  for (const m of NET.members) try { m.conn.send({ t: 'start', you: m.fi, team: m.f.team, map: curMap, mode: NET.mode, roster }); } catch (e) { quietErr(e); }
+  for (const m of NET.members) try { m.conn.send({ t: 'start', you: m.fi, team: m.f.team, map: curMap, my: (MAPS[curMap] || {}).my ? NET.pvMy : undefined, mode: NET.mode, roster }); } catch (e) { quietErr(e); }
 }
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 /* what a guest needs to predict its own walking: the highest input number the host has taken in, how long ago, and the speed (0 = do not predict) */
@@ -483,7 +485,7 @@ function guestStart(m) {
   rankDraftHide();
   NET.mode = netModeOf(m.mode); useMode(NET.mode);
   NET.phase = 'play'; NET.me = m.you; VIEW = m.team; NET.roster = Array.isArray(m.roster) ? m.roster : [];
-  loadMap(Number.isInteger(m.map) && MAPS[m.map] ? m.map : 0);
+  { let mi = m.map; if (typeof m.my === 'string' && m.my.length < 3000 && typeof meUseCode === 'function') { const j = meUseCode(m.my); if (j >= 0) mi = j; } loadMap(Number.isInteger(mi) && MAPS[mi] ? mi : 0); }      // 비공개 게임: the host's own map comes as its code
   fighters = []; bullets = []; parts = []; texts = []; rings = []; zones = []; minions = []; timers = []; strikes = []; tempWalls.clear();
   score = [0, 0]; timeLeft = MATCH_TIME; player = null; inAcc = 0; netOut = null; netSq = 0; inHist = []; NET.ps = null;
   enterPlay();
@@ -537,7 +539,10 @@ function applySnap(s) {
       const o = old.find(q => q.t0 !== undefined && q.kind === n.kind && q.col === n.col && Math.abs(q.x - n.x) < 2 && Math.abs(q.y - n.y) < 2 && q.r === n.r);
       if (o) n.t0 = o.t0; return n; }); }
   { const oldTk = minions.find(o => o.kind === 'turkey');
-  minions = s.m.map(m => ({ minion: true, kind: m[0], x: m[1], y: m[2], team: m[3], hp: m[4], max: m[5], hit: !!m[6], aim: m[7], a: m[7], sw: time - m[8], side: m[9], b: {}, dead: false, bob: time * 8 }));
+  { const old = minions.slice(), used = new Set();      // keep each minion's own history so it slides between snapshots instead of jumping 20 times a second (user 2026-12-10: 부르트 소환 몹 끊김)
+    minions = s.m.map(m => { let p = null, pd = 6400; for (const o of old) { if (used.has(o) || o.kind !== m[0] || o.team !== m[3]) continue; const d = (o.nx - m[1]) ** 2 + (o.ny - m[2]) ** 2; if (d < pd) { pd = d; p = o; } } if (p) used.add(p);
+      const ih = p && p.ih ? p.ih.slice(-5) : []; if (s.ts != null) ih.push({ t: s.ts, x: m[1], y: m[2] });
+      return { minion: true, kind: m[0], x: p ? p.x : m[1], y: p ? p.y : m[2], nx: m[1], ny: m[2], ih, team: m[3], hp: m[4], max: m[5], hit: !!m[6], aim: m[7], a: m[7], sw: time - m[8], side: m[9], b: {}, dead: false, bob: p ? p.bob : time * 8 }; }); }
     const nt = minions.find(o => o.kind === 'turkey'); if (nt && oldTk) { nt.rx = oldTk.rx ?? oldTk.x; nt.ry = oldTk.ry ?? oldTk.y; } }      // 칠면조 잡기: the guest draws the turkey easing toward each snapshot (tail.js drawMinion uses rx/ry), so it glides instead of jumping (2026-11-26)
   strikes = s.k.map(k => ({ x: k[0], y: k[1], r: k[2], t: k[3], max: k[4], col: k[5] }));
   if (s.md !== undefined && typeof applyModeSnap === 'function') try { applyModeSnap(s.md); } catch (e) { quietErr(e); }
@@ -604,6 +609,9 @@ function guestStep(dt) {
     if (f !== player) { let da = f.na - f.aim; da = Math.atan2(Math.sin(da), Math.cos(da)); f.aim += da * k; }
     f.swing = Math.max(0, f.swing - dt); f.spin = Math.max(0, f.spin - dt);
   }
+  for (const m of minions) { if (m.nx === undefined) continue; const px = m.x, py = m.y, ip = m.ih && m.ih.length && netRT != null ? interpAt(m.ih, netRT) : [m.nx, m.ny];
+    const ex = ip[0] - m.x, ey = ip[1] - m.y; if (ex * ex + ey * ey > 25600) { m.x = ip[0]; m.y = ip[1]; } else { const kk = Math.min(1, dt * 22); m.x += ex * kk; m.y += ey * kk; }
+    m.bob = (m.bob || 0) + Math.min(12, Math.hypot(m.x - px, m.y - py) / Math.max(dt, 1e-3) * .05) * dt; }
   for (const b of bullets) { b.x += b.vx * dt; b.y += b.vy * dt; }
   for (const z of zones) z.t -= dt;
   for (const s of strikes) s.t = Math.max(.01, s.t - dt);
