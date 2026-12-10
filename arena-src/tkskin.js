@@ -71,7 +71,7 @@ function ntShot(b) {
     case 'bow': ctx.fillStyle = C[1]; ctx.fillRect(-12, -.8, 16, 1.6); ntStar4(ctx, 6, 0, 6, C[0]); ntStar4(ctx, 6, 0, 2.5, '#ffffff'); break;      // a star-tipped arrow
     case 'shuriken': ctx.rotate(t * 18); ntStar4(ctx, 0, 0, 8, aw ? C[1] : '#0d0f14'); ctx.fillStyle = C[0]; ctx.beginPath(); ctx.arc(0, 0, 2, 0, 7); ctx.fill(); break;      // a spinning shadow star
     case 'pistol': ctx.fillStyle = hexA(C[0], .3); ctx.beginPath(); ctx.arc(0, 0, 8, 0, 7); ctx.fill(); ctx.fillStyle = C[0]; ctx.beginPath(); ctx.arc(0, 0, 3.4, 0, 7); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-1, -1, 1.2, 0, 7); ctx.fill(); break;      // a firefly
-    case 'rifle': { const g = ctx.createLinearGradient(-22, 0, 6, 0); g.addColorStop(0, hexA(C[0], 0)); g.addColorStop(.5, C[1]); g.addColorStop(1, C[2]); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(6, 0); ctx.quadraticCurveTo(-8, -5, -22, -2); ctx.lineTo(-22, 2); ctx.quadraticCurveTo(-8, 5, 6, 0); ctx.fill(); break; }      // an aurora streak
+    case 'rifle': { ctx.scale(1.5, 1.5); const g = ctx.createLinearGradient(-22, 0, 6, 0); g.addColorStop(0, hexA(C[0], 0)); g.addColorStop(.5, C[1]); g.addColorStop(1, C[2]); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(6, 0); ctx.quadraticCurveTo(-8, -5, -22, -2); ctx.lineTo(-22, 2); ctx.quadraticCurveTo(-8, 5, 6, 0); ctx.fill(); break; }      // an aurora streak
     default: ntStar4(ctx, 0, 0, 6, C[0]);
   }
   if (k === 2 || aw) { ctx.rotate(t * 4); for (let j = 0; j < 4; j++) { const q = j * Math.PI / 2; ntStar4(ctx, Math.cos(q) * 13, Math.sin(q) * 13, 2.4, aw ? '#ffffff' : C[2]); } }

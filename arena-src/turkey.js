@@ -7,7 +7,9 @@ const TK_TEAM = 9, TK_HP = 300, TK_GAP = 6, TK_FIRST = 3, TK_SPD = 150, TK_FLEE 
 const TK = { on: false, next: 0 };
 /* 거인 사냥 (mode giant): its numbers and state, here so setup() can run before the giant block near the end */
 const GI_R = 24;      // lives shared by the 5 · extra body radius for hits on the giant
-const GI_X = { hp: 50, dmg: 1.25, lives: 12, shot: 1.8, reach: 1.3, melee: 1.45, area: 1.4 };      // the giant = the player's OWN character made big (user 2026-12-03): hp x, damage x, bullet size x, bullet range x, melee reach x, area radius x (TEMP, tuned by bot matches)
+const GI_X = { hp: 37, dmg: 1.25, lives: 12, shot: 1.8, reach: 1.3, melee: 1.45, area: 1.4 };      // the giant = the player's OWN character made big (user 2026-12-03): hp x, damage x, bullet size x, bullet range x, melee reach x, area radius x (TEMP, tuned by bot matches)
+const GI_HP = {"tionis":0.9,"harald":1.1,"herbal":1.3,"smg":0.75,"sword":0.85,"gloves":0.65,"bow":1.4,"chef":0.9,"bounty":0.4,"shuriken":1.15,"rifle":0.9,"shade":1.4,"pistol":0.9,"wizard":0.8,"magiccard":1.1,"grenade":1.1,"gardener":1.05,"shieldman":0.9,"bazooka":1.35,"shotgun":1.15,"nightknight":2.85,"samurai":0.9};      // 거인 사냥: extra hp x per character on top of GI_X.hp, so any character as the giant gives hunters ~50 % (user 2026-12-10 "너무 쏄 때도 너무 약할 때도"; TEMP, from bot matches)
+const giHpX = f => GI_X.hp * ((f && GI_HP[f.h && f.h.id]) || 1);
 const GI = { on: false, gi: -1 };
 const giOf = () => GI.gi >= 0 ? fighters[GI.gi] : null;
 const giSpawn = (team, slot) => team === 1 ? freeNear((COLS - 4) * T, ROWS / 2 * T) : freeNear(2.5 * T, (ROWS / 2 + (slot - 2) * 1.6) * T);

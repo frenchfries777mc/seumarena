@@ -884,15 +884,15 @@ function drawChatBubble(f) {
 /* the end screen: my side on the left, the other side on the right; the winners do their pose, the losers slump */
 let winRun = 0;
 function winScreen(won, draw) {
-  const cvs = document.getElementById('winCanvas'), c = cvs.getContext('2d'), run = ++winRun, Wc = cvs.width, Hc = cvs.height;
+  const cvs = document.getElementById('winCanvas'), c = cvs.getContext('2d'), run = ++winRun, Wc = cvs.width, Hc = cvs.height; c.clearRect(0, 0, Wc, Hc);
   const mine = fighters.filter(f => f && f.team === VIEW), rt = curMode === 'star' || curMode === 'ko3' ? score.map((v, t) => t).filter(t => t !== VIEW).sort((a, b) => (score[b] | 0) - (score[a] | 0))[0] : curMode === 'hot4' ? [0, 1, 2, 3].filter(t => t !== VIEW).sort((a, b) => (score[b] | 0) - (score[a] | 0))[0] : curMode === 'duo' ? (RD.win >= 0 && RD.win !== VIEW ? RD.win : RD.out.filter(t => t !== VIEW).pop() ?? -1) : -1, theirs = fighters.filter(f => f && f.team !== VIEW && (rt < 0 || f.team === rt));      // 4팀 핫존: only the best other team stands opposite (투 레프트: the winning pair, or the pair that lasted longest)
   const figs = [];
   const place = (list, x0, x1, win) => { const n = list.length, sc = n >= 3 ? 1.15 : n === 2 ? 1.5 : 1.9; list.forEach((f, i) => figs.push({ f, win, x: x0 + (x1 - x0) * (n === 1 ? .5 : (i + .5) / n), sc, w: (x1 - x0) / n })); };
-  place(mine, 10, Wc / 2 - 10, won || draw); place(theirs, Wc / 2 + 10, Wc - 10, !won || draw);
+  place(mine, 10, Wc / 2 - 10, won || draw); place(theirs, Wc / 2 + 10, Wc - 10, !won || draw || ((curMode === 'solo' || curMode === 'star') && modeOutcome().place > 1));      // 원 레프트 / 리워드 헌터 2-3등: the real 1st poses as a winner too (user 2026-12-10)
   const conf = []; if (won) for (let i = 0; i < 90; i++) conf.push({ x: Math.random() * Wc, y: -Math.random() * Hc, vy: 40 + Math.random() * 70, vx: (Math.random() - .5) * 30, r: Math.random() * 6, vr: (Math.random() - .5) * 8, w: 5 + Math.random() * 5, h: 3 + Math.random() * 4, col: ['#ff5d73', '#ffd34d', '#5fff8a', '#4dd9ff', '#c17bff'][i % 5] });
   let last = performance.now();
   (function fr(now) {
-    if (run !== winRun || state !== 'over') return;
+    if (run !== winRun || (state !== 'over' && !(typeof soloOutShown !== 'undefined' && soloOutShown && state === 'play'))) return;      // 2026-12-10: a player knocked out early sees the result while the match goes on (state 'play'): draw it then too, or the canvas kept the LAST match's picture (old partner, win pose)
     const dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
     c.clearRect(0, 0, Wc, Hc);
     c.save(); c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 2; c.setLineDash([6, 6]); c.beginPath(); c.moveTo(Wc / 2, 20); c.lineTo(Wc / 2, Hc - 10); c.stroke(); c.restore();
