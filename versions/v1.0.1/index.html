@@ -1,4 +1,5 @@
-<!doctype html><meta charset="utf-8"><base href="/seumarena/"><script>(function(){var P='v1.0.1:';
+<!doctype html><meta charset="utf-8"><!--seum-old-lock--><script>addEventListener('DOMContentLoaded',function(){var d=document.createElement('div');d.textContent='이전 버전 v1.0.1 · 재화를 얻을 수 없어요';d.setAttribute('translate','no');
+d.style.cssText="position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:90;background:#3a2710;color:#ffd34d;font:700 "+(innerWidth<900?12:15)+"px 'IBM Plex Sans KR',sans-serif;padding:"+(innerWidth<900?'5px 14px':'7px 18px')+";border-radius:999px;pointer-events:none;white-space:nowrap";document.body.append(d);});</script><base href="/seumarena/"><script>(function(){var P='v1.0.1:';
 if(!/[?&]offline=1(&|$)/.test(location.search)){try{history.replaceState(null,'',location.pathname+(location.search?location.search+'&':'?')+'offline=1'+location.hash);}catch(e){}}
 var S=Storage.prototype,g=S.getItem,s=S.setItem,r=S.removeItem;
 S.getItem=function(k){return g.call(this,P+k);};S.setItem=function(k,v){return s.call(this,P+k,v);};S.removeItem=function(k){return r.call(this,P+k);};
@@ -7241,7 +7242,7 @@ function drawMasteryLogo(cv,ri){const [t,sub]=MS_TS(ri),n=MS_TIERS[t][1],col=MS_
  // ribbon with roman numeral
  if(n>1){const rc=t===7?'#2a1418':DD;P(rc,()=>{x.moveTo(26,102);x.lineTo(102,102);x.lineTo(110,108);x.lineTo(102,124);x.lineTo(26,124);x.lineTo(18,108);x.closePath()});
   x.fillStyle=t===7?G:W;x.font='900 17px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(ROM[sub],64,114)}}
-function addMp(h, n) { if (!HEROES[h]) return; COS.mp[h] = mpOf(h) + Math.max(0, Math.round(n)); }
+function addMp(h, n) { if (!HEROES[h]) return; COS.mp[h] = mpOf(h); }
 /* player level: level L needs 150 + 50 (L - 1) xp to pass */
 function levelOf() { let xp = Math.max(0, Math.floor(+COS.xp || 0)), lv = 1; while (xp >= 150 + 50 * (lv - 1) && lv < 999) { xp -= 150 + 50 * (lv - 1); lv++; } return { lv, into: xp, need: 150 + 50 * (lv - 1) }; }
 /* what a match pays, by mode: kk karma per kill, kw karma for the win, mm mastery multiplier */
@@ -7298,10 +7299,10 @@ function giveReward(kind, n) {
   }
   if (kind === 'su') { const p = pick(skShut()); if (p) { COS.su.push(p[0] + ':' + p[1]); return { kind, hero: p[0], sk: p[1] }; } kind = 'cr'; n = SK_PRICE; }      // nothing locked left: its worth in crystals
   if (kind === 'g') { COS.gold += n; return { kind, n }; }
-  if (kind === 'cr') { COS.cr = (COS.cr | 0) + n; return { kind, n }; }
-  if (kind === 'tl') { COS.tl = (COS.tl | 0) + n; return { kind, n }; }
+  if (kind === 'cr') { COS.cr = COS.cr | 0; return { kind, n }; }
+  if (kind === 'tl') { COS.tl = COS.tl | 0; return { kind, n }; }
   if (kind === 'px') { COS.xp += n; return { kind, n }; }
-  if (kind === 'k') { COS.karma += n; return { kind, n }; }
+  if (kind === 'k') { COS.karma += 0; return { kind, n }; }
   const hero = kind === 'cx' && HEROES[chosen] ? chosen : pick(Object.keys(HEROES)); addMp(hero, n); return { kind, n, hero };
 }
 const karmaOpen = () => KARMA_ROAD.some(r => COS.karma >= r[0] && !COS.kr.includes(r[0]));
@@ -12791,7 +12792,7 @@ async function gxpCall(kind) {
   try { const r = await sbRpc('seumarena_guild_xp', { p_kind: kind }); if (r && r.r === 'ok') { GXP.xp = r.xp | 0; GXP.ok = true; return r; } } catch (e) { quietErr(e); }
   return null;
 }
-function gcAdd(n) { const before = COS.gc | 0; COS.gc = Math.min(gcCap(), before + n); return COS.gc - before; }
+function gcAdd(n) { const before = COS.gc | 0; COS.gc = before; return COS.gc - before; }
 function gcWin() {      // a won match (tail.js endGame): coins for me, XP for my guild
   const el = $('gcGain'); if (el) el.hidden = true;
   if (typeof GUILD === 'undefined' || !GUILD.g || !signedIn()) return;
@@ -15549,10 +15550,10 @@ function endGame(keepRunning) {
     { const e = $('streakGain'); e.hidden = !(sk && sk.st); if (sk && sk.st) { e.className = sk.st; e.textContent = sk.st === 'up' ? '🔥 ' + sk.ws + '연승' : sk.st === 'keep' ? '🔥 ' + sk.ws + '연승 유지' : '연승 끊김'; } }
     $('goldGain').hidden = !pay; $('crGain').hidden = true; $('tlGain').hidden = true; $('mpCard').hidden = true;
     if (pay) {
-      const m0 = masteryOf(hid); COS.gold += pay.gold; if (win && !draw) COS.cr = (COS.cr | 0) + WIN_CR;      // 승리마다 크리스탈 +3 (user 2026-11-16)
-       COS.karma += pay.karma; COS.xp += pay.xp; addMp(hid, pay.mp);
+      const m0 = masteryOf(hid); COS.gold += pay.gold; if (win && !draw) COS.cr = COS.cr | 0;      // 승리마다 크리스탈 +3 (user 2026-11-16)
+       COS.karma += 0; COS.xp += pay.xp; addMp(hid, pay.mp);
        { const e = $('gcGain'); if (e) e.hidden = true; } if (win && !draw && typeof gcWin === 'function') try { gcWin(); } catch (e) { quietErr(e); }      // 길드 코인 / 길드 XP (gshop.js)
-       if (curMode === 'turkey') COS.tl = (COS.tl | 0) + (player.tk | 0);      // 칠면조 다리: one per turkey this player caught
+       if (curMode === 'turkey') COS.tl = COS.tl | 0;      // 칠면조 다리: one per turkey this player caught
        if (isDuelMode(curMode) && DUEL.line && DUEL.line[player.team]) { const li = DUEL.li[player.team] | 0; new Set(DUEL.line[player.team].slice(0, li + 1)).forEach(id => { if (id && id !== hid) addMp(id, pay.mp); }); }      // 듀얼: every character that came out gets the mastery, not only the last one (user 2026-11-23)
        dqMatch({ mode: curMode, win, kills: player.kos || 0, place: solo ? oc.place : 0, hero: hid, dealt: player.dealt || 0 }); achMatch({ mode: curMode, win, first: oc.win, kills: player.kos || 0, deaths: player.deaths || 0, hero: hid, n: fighters.length, mvp: matchMvp(first, draw) === player }); saveCos(); goldUi();
       $('goldGainN').textContent = '+' + pay.gold; $('tlGain').hidden = curMode !== 'turkey'; $('tlGainN').textContent = '+' + (player.tk | 0); $('crGain').hidden = !(win && !draw); $('karmaGain').hidden = !pay.karma; $('karmaGainN').textContent = '+' + pay.karma; $('mpGainN').textContent = '+' + pay.mp; $('xpGainN').textContent = '+' + pay.xp;
