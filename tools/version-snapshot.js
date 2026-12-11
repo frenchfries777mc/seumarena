@@ -6,6 +6,7 @@
    - ?offline=1, so an old copy never joins the live server's rooms (the server runs only the newest game),
    - its own save: every localStorage key gets a "v<ver>:" prefix, so an old copy never reads or overwrites the real save,
    - no account (ff-auth.js is not loaded), so an old copy never syncs a save, achievements or rank to the account.
+   - no mastery points, karma, crystals, guild coins or event currency, and a band saying so (version-lock.js).
    Then add the version to VERSIONS in site/site.js (newest first). */
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const ver = process.argv[2], commit = process.argv[3] || 'HEAD';
@@ -18,6 +19,7 @@ var S=Storage.prototype,g=S.getItem,s=S.setItem,r=S.removeItem;
 S.getItem=function(k){return g.call(this,P+k);};S.setItem=function(k,v){return s.call(this,P+k,v);};S.removeItem=function(k){return r.call(this,P+k);};
 document.title='SeumArena v${ver}';})();</script>`;
 html = '<!doctype html><meta charset="utf-8">' + head + html.replace(/^\s*<!doctype html>/i, '').split('https://frenchfries777.com/games/ff-auth.js').join('data:text/javascript,0');
+html = require('./version-lock.js').lockOld(html, ver).html;      // no mastery / karma / crystals / guild coins / event currency in old versions, with a band saying so
 const out = path.join(ROOT, 'versions', 'v' + ver); fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'index.html'), html);
 console.log('versions/v' + ver + '/index.html', Math.round(html.length / 1024) + ' KB from', commit);
