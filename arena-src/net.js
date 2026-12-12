@@ -14,10 +14,9 @@ const PEER_SERVER = null;
    The server (sa-host.js) counts the people in its other waiting rooms and tells each waiting room through __sad.setWait(sec). A full room starts at once. */
 let waitSec = /[?&]dedicated=1(&|$)/.test(location.search) ? WAIT_FEW : WAIT_SEC;      // a server room starts at 3 s, so the rule holds even on a server whose sa-host.js predates setWait; sa-host raises it to 15 s while someone waits elsewhere
 let srvWait = waitSec;      // what sa-host last said; a server room that already holds 2+ people also counts as 'someone else is waiting' (user 2026-11-25: 2명인데 3초)
-const waitOneParty = () => { const m = NET.members; return m.length >= 2 && !!m[0].pt && m.every(x => x.pt === m[0].pt); };      // user 2026-12-12 "여러명이 한 파티일 때는 대기시간 3초": a room that holds one party and nobody else waits WAIT_FEW s, however many they are
 function waitApply() {
   if (!DED) return;
-  const n = waitOneParty() ? WAIT_FEW : srvWait === WAIT_SEC || NET.members.length >= 2 ? WAIT_SEC : WAIT_FEW; if (n === waitSec) return;
+  const n = srvWait === WAIT_SEC || NET.members.length >= 2 ? WAIT_SEC : WAIT_FEW; if (n === waitSec) return;
   const d = (n - waitSec) * 1000; waitSec = n; if (NET.role === 'host' && NET.phase === 'wait' && NET.members.length) NET.waitEnd += d;
 }
 /* Own TURN server (coturn on the Oracle server): no password in this file. Short-lived TURN logins are fetched from TURN_CRED_URL (a Cloudflare
@@ -313,6 +312,7 @@ function hostAccept(c, tok) {
       if (m.t === 'ping') { try { c.send({ t: 'pong', ts: m.ts }); } catch (e) { quietErr(e); } return; }
       if (!mem.f) return;
       const n = cleanIn(m), o = mem.f.netIn;
+      if (mem.f.dead) { n.pf = null; n.ult = false; n.dash = false; n.sk = [false, false]; n.manual = false; }      // 2026-12-12: presses sent while dead are dropped (they fired on respawn)
       if (o) { n.pf = n.pf || o.pf; n.ult = n.ult || o.ult; n.dash = n.dash || o.dash; n.sk = [n.sk[0] || o.sk[0], n.sk[1] || o.sk[1]]; n.manual = n.manual || o.manual; }
       mem.f.netIn = n; mem.inAt = now;
       if (Number.isInteger(m.sq) && m.sq > mem.sq) { mem.sq = m.sq; mem.sqAt = now; }
@@ -622,7 +622,10 @@ function guestStep(dt) {
   player.aim = inp.aim; player.tx = inp.tx; player.ty = inp.ty;
   player.ucd -= dt * ULT_CHG; player.dcd -= dt; player.scd[0] -= dt; player.scd[1] -= dt;
   if (!netOut) netOut = inp;
-  else { netOut = Object.assign(inp, { pf: inp.pf || netOut.pf, ult: inp.ult || netOut.ult, dash: inp.dash || netOut.dash, sk: [inp.sk[0] || netOut.sk[0], inp.sk[1] || netOut.sk[1]], np: inp.np != null ? inp.np : netOut.np, manual: inp.manual || netOut.manual }); }
+  else {
+    const pressed = o => !!(o.manual || o.ult || (o.sk && (o.sk[0] || o.sk[1])));
+    if (pressed(netOut) && !pressed(inp)) { inp.aim = netOut.aim; inp.tx = netOut.tx; inp.ty = netOut.ty; inp.aiming = netOut.aiming; }      // 2026-12-12 (user: aimed skills sometimes went out auto-aimed online): a skill press and its aim from an earlier frame of this send were overwritten by the next frame's aim
+    netOut = Object.assign(inp, { pf: inp.pf || netOut.pf, ult: inp.ult || netOut.ult, dash: inp.dash || netOut.dash, sk: [inp.sk[0] || netOut.sk[0], inp.sk[1] || netOut.sk[1]], np: inp.np != null ? inp.np : netOut.np, manual: inp.manual || netOut.manual }); }
   inAcc += dt;
   if (inAcc >= (NET_LITE ? 1 / 20 : IN_DT) && NET.hostConn && NET.hostConn.open) {
     inAcc = 0;
