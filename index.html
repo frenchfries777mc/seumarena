@@ -10766,10 +10766,14 @@ const PEER_SERVER = null;
    The server (sa-host.js) counts the people in its other waiting rooms and tells each waiting room through __sad.setWait(sec). A full room starts at once. */
 let waitSec = /[?&]dedicated=1(&|$)/.test(location.search) ? WAIT_FEW : WAIT_SEC;      // a server room starts at 3 s, so the rule holds even on a server whose sa-host.js predates setWait; sa-host raises it to 15 s while someone waits elsewhere
 let srvWait = waitSec;      // what sa-host last said; a server room that already holds 2+ people also counts as 'someone else is waiting' (user 2026-11-25: 2명인데 3초)
+/* user 2026-12-12 "게임에 있는 사람들이 모두 매칭중이면 3초": while nobody is left in a lobby (everyone in the game is matching or in a match) a room waits only
+   WAIT_FEW s, however many are in it. LOBBY is filled by the server room's own look at who is where (party.js lobbyWatch); ok false = no news = the rule above. */
+const LOBBY = { ok: false, n: 0, on: false };
 function waitApply() {
   if (!DED) return;
-  const n = srvWait === WAIT_SEC || NET.members.length >= 2 ? WAIT_SEC : WAIT_FEW; if (n === waitSec) return;
-  const d = (n - waitSec) * 1000; waitSec = n; if (NET.role === 'host' && NET.phase === 'wait' && NET.members.length) NET.waitEnd += d;
+  const n = LOBBY.ok && LOBBY.n === 0 ? WAIT_FEW : srvWait === WAIT_SEC || NET.members.length >= 2 ? WAIT_SEC : WAIT_FEW; if (n === waitSec) return;
+  const d = (n - waitSec) * 1000; waitSec = n;
+  if (NET.role === 'host' && NET.phase === 'wait' && NET.members.length) { NET.waitEnd += d; if (d < 0) NET.waitEnd = Math.max(NET.waitEnd, Math.max(...NET.members.map(m => m.at || 0)) + n * 1000); }      // (shorter: still n s after the last one came in)
 }
 /* Own TURN server (coturn on the Oracle server): no password in this file. Short-lived TURN logins are fetched from TURN_CRED_URL (a Cloudflare
    Worker that signs them with coturn's static-auth-secret) and added to the ICE list below; if that fails the game still runs on STUN + the public relays. */
@@ -11402,6 +11406,7 @@ function netTick(dt) {
     if (NET.phase === 'joined') { if (!NET.heard) NET.heard = now; if (now - NET.heard > 8000) hostLost(); }
   }
   if (NET.role === 'host' && NET.phase === 'wait') {
+    if (DED && !LOBBY.on && typeof lobbyWatch === 'function') lobbyWatch();
     waitApply();
     if (DED && !NET.members.length) NET.waitEnd = performance.now() + waitSec * 1000;      // an empty server room waits as long as it takes
     if (NET.mode === 'rank') { NET.waitEnd = performance.now() + 60000; if ((netTick.rk = (netTick.rk || 0) + dt) > 1) { netTick.rk = 0; hostLobby(); } rankDraftTick(); }      // ranked: no bots, so no countdown; the pick screen has its own clock
@@ -16373,6 +16378,48 @@ function ptFollow(k, mode, tries = 0) {
   });
 }
 
+/* ---------- who is still in a lobby (user 2026-12-12 "게임에 있는 사람들이 모두 매칭중이면 3초"; net.js waitApply reads LOBBY) ----------
+   Signed-in players already say 'lobby' / 'play' on 'sa-online'. Players without a login say the same on 'sa-guests' (ptGuestPres), so they count too.
+   A server room only listens to both (lobbyWatch) and counts the people whose state is not 'play' (searching and waiting in a room are 'play' already).
+   Test hook: window.__ptFake = { guest: 1 } (a player without a login) / { srv: 1 } (the server room) use the BroadcastChannel instead of Realtime. */
+let ptGuest = null;
+function ptGuestPres(st) {
+  if (DED) return;
+  if (PTX.ok) { if (ptGuest) { try { ptGuest.end(); } catch (e) { quietErr(e); } ptGuest = null; } return; }      // signed in: 'sa-online' says it
+  if (!ptGuest) {
+    const F = window.__ptFake, id = 'g' + Math.random().toString(36).slice(2, 12); let s = st;
+    if (F) {
+      if (!F.guest) return;
+      const bc = new BroadcastChannel('ptbus'), beat = () => bc.postMessage({ k: 'g', id, st: s }), iv = setInterval(beat, 1500);
+      ptGuest = { st: '', set(v) { s = v; beat(); }, end() { clearInterval(iv); bc.close(); } };
+    } else {
+      const A = window.FFAuth, sb = A && A.client && A.client(); if (!sb || typeof sb.channel !== 'function') return;
+      let ch = null, up = false; const say = () => { try { const r = ch.track({ st: s }); if (r && r.catch) r.catch(() => {}); } catch (e) { quietErr(e); } };
+      try { ch = sb.channel('sa-guests', { config: { presence: { key: id } } }); ch.subscribe(x => { up = x === 'SUBSCRIBED'; if (up) say(); }); } catch (e) { quietErr(e); return; }
+      ptGuest = { st: '', set(v) { s = v; if (up) say(); }, end() { try { sb.removeChannel(ch); } catch (e) { quietErr(e); } } };
+    }
+  }
+  if (ptGuest.st !== st) { ptGuest.st = st; ptGuest.set(st); }
+}
+function lobbyWatch() {       // the server room: how many people are in a lobby right now
+  if (!DED || LOBBY.on) return;
+  const F = window.__ptFake;
+  if (F) {
+    LOBBY.on = true; const bc = new BroadcastChannel('ptbus'), seen = {};
+    bc.onmessage = ({ data: d }) => { if (d && (d.k === 'p' || d.k === 'g')) seen[d.k === 'p' ? d.uid : d.id] = { st: d.st, at: Date.now() }; };
+    setInterval(() => { const now = Date.now(); let n = 0; for (const k in seen) { if (now - seen[k].at > 7000) delete seen[k]; else if (seen[k].st !== 'play') n++; } LOBBY.n = n; LOBBY.ok = true; }, 500);
+    return;
+  }
+  const A = window.FFAuth, sb = A && A.client && A.client(); if (!sb || typeof sb.channel !== 'function') return;
+  LOBBY.on = true; const C = { a: { n: 0, ok: false }, b: { n: 0, ok: false } }, upd = () => { LOBBY.n = C.a.n + C.b.n; LOBBY.ok = C.a.ok && C.b.ok; };
+  for (const [name, c] of [['sa-online', C.a], ['sa-guests', C.b]]) {
+    try {
+      const ch = sb.channel(name); let tok = 0;
+      ch.on('presence', { event: 'sync' }, () => { const s = ch.presenceState(); let n = 0; for (const k in s) { const a = s[k] && s[k][0]; if (a && a.st !== 'play') n++; } c.n = n; c.ok = true; upd(); });
+      ch.subscribe(x => { const t = ++tok; if (x !== 'SUBSCRIBED') { c.ok = false; upd(); } else setTimeout(() => { if (t === tok && !c.ok) { c.ok = true; upd(); } }, 1500); });      // (joined and no list after 1.5 s: nobody is there)
+    } catch (e) { quietErr(e); }
+  }
+}
 /* ---------- presence: who is where; the leader gone = the party is over ---------- */
 let ptGoneAt = {};
 function ptPres() {
@@ -16493,8 +16540,9 @@ body.mob #ptToast{padding:8px 12px;gap:10px}body.mob #ptToast .ptAv{width:34px;h
   let n = 0;
   setInterval(() => {
     if (!PTX.ok) { ptStart(); if (PTX.ok) ptFriends().then(ptList, ptList); }
-    if (!PTX.ok) return;
     const st = state === 'menu' && (NET.phase === 'idle' || NET.phase === 'fallback') ? 'lobby' : 'play';
+    ptGuestPres(st);
+    if (!PTX.ok) return;
     if (st !== PTI.last) { PTI.last = st; PTX.track(st); }
     if (ptLead() && PT.mem.length > 1 && PT.mode !== modeSel && NET.phase === 'idle') ptShare();      // the leader changed the mode
     if (ptLead()) { for (const u in PTI.sent) if (PTI.sent[u] <= Date.now()) delete PTI.sent[u]; ptCleanSolo(); }
@@ -18332,7 +18380,11 @@ function siegeStep(dt) {
     if (!SG.on || SG.v.length !== 2) { SG.on = true; SG.v = []; sgLayout(); }
     s.v.forEach((hp, t) => { const v = SG.v[t]; if (!v) return; hp = clamp(+hp || 0, 0, SG_X.hp); if (hp < v.hp) v.hitT = time; v.hp = hp; });
     if (Array.isArray(s.fr)) SG.frag = [clamp(s.fr[0] | 0, 0, SG_X.need), clamp(s.fr[1] | 0, 0, SG_X.need)];
-    if (Array.isArray(s.p)) SG.pc = s.p.filter(Array.isArray).slice(0, 40).map(a => ({ id: a[0] | 0, x: +a[1] || 0, y: +a[2] || 0, f: Math.max(0, +a[3] || 0) }));
+    if (Array.isArray(s.p)) {
+      const was = SG.pc || [];
+      SG.pc = s.p.filter(Array.isArray).slice(0, 40).map(a => ({ id: a[0] | 0, x: +a[1] || 0, y: +a[2] || 0, f: Math.max(0, +a[3] || 0) }));
+      if (player && !player.dead) for (const q of was) if (q.f <= 0 && !SG.pc.some(n => n.id === q.id) && Math.hypot(player.x - q.x, player.y - q.y) < SG_X.pick + 40) player.sgF = (player.sgF | 0) + 1;      // 2026-12-12 (user: 포탄 조각 gave no 별 조각 in a server room): the count lived only on the host / server; a guest now counts the fragments that vanish under its own feet
+    }
     SG.w = Array.isArray(s.w) ? s.w.filter(Array.isArray).slice(0, 40).map(a => ({ id: a[0] | 0, x: +a[1] || 0, y: +a[2] || 0, t: Math.max(0, +a[3] || 0) })) : [];
     if (Array.isArray(s.b)) {
       const old = SG.balls, nb = s.b.filter(Array.isArray).slice(0, 10).map(a => ({ id: a[0] | 0, team: a[1] ? 1 : 0, x0: +a[2] || 0, y0: +a[3] || 0, x1: +a[4] || 0, y1: +a[5] || 0, t: Math.max(0, +a[6] || 0), dur: Math.max(.1, +a[7] || SG_X.fly), rt: sgNow() }));
