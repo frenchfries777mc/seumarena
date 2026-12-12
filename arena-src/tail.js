@@ -1431,7 +1431,11 @@ function siegeStep(dt) {
     if (!SG.on || SG.v.length !== 2) { SG.on = true; SG.v = []; sgLayout(); }
     s.v.forEach((hp, t) => { const v = SG.v[t]; if (!v) return; hp = clamp(+hp || 0, 0, SG_X.hp); if (hp < v.hp) v.hitT = time; v.hp = hp; });
     if (Array.isArray(s.fr)) SG.frag = [clamp(s.fr[0] | 0, 0, SG_X.need), clamp(s.fr[1] | 0, 0, SG_X.need)];
-    if (Array.isArray(s.p)) SG.pc = s.p.filter(Array.isArray).slice(0, 40).map(a => ({ id: a[0] | 0, x: +a[1] || 0, y: +a[2] || 0, f: Math.max(0, +a[3] || 0) }));
+    if (Array.isArray(s.p)) {
+      const was = SG.pc || [];
+      SG.pc = s.p.filter(Array.isArray).slice(0, 40).map(a => ({ id: a[0] | 0, x: +a[1] || 0, y: +a[2] || 0, f: Math.max(0, +a[3] || 0) }));
+      if (player && !player.dead) for (const q of was) if (q.f <= 0 && !SG.pc.some(n => n.id === q.id) && Math.hypot(player.x - q.x, player.y - q.y) < SG_X.pick + 40) player.sgF = (player.sgF | 0) + 1;      // 2026-12-12 (user: 포탄 조각 gave no 별 조각 in a server room): the count lived only on the host / server; a guest now counts the fragments that vanish under its own feet
+    }
     SG.w = Array.isArray(s.w) ? s.w.filter(Array.isArray).slice(0, 40).map(a => ({ id: a[0] | 0, x: +a[1] || 0, y: +a[2] || 0, t: Math.max(0, +a[3] || 0) })) : [];
     if (Array.isArray(s.b)) {
       const old = SG.balls, nb = s.b.filter(Array.isArray).slice(0, 10).map(a => ({ id: a[0] | 0, team: a[1] ? 1 : 0, x0: +a[2] || 0, y0: +a[3] || 0, x1: +a[4] || 0, y1: +a[5] || 0, t: Math.max(0, +a[6] || 0), dur: Math.max(.1, +a[7] || SG_X.fly), rt: sgNow() }));

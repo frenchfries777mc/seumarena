@@ -423,6 +423,48 @@ function ptFollow(k, mode, tries = 0) {
   });
 }
 
+/* ---------- who is still in a lobby (user 2026-12-12 "게임에 있는 사람들이 모두 매칭중이면 3초"; net.js waitApply reads LOBBY) ----------
+   Signed-in players already say 'lobby' / 'play' on 'sa-online'. Players without a login say the same on 'sa-guests' (ptGuestPres), so they count too.
+   A server room only listens to both (lobbyWatch) and counts the people whose state is not 'play' (searching and waiting in a room are 'play' already).
+   Test hook: window.__ptFake = { guest: 1 } (a player without a login) / { srv: 1 } (the server room) use the BroadcastChannel instead of Realtime. */
+let ptGuest = null;
+function ptGuestPres(st) {
+  if (DED) return;
+  if (PTX.ok) { if (ptGuest) { try { ptGuest.end(); } catch (e) { quietErr(e); } ptGuest = null; } return; }      // signed in: 'sa-online' says it
+  if (!ptGuest) {
+    const F = window.__ptFake, id = 'g' + Math.random().toString(36).slice(2, 12); let s = st;
+    if (F) {
+      if (!F.guest) return;
+      const bc = new BroadcastChannel('ptbus'), beat = () => bc.postMessage({ k: 'g', id, st: s }), iv = setInterval(beat, 1500);
+      ptGuest = { st: '', set(v) { s = v; beat(); }, end() { clearInterval(iv); bc.close(); } };
+    } else {
+      const A = window.FFAuth, sb = A && A.client && A.client(); if (!sb || typeof sb.channel !== 'function') return;
+      let ch = null, up = false; const say = () => { try { const r = ch.track({ st: s }); if (r && r.catch) r.catch(() => {}); } catch (e) { quietErr(e); } };
+      try { ch = sb.channel('sa-guests', { config: { presence: { key: id } } }); ch.subscribe(x => { up = x === 'SUBSCRIBED'; if (up) say(); }); } catch (e) { quietErr(e); return; }
+      ptGuest = { st: '', set(v) { s = v; if (up) say(); }, end() { try { sb.removeChannel(ch); } catch (e) { quietErr(e); } } };
+    }
+  }
+  if (ptGuest.st !== st) { ptGuest.st = st; ptGuest.set(st); }
+}
+function lobbyWatch() {       // the server room: how many people are in a lobby right now
+  if (!DED || LOBBY.on) return;
+  const F = window.__ptFake;
+  if (F) {
+    LOBBY.on = true; const bc = new BroadcastChannel('ptbus'), seen = {};
+    bc.onmessage = ({ data: d }) => { if (d && (d.k === 'p' || d.k === 'g')) seen[d.k === 'p' ? d.uid : d.id] = { st: d.st, at: Date.now() }; };
+    setInterval(() => { const now = Date.now(); let n = 0; for (const k in seen) { if (now - seen[k].at > 7000) delete seen[k]; else if (seen[k].st !== 'play') n++; } LOBBY.n = n; LOBBY.ok = true; }, 500);
+    return;
+  }
+  const A = window.FFAuth, sb = A && A.client && A.client(); if (!sb || typeof sb.channel !== 'function') return;
+  LOBBY.on = true; const C = { a: { n: 0, ok: false }, b: { n: 0, ok: false } }, upd = () => { LOBBY.n = C.a.n + C.b.n; LOBBY.ok = C.a.ok && C.b.ok; };
+  for (const [name, c] of [['sa-online', C.a], ['sa-guests', C.b]]) {
+    try {
+      const ch = sb.channel(name); let tok = 0;
+      ch.on('presence', { event: 'sync' }, () => { const s = ch.presenceState(); let n = 0; for (const k in s) { const a = s[k] && s[k][0]; if (a && a.st !== 'play') n++; } c.n = n; c.ok = true; upd(); });
+      ch.subscribe(x => { const t = ++tok; if (x !== 'SUBSCRIBED') { c.ok = false; upd(); } else setTimeout(() => { if (t === tok && !c.ok) { c.ok = true; upd(); } }, 1500); });      // (joined and no list after 1.5 s: nobody is there)
+    } catch (e) { quietErr(e); }
+  }
+}
 /* ---------- presence: who is where; the leader gone = the party is over ---------- */
 let ptGoneAt = {};
 function ptPres() {
@@ -543,8 +585,9 @@ body.mob #ptToast{padding:8px 12px;gap:10px}body.mob #ptToast .ptAv{width:34px;h
   let n = 0;
   setInterval(() => {
     if (!PTX.ok) { ptStart(); if (PTX.ok) ptFriends().then(ptList, ptList); }
-    if (!PTX.ok) return;
     const st = state === 'menu' && (NET.phase === 'idle' || NET.phase === 'fallback') ? 'lobby' : 'play';
+    ptGuestPres(st);
+    if (!PTX.ok) return;
     if (st !== PTI.last) { PTI.last = st; PTX.track(st); }
     if (ptLead() && PT.mem.length > 1 && PT.mode !== modeSel && NET.phase === 'idle') ptShare();      // the leader changed the mode
     if (ptLead()) { for (const u in PTI.sent) if (PTI.sent[u] <= Date.now()) delete PTI.sent[u]; ptCleanSolo(); }
