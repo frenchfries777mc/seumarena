@@ -169,6 +169,11 @@ for (const [nm, n, col] of [['브론즈', 3, '#c8803a'], ['실버', 3, '#c0c8d4'
 MASTERY.push({ name: '챔피언', col: '#fff3b0' });
 const mpOf = h => Math.max(0, Math.floor(+(COS.mp || {})[h] || 0));
 function masteryOf(h) { const mp = mpOf(h), i = Math.min(MASTERY.length - 1, Math.floor(mp / MP_STEP)), top = i === MASTERY.length - 1; return { i, name: MASTERY[i].name, col: MASTERY[i].col, into: top ? MP_STEP : mp - i * MP_STEP, need: MP_STEP, top, mp }; }
+{ const s0 = setup; setup = function () {      // bots get sharper with the mastery of the character I play (user 2026-12-11; AI_LV / AI_LV2 / AI_LV3 in engine.js)
+    const r = s0.apply(this, arguments);
+    try { const me = fighters.find(f => f.isPlayer && f.human); const lv = me && !DED ? aiLvFor(masteryOf(me.h0.id).i) : AI_LV; for (const f of fighters) if (!f.human && f.ai) f.ai.lv = lv; } catch (e) { quietErr(e); }
+    return r;
+  }; }
 /* mastery logo (user-approved mockup 2026-11-15): one shield per tier, roman numeral ribbon */
 const MS_TIERS = [['브론즈',3,'#c8803a'],['실버',3,'#c0c8d4'],['골드',3,'#ffd34d'],['플래티넘',3,'#6fe0d0'],['다이아',3,'#6fb8ff'],['아메시스트',3,'#b07cff'],['마스터',5,'#e8433a'],['그랜드마스터',5,'#c21a3a'],['챔피언',1,'#fff3b0']];
 function MS_TS(ri) { for (let t = 0; t < MS_TIERS.length; t++) { if (ri < MS_TIERS[t][1]) return [t, ri]; ri -= MS_TIERS[t][1]; } return [MS_TIERS.length - 1, 0]; }
@@ -280,7 +285,7 @@ function giveReward(kind, n) {
   if (kind === 'sp') { COS.sp = (COS.sp | 0) + n; return { kind, n }; }
   if (kind === 'px') { COS.xp += n; return { kind, n }; }
   if (kind === 'k') { COS.karma += n; return { kind, n }; }
-  const hero = kind === 'cx' && HEROES[chosen] ? chosen : pick(Object.keys(HEROES)); addMp(hero, n); return { kind, n, hero };
+  const own = Object.keys(HEROES).filter(id => { try { return typeof heroLocked !== 'function' || !heroLocked(id); } catch (e) { return true; } }), hero = kind === 'cx' && HEROES[chosen] ? chosen : pick(own.length ? own : Object.keys(HEROES)); addMp(hero, n); return { kind, n, hero };      /* random character XP goes only to characters the player has (user 2026-12-12: event draw gave 흑기사) */
 }
 const karmaOpen = () => KARMA_ROAD.some(r => COS.karma >= r[0] && !COS.kr.includes(r[0]));
 function karmaTake(r) {
@@ -641,7 +646,7 @@ const COS_IDS = cat => Object.keys(COSMETICS).filter(id => COSMETICS[id].cat ===
    SEASONS[ver]: { skins: [mid skin, last skin] } (limited: not sold, not in boxes or deals). A version not listed gets the next unused season skins.
    Season XP from matches (passMatch) and quests; COS.sx[ver] = season XP, COS.sk = taken steps as 'ver:step' ---------- */
 const GAME_VER = '1.0';      // season key (The key of Turkey = 1.0); the release number is APP_VER
-const APP_VER = '1.1';      // release number (repo VERSION file, site version list)
+const APP_VER = '1.1.1';      // release number (repo VERSION file, site version list)
 const SEASONS = { '1.0': { skins: ['skin_sword_s1', 'skin_pistol_zeus'], col: ['#e0a82e', '#ffe58a', '#3a2608', '#120a03'] } };
 /* each version's own pass colours are set in SEASONS[ver].col by the user: [main, light, background tint top, bottom] */
 const PASS_VER = '1.1';      // the season pass key (user 2026-12-03: pass reset for Knight of Night). GAME_VER stays '1.0' so ranks are kept; the 1.0 pass XP stays saved under its own key
@@ -904,7 +909,7 @@ function winScreen(won, draw) {
       try { WP_COS = f.cos || {}; if (g.win) drawWinPose(c, (f.cos && f.cos.pose) || 'pose_cheer', t, wid, tint, conceptOfSkin(sk)); else drawLosePose(c, t, wid, tint, conceptOfSkin(sk)); } catch (e) { quietErr(e); }
       c.restore();
       c.save(); c.textAlign = 'center'; c.fillStyle = f === player ? '#ffd34d' : (f.nick ? nameColorFor(f.cos && f.cos.name) : '#8890a4');
-      const nm = f.nick || f.h0.name, mw = Math.max(20, g.w - 5);      // each name stays inside its own figure's share of the width: a long one gets a smaller font, then is squeezed
+      const nm = f.nick || f.h0.name, mw = Math.max(20, g.w - 14);      // each name stays inside its own figure's share of the width: a long one gets a smaller font, then is squeezed
       if (!g.fs) { g.fs = 13; c.font = '700 13px "IBM Plex Sans KR", sans-serif'; while (g.fs > 9 && c.measureText(nm).width > mw) { g.fs--; c.font = '700 ' + g.fs + 'px "IBM Plex Sans KR", sans-serif'; } }
       c.font = '700 ' + g.fs + 'px "IBM Plex Sans KR", sans-serif'; c.fillText(nm, g.x, Hc - 12, mw); c.restore(); WP_COS = null;
     }

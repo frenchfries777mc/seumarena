@@ -27,7 +27,7 @@ function msdFill() {
   const g = $('modeGrid'), m = msdList.find(x => x.id === modeView); if (!m) return;
   const lk = MODE_LOOK[m.id] || ['', '#fff'], txt = g.querySelector('.msdTxt'), el = (tag, cls, t) => { const e = document.createElement(tag); if (cls) e.className = cls; if (t != null) e.textContent = t; return e; };
   const pb = $('modePickBtn'); txt.textContent = '';
-  txt.append(el('span', 'msdChip ' + (m.id === 'turkey' || m.id === 'giant' ? 'ev' : m.id === 'rank' ? 'rk' : 'op'), m.id === 'turkey' || m.id === 'giant' ? '이벤트' : m.id === 'rank' ? '온라인' : '지금 열림'));
+  txt.append(el('span', 'msdChip ' + (m.id === 'turkey' || m.id === 'giant' || m.id === 'siege' ? 'ev' : m.id === 'rank' ? 'rk' : 'op'), m.id === 'turkey' || m.id === 'giant' || m.id === 'siege' ? '이벤트' : m.id === 'rank' ? '온라인' : '지금 열림'));
   const nm = el('div', 'msdName', m.name); nm.style.color = lk[1]; txt.append(nm, el('div', 'msdDesc', MSD_DESC[m.id] || ''));
   const rl = el('div', 'msdRules'); if (m.size) rl.append(el('span', 'msdChip', m.size)); if (!/명$/.test(m.size || '')) rl.append(el('span', 'msdChip', '👥 ' + m.teams * m.per + '명'));
   for (const [, t] of modeRules(m)) rl.append(el('span', 'msdChip', t));

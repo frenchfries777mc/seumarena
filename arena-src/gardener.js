@@ -104,7 +104,7 @@ hero('gardener', { p: ['초록 손', '내가 심은 덤불(덤불 심기, 숲 �
     [5, '꽃잎 바람', 'hit', '앞쪽으로 꽃잎 바람을 일으켜 상대를 크게 밀쳐냄 (180 피해)', [0, 180], (f, a) => { f.swing = .22; arc(f, a, 180, .6, 15, { kb: 620 }); }]
   ] });
 HEROES.gardener.name = '정원사';
-HEROES.gardener.hp = 540 * STAT_X;
+HEROES.gardener.hp = 675 * STAT_X;      // 2026-12-11 health up ~25% (was 540)
 if (!ACTIVE_HEROES.includes('gardener')) ACTIVE_HEROES.push('gardener');
 HEROES.gardener.xm = 1.2;      // 2026-11-13 duel + team bot sim retune (see DMG_MUL in kits2.js)
 Object.assign(PVS, {
