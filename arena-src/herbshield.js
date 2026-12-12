@@ -64,7 +64,7 @@ hero('herbal', { p: ['약초 향기', '물약이 깨진 자리 근처 아군(나
     [5, '해독 물약', 'buff', '물약을 마셔 체력 550 회복 + 1.5초 동안 이동속도 30% 증가', [0, 99 * T], f => { hbH(f, f, 55); buff(f, 'haste', 1.5, 1.3); fxPlay('hbdrink', fighters.indexOf(f)); if (f.awT > 0) awHealWave(f); }, { ok: f => f.hp < f.mhp * .55 }]
   ] });
 HEROES.herbal.name = '약초꾼';
-HEROES.herbal.hp = 500 * STAT_X;
+HEROES.herbal.hp = 625 * STAT_X;      // 2026-12-11 health up ~25% (was 500)
 HEROES.herbal.range = 6 * T; HEROES.herbal.wallPass = true; HEROES.herbal.splash = 60;
 HEROES.herbal.xm = .7;
 
@@ -110,7 +110,7 @@ hero('shieldman', { p: ['든든한 방패', '이동속도 5% 느림 · 정면에
     }, { ok: f => !!hbMostHurt(f, 5 * T) }]
   ] });
 HEROES.shieldman.name = '방패병';
-HEROES.shieldman.hp = 780 * STAT_X;      // 2026-11-15 user: 850 -> 780 (placeholder)
+HEROES.shieldman.hp = 975 * STAT_X;      // 2026-12-11 health up ~25% (was 780)      // 2026-11-15 user: 850 -> 780 (placeholder)
 HEROES.shieldman.xm = 1.4;
 for (const id of ['herbal', 'shieldman']) if (!ACTIVE_HEROES.includes(id)) ACTIVE_HEROES.push(id);
 ULT_THEMES.herbal = { c: [HB.g, '#fff4d6', HB.gd], k: 'wave', f: '200,255,210' };

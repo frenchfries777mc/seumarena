@@ -3,10 +3,10 @@
    Display damage = units x 10 (melee) or x 12.5 (ranged, DMG_RANGED). ===== */
 WEAPON_PERSONA_NAME.bounty = '현상금 사냥꾼'; WEAPON_PERSONA_NAME.nightknight = '흑기사';
 WEAPONS.bounty = { id: 'bounty', name: '리볼버', kind: 'gun', dmg: 10.4, cd: 1.5, bulletSpeed: 1050, life: 1.1, shape: 'bhshot', desc: '한 번에 6발' };      // user 2026-12-05: no cylinder, 1.25 s, 6 bullets per shot      // dmg 9 = 112 TEMP
-WEAPONS.nightknight = { id: 'nightknight', name: '밤의 대검', kind: 'melee', dmg: 34, cd: .6, range: 118, kbMult: 2.2, shape: 'bkblade', desc: '보라색 대검' };      // dmg 40 = 400, cd .8 x .65 = .52 s (user 2026-12-03: shorter), range: TEMP
+WEAPONS.nightknight = { id: 'nightknight', name: '밤의 대검', kind: 'melee', dmg: 50, cd: .6, range: 118, kbMult: 2.2, shape: 'bkblade', desc: '보라색 대검' };      // dmg 40 = 400, cd .8 x .65 = .52 s (user 2026-12-03: shorter), range: TEMP
 const BH = { ammo: 6, reload: 1.2, gap: 1.5, life: 1.5, mem: 1, memT: 4, markX: 0, lastX: 2,      /* 마지막 한 발: damage x2 on a marked foe (Claude's pick 2026-12-05, bot sim) */      /* user 2026-12-05: no extra damage on marked foes */ perB: .1, spdB: .06, maxB: 10, lasso: 16, lassoAw: 40, lassoR: 8 * T, cowT: 1.5, cowHp: .2, exec: .18 };
    // TEMP: gap between hits that still counts as 'in a row' (1.5 s), 기억력 buff time 4 s, mark bonus +25 %, each bounty +5 % damage/hp & -5 % skill cd (+3 % speed), max 10 bounties, lasso 200 dmg, range 8 tiles
-const BK = { heal: .05, d2: 3, d4: 2, blink: 3 * T, blinkDmg: 25, blinkR: 95, d4Dmg: 30, d4R: 115, bleed: 2.5, ultT: 5, ultX: 1.333, near: 2.5 * T, see: 6 * T };
+const BK = { heal: .05, d2: 3, d4: 2, blink: 3 * T, blinkDmg: 36, blinkR: 95, d4Dmg: 44, d4R: 115, bleed: 3, ultT: 5, ultX: 1.333, near: 2.5 * T, see: 6 * T };
    // TEMP: 은신처 250 dmg r 95 + slow 40 % 1.5 s, 날카로움 300 dmg r 115, 달빛 reveal radius 6 tiles (awakened: whole map), invisible unless a foe is within 2.5 tiles
 
 /* ---------- 현상금 사냥꾼 ---------- */
@@ -71,7 +71,7 @@ hero('bounty', { p: ['현상금', '같은 상대를 일반 공격으로 3번 연
 const BH_CD = 1.5 / ATK_CD_MUL;      // so the real cooldown is 1.5 s (user 2026-12-05)
 HEROES.bounty.name = '현상금 사냥꾼';
 HEROES.bounty.burst = 6; HEROES.bounty.bdelay = .07;      // one press = 6 bullets in a row, same direction (user 2026-12-05)
-HEROES.bounty.hp = 900 * STAT_X;      // user 2026-12-05 buff (was 840)      // x HP_SCALE .5 = 4200 in game (the user's number)
+HEROES.bounty.hp = 1125 * STAT_X;      // 2026-12-11 health up ~25% (was 900)      // user 2026-12-05 buff (was 840)      // x HP_SCALE .5 = 4200 in game (the user's number)
 ACTIVE_HEROES.push('bounty');
 AW_COND.bounty = { kind: 'bhmark', need: 10 };
 AW_BOOST.bounty = { shot(f, o) { if (!o.skill) o.pair = 1; return o; } };      // 각성 일반 공격: one more bullet beside each shot
@@ -109,14 +109,10 @@ hero('nightknight', { p: ['밤사냥', '일반 공격이 맞을 때마다 대쉬
   tick(f) {
     if (f.awT > 0) { const near = foes(f).some(e => !e.minion && Math.hypot(e.x - f.x, e.y - f.y) < BK.near); if (!near) buff(f, 'stealth', .15); else unbuff(f, 'stealth'); }      // 각성: invisible until an enemy is close
   },
-  ult: ['처형', '5초 동안 이동속도·공격력 33.3% 증가 · 그 안에 상대 2명을 쓰러뜨리면 체력 전부 회복 + 각성 · 못 하면 체력 33.3% 잃음', [0, 60], f => {
-    buff(f, 'haste', BK.ultT, BK.ultX); buff(f, 'dmg', BK.ultT, BK.ultX);
-    const x = f.st.bkEx = { t: time + BK.ultT, k: 0 };
-    later(BK.ultT, () => { if (f.dead || x.done || f.st.bkEx !== x) return; f.hp = Math.max(1, f.hp - f.mhp * .333); f.lastHit = time; addText({ x: f.x, y: f.y - 70, txt: String(Math.round(f.mhp * .333)), life: .7, color: '#ff5d5d' }); }, f);
-  }],
+  ult: ['밤의 세계', '아주 멀리 날아가는 별을 던짐 · 맞은 상대 1명과 6초 동안 밤의 세계로 들어가 둘이서만 싸움 (바깥은 보이지도 닿지도 않음) · 그 안에서 쓰러뜨리면 체력 전부 회복', [0, 12 * T], (f, a) => nwThrow(f, a)],      // user 2026-12-12: Cordelius-style shadow realm (was 처형); numbers TEMP in nkult.js NW
   skills: [
     [1, '밤의 갈망', 'buff', '1.2초 동안 상대를 맞힐 때마다 각성 게이지가 2배로 참', [0, 60], f => { f.st.bkLust = time + 1.2; say(f, '갈망', '#b98cff'); }],
-    [2, '달빛 내린 곳', 'move', '가장 가까운 상대 쪽으로 대쉬 3배 거리만큼 돌진 · 끝나면 2.5초 동안 수풀에 숨은 상대가 모두 드러남', [0, 60], f => {
+    [2, '달빛 내린 곳', 'move', '가장 가까운 상대 쪽으로 대쉬 3배 거리만큼 돌진 · 끝나면 2.5초 동안 수풀에 숨은 상대가 모두 드러남', [0, DASH_D * BK.d2], f => {
       const aw = f.awT > 0;
       bkDashTo(f, DASH_D * BK.d2 * (aw ? 1.5 : 1), g => { fx('skillring', g.x, g.y + BODY, { color: '#e9d8ff', r: aw ? 200 : 140 });
         for (const e of fighters) if (!e.dead && e.team !== g.team && bushAt(e.x, e.y) && (aw || Math.hypot(e.x - g.x, e.y - g.y) < BK.see)) buff(e, 'reveal', 2.5); });
@@ -129,7 +125,7 @@ hero('nightknight', { p: ['밤사냥', '일반 공격이 맞을 때마다 대쉬
       blinkTo(f, x, y); boom(f, f.x, f.y, BK.blinkR, BK.blinkDmg, { col: '#8a4cff', kb: 0, slow: [.6, 1.5] });
       if (f.awT > 0) buff(f, 'stealth', 1);
     }],
-    [4, '날카로움', 'move', '대쉬 2배 거리만큼 돌진한 뒤 크게 한 바퀴 베기 · 맞은 상대는 3초 동안 0.25초마다 25 출혈 피해', [0, 60], (f, a) => {
+    [4, '날카로움', 'move', '대쉬 2배 거리만큼 돌진한 뒤 크게 한 바퀴 베기 · 맞은 상대는 3초 동안 0.25초마다 30 출혈 피해', [0, DASH_D * BK.d4], (f, a) => {
       const aw = f.awT > 0, d = DASH_D * BK.d4;
       f.st.bkDash = time;
       lunge(f, a, d, d / 1400, { onHit: () => 'stop', end: g => {
@@ -141,7 +137,7 @@ hero('nightknight', { p: ['밤사냥', '일반 공격이 맞을 때마다 대쉬
 });
 HEROES.nightknight.name = '흑기사';
 { const td = tryDash; tryDash = function (f) { const sh = f.h && f.h.id === 'nightknight' && f.st && f.st.bkShort; const r = td.apply(this, arguments); if (r && sh) { f.st.bkShort = 0; if (f.dash) f.dash.v /= 1.75; } return r; }; }      // a dash refilled by a hit goes 1.75x shorter (user 2026-12-03)
-HEROES.nightknight.hp = 480 * STAT_X;      // = 2400 in game (user 2026-12-08)
+HEROES.nightknight.hp = 600 * STAT_X;      // 2026-12-11 health up ~25% (was 480)      // = 2400 in game (user 2026-12-08)
 ACTIVE_HEROES.push('nightknight');
 AW_COND.nightknight = { kind: 'bkhit', need: 30 };
 AW_BOOST.nightknight = {};
