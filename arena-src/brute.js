@@ -47,7 +47,7 @@ hero('brute', { p: ['함락', '일반 공격이 맞으면 상대에게 표식 ·
     }],
     [3, '성벽 보강', 'buff', '1.75초 동안 500 피해를 막는 보호막 (몸 주변 푸른 원)', [0, 2 * T], f => {
       f.shield = BR.wall * STAT_X; f.st.brWall = time + BR.wallT;
-      f.onShieldBreak = f.awT > 0 ? g => boom(g, g.x, g.y, 110, BR.wallBoom, { kb: 400, col: '#7cc4ff' }) : null;
+      { const s = SRC; f.onShieldBreak = f.awT > 0 ? g => withSrc(s, () => boom(g, g.x, g.y, 110, BR.wallBoom, { kb: 400, col: '#7cc4ff' })) : null; }
       later(BR.wallT, () => { f.shield = 0; f.onShieldBreak = null; f.st.brWall = 0; }, f);
     }],
     [4, '구르기', 'buff', '다음 일반 공격의 돌진 길이 7배', [0, 2 * T], f => { f.st.brRoll = 1; say(f, '구르기 준비', '#cfd6e2'); }],
@@ -61,7 +61,7 @@ function brSolDie(m, before) {
   if (m.aw && m.by && !m.by.dead) heal(m.by, Math.max(0, before) / STAT_X);      // 각성: heals what the soldier had left before it died
 }
 HEROES.brute.name = '부르트';
-HEROES.brute.hp = 1000 * STAT_X;
+HEROES.brute.hp = 1250 * STAT_X;      // 2026-12-11 health up ~25% (was 1000)
 HEROES.brute.range = 2 * T;      // bots start the dash from here (TEMP)
 ACTIVE_HEROES.push('brute');
 AW_COND.brute = { kind: 'brmark', need: 15 };
