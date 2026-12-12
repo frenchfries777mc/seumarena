@@ -14,10 +14,14 @@ const PEER_SERVER = null;
    The server (sa-host.js) counts the people in its other waiting rooms and tells each waiting room through __sad.setWait(sec). A full room starts at once. */
 let waitSec = /[?&]dedicated=1(&|$)/.test(location.search) ? WAIT_FEW : WAIT_SEC;      // a server room starts at 3 s, so the rule holds even on a server whose sa-host.js predates setWait; sa-host raises it to 15 s while someone waits elsewhere
 let srvWait = waitSec;      // what sa-host last said; a server room that already holds 2+ people also counts as 'someone else is waiting' (user 2026-11-25: 2명인데 3초)
+/* user 2026-12-12 "게임에 있는 사람들이 모두 매칭중이면 3초": while nobody is left in a lobby (everyone in the game is matching or in a match) a room waits only
+   WAIT_FEW s, however many are in it. LOBBY is filled by the server room's own look at who is where (party.js lobbyWatch); ok false = no news = the rule above. */
+const LOBBY = { ok: false, n: 0, on: false };
 function waitApply() {
   if (!DED) return;
-  const n = srvWait === WAIT_SEC || NET.members.length >= 2 ? WAIT_SEC : WAIT_FEW; if (n === waitSec) return;
-  const d = (n - waitSec) * 1000; waitSec = n; if (NET.role === 'host' && NET.phase === 'wait' && NET.members.length) NET.waitEnd += d;
+  const n = LOBBY.ok && LOBBY.n === 0 ? WAIT_FEW : srvWait === WAIT_SEC || NET.members.length >= 2 ? WAIT_SEC : WAIT_FEW; if (n === waitSec) return;
+  const d = (n - waitSec) * 1000; waitSec = n;
+  if (NET.role === 'host' && NET.phase === 'wait' && NET.members.length) { NET.waitEnd += d; if (d < 0) NET.waitEnd = Math.max(NET.waitEnd, Math.max(...NET.members.map(m => m.at || 0)) + n * 1000); }      // (shorter: still n s after the last one came in)
 }
 /* Own TURN server (coturn on the Oracle server): no password in this file. Short-lived TURN logins are fetched from TURN_CRED_URL (a Cloudflare
    Worker that signs them with coturn's static-auth-secret) and added to the ICE list below; if that fails the game still runs on STUN + the public relays. */
@@ -650,6 +654,7 @@ function netTick(dt) {
     if (NET.phase === 'joined') { if (!NET.heard) NET.heard = now; if (now - NET.heard > 8000) hostLost(); }
   }
   if (NET.role === 'host' && NET.phase === 'wait') {
+    if (DED && !LOBBY.on && typeof lobbyWatch === 'function') lobbyWatch();
     waitApply();
     if (DED && !NET.members.length) NET.waitEnd = performance.now() + waitSec * 1000;      // an empty server room waits as long as it takes
     if (NET.mode === 'rank') { NET.waitEnd = performance.now() + 60000; if ((netTick.rk = (netTick.rk || 0) + dt) > 1) { netTick.rk = 0; hostLobby(); } rankDraftTick(); }      // ranked: no bots, so no countdown; the pick screen has its own clock
