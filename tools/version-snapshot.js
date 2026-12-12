@@ -9,7 +9,7 @@
    Then add the version to VERSIONS in site/site.js (newest first). */
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const ver = process.argv[2], commit = process.argv[3] || 'HEAD';
-if (!/^\d+\.\d+\.\d+$/.test(ver || '')) { console.error('usage: node tools/version-snapshot.js <x.y.z> [commit]'); process.exit(1); }
+if (!/^\d+\.\d+(\.\d+)?$/.test(ver || '')) { console.error('usage: node tools/version-snapshot.js <x.y.z> [commit]'); process.exit(1); }
 const ROOT = path.join(__dirname, '..');
 let html = execFileSync('git', ['show', commit + ':seumarena.html'], { cwd: ROOT, maxBuffer: 64 << 20 }).toString('utf8');
 const head = `<base href="/seumarena/"><script>(function(){var P='v${ver}:';

@@ -22,10 +22,10 @@ const trap = (by, x, y, t, max, key, fn, col, hidden) => { const mine = zones.fi
   return zone({ by, x, y, r: key === 'mine' ? 16 : 26, t, col: col || '#c9a463', key, hidden, op: .7, kind: key === 'mine' ? 'gmine' : 'gtrap', fn: z => { if (z.armed === undefined) z.armed = time + .4; if (time < z.armed) return; for (const e of foes(by)) if (!e.minion && inZone(z, e)) { z.dead = true; fn(e, z); fx('snare', z.x, z.y, { hit: true }); break; } } }); };
 const taken3 = f => f.recent.reduce((s, r) => s + r[1], 0);
 
-const skyStrike = (f, x, y) => { const cp = conceptOfSkin(skinOf(f.cos, 'sword')); fx('swordfall', x, y, { dur: .6, gold: cp === 'gold', thor: cp === 'thor' }); strike(f, x, y, 80, .6, s => { fx('swordhit', s.x, s.y, { gold: cp === 'gold' }); const hit = circ(f, s.x, s.y, 80, 80, { kb: 160 }); awGain(f, 'sky', hit.filter(e => !e.minion).length); }, '#dfe6f0'); };      // 천검: one sword falls (awaken.js also counts the enemies it hit for the 기사 awakening)
+const skyStrike = (f, x, y) => { const cp = conceptOfSkin(skinOf(f.cos, 'sword')); fx('swordfall', x, y, { dur: .6, gold: cp === 'gold', thor: cp === 'thor' }); strike(f, x, y, 80, .6, s => { fx('swordhit', s.x, s.y, { gold: cp === 'gold' }); const hit = circ(f, s.x, s.y, 80, 59, { kb: 160 });      /* 2026-12-12 one-hit trim (was 80: one sword took 87-100 % of a 3000-health character) */ awGain(f, 'sky', hit.filter(e => !e.minion).length); }, '#dfe6f0'); };      // 천검: one sword falls (awaken.js also counts the enemies it hit for the 기사 awakening)
 hero('sword', { p: ['기사도', '상대에게 피해를 줄 때마다 5% 확률로 120 추가 피해'],
   onDeal(f, e, d, o) { if (!o.extra && Math.random() < .05) damage(e, 10, f, { extra: 1, raw: 1 }); },
-  ult: ['천검', '가장 가까운 상대(없으면 조준한 곳) 머리 위에서 대형 검이 떨어져 범위 안의 적에게 960 피해', [0, 9 * T], f => { const p = nearest(f, 9 * T, null, 0, false) || aimPt(f, 6 * T); f.st.awP = { x: p.x, y: p.y }; skyStrike(f, p.x, p.y); }],
+  ult: ['천검', '가장 가까운 상대(없으면 조준한 곳) 머리 위에서 대형 검이 떨어져 범위 안의 적에게 708 피해', [0, 9 * T], f => { const p = nearest(f, 9 * T, null, 0, false) || aimPt(f, 6 * T); f.st.awP = { x: p.x, y: p.y }; skyStrike(f, p.x, p.y); }],
   skills: [
     [1, '돌진 베기', 'move', '앞으로 돌진하며(돌진하는 동안 피해를 받지 않음) 칼을 빙글빙글 휘둘러, 처음 닿은 적에게 540 피해를 주고 그 자리에서 멈춤', [60, 10.5 * T], (f, a) => { const k = f.awT > 0 ? 2 : 1.5; f.spin = .6 * k; lunge(f, a, 7 * T * k, .6 * k, { inv: 1, onHit: e => { damage(e, 45, f); return 'stop'; } }); }],      // 2026-11-24 (user): reach x1.5 all the time (TEMP, same speed: 10.5 tiles in .9 s) and x2 while awakened (14 tiles in 1.2 s). The dash speed stays the same, so the time grows with the reach
     [2, '강타', 'move', '앞으로 도약해(벽도 뛰어넘음) 떨어지며 검을 찍음 · 맞은 상대 0.5초 기절 + 피해 540', [60, 4 * T], (f, a) => { lunge(f, a, 4 * T, .34, { fly: 2, end: g => boom(g, g.x, g.y, 70, 45, { stun: .5, col: '#dfe6f0', kb: 0 }) }); }],
@@ -57,7 +57,7 @@ hero('pistol', { p: ['붉은 탄환', '5번째 발사마다 탄환이 붉게 변
     [2, '정확한 발사', 'hit', '유도 총알 발사 · 0.75초 동안 상대를 따라가고 그 뒤로는 마지막 방향으로 일직선', [100, 9 * T], (f, a) => emit(f, a, { skill: 1, dmg: 17, homing: true, homeT: .75, turn: 7, range: 10 * T, r: 6 })],
     [3, '양손 권총', 'buff', '1.5초 동안 양손에 권총 · 기본공격이 2발씩 나란히 나감(각 0.7배 피해)', [0, 8 * T], f => buff(f, 'akimbo', 1.5, 1)],
     [4, '자동 조준', 'buff', '1.5초 동안 권총이 가장 가까운 상대를 자동 조준(커서 무시) · 발사한 탄은 약간 유도됨', [0, 8 * T], f => buff(f, 'auto', 1.5)],
-    [5, '마지막 한 발', 'hit', '지난 3초 동안 자신이 받은 피해와 같은 피해의 대형 탄 1발 (받은 피해가 없으면 발동 안 됨)', [0, 9 * T], (f, a) => { const d = taken3(f); if (d < 1) return false; emit(f, a, { skill: 1, dmg: d, r: 13, range: 11 * T, shape: 'redshot' }); }, { ok: f => taken3(f) > 30 }]
+    [5, '마지막 한 발', 'hit', '지난 3초 동안 자신이 받은 피해의 절반만큼 피해를 주는 대형 탄 1발 (최대 2000 · 받은 피해가 없으면 발동 안 됨)', [0, 9 * T], (f, a) => { const k = DMG_RANGED * (BAL_DMG.pistol || 1) * (f.h.xm || 1), d = Math.min(taken3(f) * .5, 200) / k;      /* real damage = half of what was taken, max 2000 (user 2026-12-12 nerf) */ if (d < 1) return false; emit(f, a, { skill: 1, dmg: d, r: 13, range: 11 * T, shape: 'redshot' }); }, { ok: f => taken3(f) > 30 }]
   ] });
 
 hero('bow', { p: ['원거리 사격', '화살이 멀리 날아갈수록 피해가 커짐 (가까울수록 작고 멀수록 큼, 최소 125 ~ 최대 450)'],
@@ -67,10 +67,10 @@ hero('bow', { p: ['원거리 사격', '화살이 멀리 날아갈수록 피해�
     [1, '갈고리 화살', 'move', '조준한 방향으로 갈고리 화살을 쏨 · 벽에 맞으면 줄이 이어져 그 자리까지 빠르게 끌려감 · 상대에게 맞으면 그 상대에게 끌려간 뒤 250 피해와 함께 밀치고 0.8초 기절시킴 · 빗나가도 쿨타임은 똑같이 돌아감', [100, 8 * T], (f, a) => emit(f, a, { skill: 1, dmg: 0, range: 8 * T,
       onHit: e => { const ang = angTo(f, e); lunge(f, ang, Math.max(20, dist(f, e) - 30), .22, { fly: 1, end: g => { if (!e.dead) { damage(e, 20, g); knock(e, g.x, g.y, 420); buff(e, 'stun', .8); } } }); },
       onEnd: b => { if (b.wall && !b.target) lunge(f, Math.atan2(b.y - f.y - BODY, b.x - f.x), Math.max(20, Math.hypot(b.x - f.x, b.y - f.y - BODY) - 30), .25, { fly: 1 }); } })],
-    [2, '화살비', 'hit', '조준한 곳에 화살 8발이 쏟아짐 (발당 피해 100)', [100, 8 * T], f => { const p = aimPt(f, 8 * T); fx('arrowwarn', p.x, p.y); seq(f, 8, .1, () => { const x = p.x + rnd(-70, 70), y = p.y + rnd(-70, 70); strike(f, x, y, 40, .25, () => { circ(f, x, y, 40, 8); burst(x, y, '#c9a463', 4, 120); }, '#c9a463'); }); }],
-    [3, '폭발 화살', 'hit', '맞은 자리에서 폭발하는 화살을 쏨 · 폭발 범위 안 상대에게 188 피해 + 넉백', [100, 9 * T], (f, a) => emit(f, a, { skill: 1, dmg: 15, splash: 70, kb: 380 })],
+    [2, '화살비', 'hit', '조준한 곳에 화살 8발이 쏟아짐 (발당 피해 88)', [100, 8 * T], f => { const p = aimPt(f, 8 * T); fx('arrowwarn', p.x, p.y); seq(f, 8, .1, () => { const x = p.x + rnd(-70, 70), y = p.y + rnd(-70, 70); strike(f, x, y, 40, .25, () => { circ(f, x, y, 40, 7); burst(x, y, '#c9a463', 4, 120); }, '#c9a463'); }); }],
+    [3, '폭발 화살', 'hit', '맞은 자리에서 폭발하는 화살을 쏨 · 폭발 범위 안 상대에게 163 피해 + 넉백', [100, 9 * T], (f, a) => emit(f, a, { skill: 1, dmg: 13, splash: 70, kb: 380 })],
     [4, '덫 화살', 'hit', '화살이 멈춘 자리에 덫이 깔림 · 덫을 밟은 상대를 3초 동안 속박 (덫은 15초 유지, 최대 3개)', [100, 8 * T], (f, a) => emit(f, a, { skill: 1, dmg: 0, range: Math.min(8 * T, Math.max(2 * T, Math.hypot(f.tx - f.x, f.ty - f.y))), onEnd: b => trap(f, clamp(b.x - Math.cos(b.ang) * 20, T * 1.3, WW - T * 1.3), clamp(b.y - Math.sin(b.ang) * 20 - BODY, T * 1.3, WH - T * 1.3), 15, 3, 'bowtrap', e => buff(e, 'root', 3)) })],
-    [5, '연속 사격', 'hit', '조준 방향으로 화살 3발을 빠르게 연속으로 쏨 (발당 125 피해)', [100, 9 * T], f => seq(f, 3, .12, () => emit(f, f.aim, { skill: 1, dmg: 10, shape: 'arrow' }))]
+    [5, '연속 사격', 'hit', '조준 방향으로 화살 3발을 빠르게 연속으로 쏨 (발당 113 피해)', [100, 9 * T], f => seq(f, 3, .12, () => emit(f, f.aim, { skill: 1, dmg: 9, shape: 'arrow' }))]
   ] });
 
 
@@ -89,9 +89,9 @@ hero('shuriken', { p: ['치고 빠지기', '대쉬 후 1초 안에 표창을 맞
   }],
   skills: [
     [1, '그림자 이동', 'move', '조준 방향으로 짧게 순간이동하고 1초 은신', [0, 6 * T], (f, a) => { blink(f, a, 3 * T); buff(f, 'stealth', 1); }],
-    [2, '수리검 부채', 'hit', '조준 방향으로 수리검 5발을 부채꼴로 발사 (발당 피해 128)', [0, 6 * T], (f, a) => emit(f, a, { skill: 1, count: 5, fan: .5, dmg: 8 })],
-    [3, '부채꼴 표창', 'hit', '표창 다섯 발을 넓은 부채꼴로 던짐 (발당 피해 160)', [0, 5 * T], (f, a) => emit(f, a, { skill: 1, count: 5, fan: 1.1, dmg: 10 })],
-    [4, '연속 던지기', 'hit', '표창 세 발을 같은 방향 일직선으로 연속해서 던짐 (발당 일반 공격 피해)', [0, 8 * T], (f, a) => seq(f, 3, .1, () => emit(f, a, { skill: 1, dmg: 14 }))],
+    [2, '수리검 부채', 'hit', '조준 방향으로 수리검 5발을 부채꼴로 발사 (발당 피해 112)', [0, 6 * T], (f, a) => emit(f, a, { skill: 1, count: 5, fan: .5, dmg: 7 })],
+    [3, '부채꼴 표창', 'hit', '표창 다섯 발을 넓은 부채꼴로 던짐 (발당 피해 144)', [0, 5 * T], (f, a) => emit(f, a, { skill: 1, count: 5, fan: 1.1, dmg: 9 })],
+    [4, '연속 던지기', 'hit', '표창 세 발을 같은 방향 일직선으로 연속해서 던짐 (발당 일반 공격 피해)', [0, 8 * T], (f, a) => seq(f, 3, .1, () => emit(f, a, { skill: 1, dmg: 12 }))],      // 2026-12-12 skill nerf (was 14)
     [5, '담장 넘기', 'buff', '4초 동안 이동속도 7.5% 증가, 물과 용암 위를 넘어 다닐 수 있음', [0, 7 * T], f => { buff(f, 'haste', 4, 1.075); buff(f, 'fly', 4); }]
   ] });
 
@@ -114,7 +114,7 @@ hero('rifle', { p: ['지뢰밭', '지뢰를 밟은 상대는 3초 동안 이동�
     [2, '수류탄 투척', 'hit', '수류탄을 던져 떨어진 곳에서 폭발 (380 피해)', [100, 7 * T], f => { const p = aimPt(f, 7 * T); strike(f, p.x, p.y, 80, .5, () => boom(f, p.x, p.y, 80, 40)); }],
     [3, '돌격', 'buff', '2초 동안 받는 데미지 20% 감소, 이동속도 20% 증가', [0, 7 * T], f => { buff(f, 'dr', 2, .8); buff(f, 'haste', 2, 1.2); }],
     [4, '지원', 'hit', '조준한 곳에 하늘에서 미사일 한 발이 떨어짐 (피해 665, 벽 통과, 나는 피해 없음)', [100, 9 * T], f => { const p = aimPt(f, 9 * T); fx('warn', p.x, p.y, { dur: .8 }); strike(f, p.x, p.y, px(110), .8, () => boom(f, p.x, p.y, px(110), 70)); }],
-    [5, '방탄 방어막', 'buff', '몸 주변에 초록색 원이 생겨 최대 500 피해를 막아줌 (최대 2.5초) · 다 막으면 폭발해 주변 적에게 380 피해와 넉백 (나는 피해 없음)', [0, 6 * T], f => { f.shield = 50 * STAT_X; f.onShieldBreak = g => boom(g, g.x, g.y, 110, 40, { kb: 500, col: '#7ef0a8' }); later(2.5, () => { f.shield = 0; f.onShieldBreak = null; }, f); }]
+    [5, '방탄 방어막', 'buff', '몸 주변에 초록색 원이 생겨 최대 500 피해를 막아줌 (최대 2.5초) · 다 막으면 폭발해 주변 적에게 380 피해와 넉백 (나는 피해 없음)', [0, 6 * T], f => { f.shield = 50 * STAT_X; const s = SRC; f.onShieldBreak = g => withSrc(s, () => boom(g, g.x, g.y, 110, 40, { kb: 500, col: '#7ef0a8' }));      /* the burst is this skill's damage, whatever broke the shield (it used to take the attacker's source multiplier) */ later(2.5, () => { f.shield = 0; f.onShieldBreak = null; }, f); }]
   ] });
 
 hero('smg', { p: ['일제사격', '연발을 8발 이상 맞히면 주위 상대를 밀치고 3초 동안 이동속도 1.75배'],
@@ -195,7 +195,7 @@ hero('magiccard', { p: ['카드 마술', '기본 공격은 맞은 상대를 느�
 HEROES.magiccard.skMul = 1.1;      // 2026-11-15 user: 마술사 skill cooldowns a little longer (5→5.5 s, 10→11 s); ult unchanged
 HEROES.magiccard.tick = (o => function (f, dt) { o(f, dt); if (f.form === 'dove') { const e = nearest(f, 9 * T, null, 0, false); if (e) { f.kx = 0; const a = angTo(f, e); f.x += 0; moveFighter(f, Math.cos(a) * 240 * dt, Math.sin(a) * 240 * dt); if (dist(f, e) < 40) { buff(e, 'stun', .9); if (f.awT > 0) { const ab = awBoost(f); if (ab && ab.dove) ab.dove(f, e); } f.form = null; unbuff(f, 'fly'); unbuff(f, 'haste'); unstick(f); } } } })(HEROES.magiccard.tick);
 
-const draw = (n, jokers) => { const d = []; for (let i = 0; i < 52 + (jokers ? 2 : 0); i++) d.push(i); d.sort(() => Math.random() - .5); return d.slice(0, n); };
+const draw = (n, jokers) => { const d = []; for (let i = 0; i < 52 + (jokers ? 2 : 0); i++) d.push(i); mix(d); return d.slice(0, n); };
 
 
 

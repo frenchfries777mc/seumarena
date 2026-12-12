@@ -69,6 +69,7 @@ function nnPal(cp){      // 네온's colours: the mint of the base figure, or on
 function drawWeaponPersona(c,wid,hx,hy,r,shy,tint,concept){
   c.save();
   if(concept==='tk' && typeof tkPersona==='function' && tkPersona(c,wid,hx,hy,r,shy)){ c.restore(); return; }
+  if(concept==='mx' && typeof mxPersona==='function' && mxPersona(c,wid,hx,hy,r,shy)){ c.restore(); return; }      // 화성 스킨 (mars.js)
   if(concept==='nt' && typeof ntPersona==='function' && ntPersona(c,wid,hx,hy,r,shy)){ c.restore(); return; }      // 밤 스킨 (season 1.1)      // 칠면조 스킨 (art/tkart.js)
   switch(wid){
     case 'guard': drawSpacePersona(c,wid,hx,hy,r,shy,tint); break;

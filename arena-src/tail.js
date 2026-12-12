@@ -128,6 +128,7 @@ function drawBars(f) {
   let label = f.nick || f.h0.name;
   if (!stampText(ctx, label, ctx.font, ctx.fillStyle, '#0c0e13', 4, f.x, y - 6)) { ctx.strokeText(label, f.x, y - 6); ctx.fillText(label, f.x, y - 6); }
   if (curMode === 'star' && f.star) { const sy = y - 30, tx = String(f.star); starIcon(ctx, f.x - 9, sy, 9); ctx.font = '800 15px Rajdhani, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 4; ctx.strokeStyle = '#0c0e13'; ctx.fillStyle = '#ffd34d'; ctx.strokeText(tx, f.x + 2, sy + 5); ctx.fillText(tx, f.x + 2, sy + 5); ctx.textAlign = 'center'; }      // 리워드 헌터: what this fighter is worth
+  if (f.h && f.h.id === 'bounty' && typeof bhB === 'function' && bhB(f) > 0) { const n = bhB(f), sy = y - 30, cx = f.x - 14 + (curMode === 'star' && f.star ? 34 : 0), tx = n + '/' + BH.maxB; ctx.fillStyle = '#ffd34d'; ctx.beginPath(); ctx.arc(cx, sy, 8, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#7a4a00'; ctx.font = '800 12px Rajdhani, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('$', cx, sy + 4); ctx.font = '800 15px Rajdhani, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 4; ctx.strokeStyle = '#0c0e13'; ctx.fillStyle = n >= BH.maxB ? '#ff8a3d' : '#ffd34d'; ctx.strokeText(tx, cx + 11, sy + 5); ctx.fillText(tx, cx + 11, sy + 5); ctx.textAlign = 'center'; }      // 현상금 사냥꾼: bounty stacks over the head (user 2026-12-11 "현상금 스택 좀 나타내")
   ctx.fillStyle = '#0c0e13'; ctx.beginPath(); ctx.roundRect(x - 2, y - 2, w + 4, 11, 4); ctx.fill();
   hpGhost(f, x, y, w);      // (fx.js: white trail of the hp just lost)
   ctx.fillStyle = st.morph ? '#7ef0a8' : (B(f, 'infect') || st.pn) ? '#8dff7c' : col; ctx.beginPath(); ctx.roundRect(x, y, Math.max(0, w * f.hp / f.mhp), 7, 3); ctx.fill();
@@ -240,7 +241,7 @@ function render() {
   if (menu && !DED && typeof drawLobbyArt === 'function' && drawLobbyArt(ctx)) return;      // (lobbybg.js: the season picture, no map)
   if (menu || !player) { cam.s = Math.max(W / WW, H / WH); cam.x = WW / 2; cam.y = WH / 2; }
   else {
-    cam.s = Math.min(W, H) / (10.5 * T) * ((H > W * 1.15 && W <= 600) || (W > H && H <= 520 && touchUi()) ? 1.2 : 1);   // phones (upright or sideways): zoom in a little so the fighters are bigger
+    cam.s = Math.min(W, H) / (10.5 * T) * ((H > W * 1.15 && W <= 600) || (W > H && H <= 520 && touchUi()) ? 1.5 : 1);   // phones (upright or sideways): zoom in so the fighters are bigger (1.2 -> 1.5 = x1.25, user 2026-12-12)
     const hw = W / 2 / cam.s, hh = H / 2 / cam.s;
     let ft = me;      // no respawn (solo): once I am out the camera follows somebody who is still alive
     if ((isLeft(curMode) || (curMode === 'ko3' && !(RD.pause > 0))) && player.dead && state === 'play') {      // 라스트 팀: watch a teammate until the round ends
@@ -258,7 +259,7 @@ function render() {
   const r0 = Math.max(0, Math.floor((cam.y - H / 2 / cam.s) / T) - 1), r1 = Math.min(ROWS - 1, Math.ceil((cam.y + H / 2 / cam.s) / T));
   drawTiles(ctx, c0, c1, r0, r1, 0);
   if (typeof drawHotZone === 'function') drawHotZone(ctx);      // (4팀 핫존: the circle and the corner pads)
-  if ((!isLeft(curMode) || menu) && !(typeof HZ === 'object' && HZ.on)) for (let t = 0; t < 2; t++) { ctx.fillStyle = TC(t); ctx.globalAlpha = .18; ctx.beginPath(); ctx.roundRect((t ? COLS - 2 : 1) * T + 6, 6 * T, T - 12, 5 * T, 16); ctx.fill(); ctx.globalAlpha = 1; }
+  if ((!isLeft(curMode) || menu) && !(typeof HZ === 'object' && HZ.on) && !(typeof NWV !== 'undefined' && NWV)) for (let t = 0; t < 2; t++) { ctx.fillStyle = TC(t); ctx.globalAlpha = .18; ctx.beginPath(); ctx.roundRect((t ? COLS - 2 : 1) * T + 6, 6 * T, T - 12, 5 * T, 16); ctx.fill(); ctx.globalAlpha = 1; }
   for (const z of zones) {
     if (z.hidden && z.team !== VIEW && !menu) continue;
     if (typeof drawZoneArt === 'function' && drawZoneArt(z, menu)) continue;      // (Stickseum's own zone pictures, from fx.js)
@@ -359,7 +360,7 @@ function updateHud() {
   if (modeNow().fog) { const a = Math.floor(timeLeft); $('timer').textContent = Math.floor(a / 60) + ':' + String(a % 60).padStart(2, '0'); }
   $('timer').classList.toggle('hot', !!(ot || (tl <= 15 && !modeNow().fog) || (modeNow().fog && SZ.on && SZ.r < SZ.r0 - 1)));      // !!: modeNow().fog is undefined in most modes, and toggle(x, undefined) flips the class every update
   ultBtn.style.setProperty('--p', up); ultBtn.classList.toggle('ready', up >= 100);
-  $('ultName').textContent = c.un; $('ultHint').textContent = up >= 100 ? (touchUi() ? '궁극기' : 'R') : Math.ceil(c.u) + '초';
+  $('ultName').textContent = c.un; $('ultHint').textContent = up >= 100 ? (touchUi() ? '궁극기' : 'R') : Math.ceil(c.u / ULT_CHG) + '초';
   dashBtn.style.setProperty('--p', dp); dashBtn.classList.toggle('ready', dp >= 100); $('dashHint').textContent = touchUi() ? '' : 'Q';
   for (let i = 0; i < 2; i++) { skBtn[i].style.setProperty('--p', sp[i]); skBtn[i].classList.toggle('ready', sp[i] >= 100); $('sk' + (i + 1) + 'Name').textContent = sn[i]; $('sk' + (i + 1) + 'Hint').textContent = sp[i] >= 100 ? (touchUi() ? (i + 1) + '스킬' : 'FE'[i]) : Math.ceil(c.s[i]) + '초'; }
   notice.hidden = !dead && !ovtBanner; notice.textContent = '';
@@ -514,8 +515,8 @@ function renderDuelLine() {
 const savePrefs = () => { mapByMode[mapKey(modeCur())] = mapChoice; try { localStorage.setItem('seumArena', JSON.stringify({ c: chosen, m: mapChoice, l: loadouts, g: modeSel, mm: mapByMode, dl: duelMore })); } catch (e) { quietErr(e); } if (typeof cloudMark === 'function') cloudMark(); };
 const KIND_LABEL = { melee: '근접', shot: '원거리', flame: '방사', cone: '흡입' }, SK_LABEL = { hit: '공격', move: '이동', buff: '강화' };
 /* skill / passive / ult texts are written in melee units; ranged heroes really deal DMG_RANGED more (engine.js damage), so their damage numbers are scaled when shown */
-function dmgDesc(h, t) {
-  const m = (h && h.type !== 'melee' && typeof DMG_RANGED === 'number' ? DMG_RANGED : 1) * (h && typeof BAL_DMG === 'object' && BAL_DMG[h.id] || 1); if (m === 1 || !t) return t;      // BAL_DMG: 2026-11-26 balance pass (TEMP)
+function dmgDesc(h, t, km) {      // km: the source multiplier (engine.js DMG_SKILL for a skill's text, DMG_ULT for the ultimate's)
+  const m = (h && h.type !== 'melee' && typeof DMG_RANGED === 'number' ? DMG_RANGED : 1) * (h && typeof BAL_DMG === 'object' && BAL_DMG[h.id] || 1) * (km || 1); if (m === 1 || !t) return t;      // BAL_DMG: 2026-11-26 balance pass (TEMP)
   const r = v => String(Math.round(+v * m));
   return t.replace(/(최소\s*)(\d+)(\s*~\s*최대\s*)(\d+)/g, (a, p, x, s, y) => p + r(x) + s + r(y))
     .replace(/(피해가[^()]*\(최대\s*)(\d{2,})(?=\))/g, (a, p, x) => p + r(x))
@@ -523,12 +524,12 @@ function dmgDesc(h, t) {
     .replace(/((?:피해|데미지)\s*\+?)(\d{2,})(?![\d.%배초칸])/g, (a, p, x) => p + r(x));
 }
 function attackText(h) {
-  const SX = (typeof STAT_X === 'number' ? STAT_X : 1) * (h.xm || 1) * (h.type !== 'melee' && typeof DMG_RANGED === 'number' ? DMG_RANGED : 1), rd = v => Math.round(v);      // h.xm: this character's own damage multiplier
+  const SX = (typeof STAT_X === 'number' ? STAT_X : 1) * (h.xm || 1) * (h.type !== 'melee' && typeof DMG_RANGED === 'number' ? DMG_RANGED : 1) * (typeof DMG_BASIC === 'number' ? DMG_BASIC : 1) * (typeof BAL_DMG === 'object' && BAL_DMG[h.id] || 1), rd = v => Math.round(v), cd0 = (() => { try { return h.cdf ? h.cdf({ h, b: {}, st: {} }) : h.cd; } catch (e) { return h.cd; } })(), cd = Math.round(cd0 * (typeof ATK_CD_MUL === 'number' ? ATK_CD_MUL : 1) * 100) / 100;      // shown as the game really deals it: BAL_DMG and the x ATK_CD_MUL cooldown included (2026-12-11)      // h.xm: this character's own damage multiplier
   const tiles = (h.range / T).toFixed(1) + '칸';
-  if (h.type === 'melee') return '데미지 ' + rd(h.dmg * SX) + ' · 쿨타임 ' + h.cd + '초 · 근접 사거리 ' + tiles + (h.w.thrust ? ' · 앞으로 찌르기' : ' · 넓게 휘두르기') + (h.w.kbMult ? ' · 크게 밀쳐 냄' : '');
+  if (h.type === 'melee') return '데미지 ' + rd(h.dmg * SX) + ' · 쿨타임 ' + cd + '초 · 근접 사거리 ' + tiles + (h.w.thrust ? ' · 앞으로 찌르기' : ' · 넓게 휘두르기') + (h.w.kbMult ? ' · 크게 밀쳐 냄' : '');
   if (h.type === 'flame') return '누르고 있는 동안 화염 방사 · 초당 ' + rd(FLAME_DIRECT_DPS * SX) + ' 피해 · 사거리 ' + tiles + ' · 쏜 시간이 합쳐서 9초가 되면 2초간 과열';
-  if (h.type === 'cone') return '데미지 ' + rd(h.dmg * SX) + ' · 쿨타임 ' + h.cd + '초 · 사거리 ' + tiles;
-  return '데미지 ' + (h.id === 'bow' ? rd(10 * SX) + '~' + rd(36 * SX) : rd(h.dmg * SX)) + (h.count > 1 ? ' × ' + h.count + '발' : '') + (h.burst > 1 ? ' · ' + h.burst + '연발' : '') + ' · 쿨타임 ' + h.cd + '초 · 사거리 ' + tiles + (h.splash ? ' · 폭발 범위 피해' : '') + (h.pierce ? ' · 한 명 관통' : '');
+  if (h.type === 'cone') return '데미지 ' + rd(h.dmg * SX) + ' · 쿨타임 ' + cd + '초 · 사거리 ' + tiles;
+  return '데미지 ' + (h.id === 'bow' ? rd(10 * SX) + '~' + rd(36 * SX) : rd(h.dmg * SX)) + (h.count > 1 ? ' × ' + h.count + '발' : '') + (h.burst > 1 ? ' · ' + h.burst + '연발' : '') + ' · 쿨타임 ' + cd + '초 · 사거리 ' + tiles + (h.splash ? ' · 폭발 범위 피해' : '') + (h.pierce ? ' · 한 명 관통' : '');
 }
 const lobby = $('lobby');
 modeApply();
@@ -601,7 +602,8 @@ addEventListener('resize', () => lobbyCharPlace());
   let t = 0; if (window.visualViewport) visualViewport.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (Math.abs(visualViewport.height - innerHeight) < 2 || !CSS.supports('height', '100dvh')) fit(); }, 120); });
   const setVh = () => { if (!CSS.supports('height', '100dvh')) document.documentElement.style.setProperty('--vh', innerHeight + 'px'); }; setVh(); addEventListener('resize', setVh); })();
 function updatePick() {
-  renderLobbyDuel();
+  try { const m0 = modeCur(); modeIcon($('modeChipIco'), m0); $('modeChipName').textContent = m0.name; } catch (e) { quietErr(e); }
+  try { renderLobbyDuel(); } catch (e) { quietErr(e); }
   const el = $('lobbyPick'), h = HEROES[chosen], lo = loadoutOf(chosen); el.textContent = '';
   const b2 = document.createElement('b'), b3 = document.createElement('b'), m = modeCur();
   b2.textContent = h.name; b3.textContent = lo.map(n => nameOf(h.skills.find(s => s.n === n))).join(' / ');
@@ -656,7 +658,7 @@ function renderLoadout(id) {
   for (const s of h.skills) {
     const row = document.createElement('div'); row.className = 'skRow' + (lo.includes(s.n) ? ' on' : '');
     if (!skOpen(id, s.n)) {      // locked: dimmed, a padlock, and one button that unlocks it for crystals (tap twice: the first tap asks)
-      row.classList.add('skLock'); const t = document.createElement('div'); t.className = 'skText'; const nm = document.createElement('b'), tag = document.createElement('i'), d = document.createElement('p'); nm.textContent = nameOf(s); tag.textContent = SK_LABEL[s.k]; d.textContent = dmgDesc(h, s.d); t.append(nm, tag, d);
+      row.classList.add('skLock'); const t = document.createElement('div'); t.className = 'skText'; const nm = document.createElement('b'), tag = document.createElement('i'), d = document.createElement('p'); nm.textContent = nameOf(s); tag.textContent = SK_LABEL[s.k]; d.textContent = dmgDesc(h, s.d, DMG_SKILL); t.append(nm, tag, d);
       const bt = document.createElement('div'); bt.className = 'skBtns'; const u = document.createElement('button'); u.type = 'button'; u.className = 'skBuy'; u.id = 'buy-' + id + '-' + s.n; const poor = (COS.cr | 0) < SK_PRICE;
       u.innerHTML = '<span>해금</span><i class="ic-cr"></i><b></b>'; u.querySelector('b').textContent = SK_PRICE; if (poor) { u.classList.add('poor'); u.title = '크리스탈이 부족해요'; }
       u.addEventListener('click', () => { if (poor) { u.classList.remove('nope'); void u.offsetWidth; u.classList.add('nope'); return; } if (!u.classList.contains('ask')) { u.classList.add('ask'); u.firstChild.textContent = '해금할까요?'; return; } if (skUnlock(id, s.n)) renderLoadout(id); });
@@ -665,7 +667,7 @@ function renderLoadout(id) {
     const t = document.createElement('div'); t.className = 'skText';
     const nm = document.createElement('b'); nm.textContent = nameOf(s);
     const tag = document.createElement('i'); tag.textContent = SK_LABEL[s.k];
-    const d = document.createElement('p'); d.textContent = dmgDesc(h, s.d);
+    const d = document.createElement('p'); d.textContent = dmgDesc(h, s.d, DMG_SKILL);
     t.append(nm, tag, d);
     const btns = document.createElement('div'); btns.className = 'skBtns';
     for (let slot = 0; slot < 2; slot++) {
@@ -683,7 +685,7 @@ function openDetail(id) {
   $('weaponPortraitName').textContent = h.name;
   const d = $('weaponDetail'); d.textContent = '';
   const line = (label, text) => { const p = document.createElement('p'), s = document.createElement('strong'); s.textContent = label; p.append(s, text); return p; };
-  d.append(line('무기', h.wname + ' · ' + attackText(h)), line('패시브', h.p[0] + ' · ' + dmgDesc(h, h.p[1])), line('궁극기', h.ult.name + ' · ' + dmgDesc(h, h.ult.d) + ' (쿨타임 ' + ULT_CD + '초)'), line('체력', Math.round(h.hp * HP_SCALE) + ' · 대쉬 쿨타임 ' + (h.dashCd ? h.dashCd({ st: {}, b: {} }) : 1.5) + '초'));
+  d.append(line('무기', h.wname + ' · ' + attackText(h)), line('패시브', h.p[0] + ' · ' + dmgDesc(h, h.p[1])), line('궁극기', h.ult.name + ' · ' + dmgDesc(h, h.ult.d, DMG_ULT) + ' (쿨타임 ' + Math.round(ULT_CD / ULT_CHG) + '초)'), line('체력', Math.round(h.hp * HP_SCALE * (typeof BAL_HP === 'object' && BAL_HP[h.id] || 1)) + ' · 대쉬 쿨타임 ' + (h.dashCd ? h.dashCd({ st: {}, b: {} }) : 1.5) + '초'));
   { /* mastery of this character: rank, bar, points */
     const m = masteryOf(id), row = document.createElement('div'), nm = document.createElement('b'), bar = document.createElement('span'), fl = document.createElement('i'), num = document.createElement('small');
     row.className = 'mRow'; row.style.setProperty('--mc', m.col); nm.textContent = m.name; fl.style.width = Math.round(m.into / m.need * 100) + '%'; bar.className = 'mBar'; bar.append(fl); num.textContent = m.top ? m.mp.toLocaleString('en-US') : m.into + ' / ' + m.need;
@@ -726,7 +728,7 @@ function showMap() {
   const cur = mi === mapChoice;
   $('mapPickBtn').textContent = cur ? '선택됨' : '이 맵으로 하기'; $('mapPickBtn').disabled = cur;
 }
-$('goMapBtn').addEventListener('click', () => { $('mapTitle').textContent = mapGroup(modeCur()).map(x => x.name.replace(/ 배틀$/, '')).reverse().join('-') + ' 맵'; mapList = [-1, ...modeMaps()]; mapIdx = Math.max(0, mapList.indexOf(mapChoice)); showMap(); showScreen('mapScreen'); });
+$('goMapBtn').addEventListener('click', () => { $('mapTitle').textContent = '맵을 선택하세요'; /* (user 2026-12-12: no list of the modes that share the maps) */ mapList = [-1, ...modeMaps()]; mapIdx = Math.max(0, mapList.indexOf(mapChoice)); showMap(); showScreen('mapScreen'); });
 $('mapPrevBtn').addEventListener('click', () => { mapIdx = (mapIdx + mapList.length - 1) % mapList.length; showMap(); });
 $('mapNextBtn').addEventListener('click', () => { mapIdx = (mapIdx + 1) % mapList.length; showMap(); });
 $('mapPickBtn').addEventListener('click', () => { mapChoice = mapList[mapIdx]; savePrefs(); setup(false); showScreen('menuScreen'); });
@@ -1017,10 +1019,10 @@ function endGame(keepRunning) {
        COS.karma += pay.karma; COS.xp += pay.xp; addMp(hid, pay.mp);
        { const e = $('gcGain'); if (e) e.hidden = true; } if (win && !draw && typeof gcWin === 'function') try { gcWin(); } catch (e) { quietErr(e); }      // 길드 코인 / 길드 XP (gshop.js)
        if (curMode === 'turkey') COS.tl = (COS.tl | 0) + (player.tk | 0);
-       if (curMode === 'giant' && typeof KN_SP !== 'undefined' && knOn()) { player.spG = knSpOf(player, win && !draw); player.spD = knDmg(player); COS.sp = (COS.sp | 0) + player.spG; }      // 별 조각 (Knight of Night)      // 칠면조 다리: one per turkey this player caught
+       if (curMode === 'giant' && typeof KN_SP !== 'undefined' && knOn()) { player.spG = knSpOf(player, win && !draw); player.spD = knDmg(player); COS.sp = (COS.sp | 0) + player.spG; }      if (curMode === 'siege' && typeof KN_SP !== 'undefined' && knOn()) { player.spG = Math.min(KN_SPD.max, player.sgF | 0); player.spD = player.sgF | 0; COS.sp = (COS.sp | 0) + player.spG; }      // 별 조각 in 공성전: 1 per fragment picked up (user 2026-12-12)      // 별 조각 (Knight of Night)      // 칠면조 다리: one per turkey this player caught
        if (isDuelMode(curMode) && DUEL.line && DUEL.line[player.team]) { const li = DUEL.li[player.team] | 0; new Set(DUEL.line[player.team].slice(0, li + 1)).forEach(id => { if (id && id !== hid) addMp(id, pay.mp); }); }      // 듀얼: every character that came out gets the mastery, not only the last one (user 2026-11-23)
        dqMatch({ mode: curMode, win, kills: player.kos || 0, place: solo ? oc.place : 0, hero: hid, dealt: player.dealt || 0 }); achMatch({ mode: curMode, win, first: oc.win, kills: player.kos || 0, deaths: player.deaths || 0, hero: hid, n: fighters.length, mvp: matchMvp(first, draw) === player }); saveCos(); goldUi();
-      $('goldGainN').textContent = '+' + pay.gold; $('tlGain').hidden = !(curMode === 'turkey' || player.spG); $('tlGainN').textContent = '+' + (curMode === 'giant' ? player.spG | 0 : player.tk | 0); { const d = $('tlGainD'); if (d) { d.hidden = !(curMode === 'giant' && player.spG); d.textContent = '피해량 ' + (player.spD | 0).toLocaleString(); } } { const i = $('tlGain').querySelector('i'); if (i) i.className = curMode === 'giant' ? 'ic-star' : 'ic-leg'; } $('crGain').hidden = !(win && !draw); $('karmaGain').hidden = !pay.karma; $('karmaGainN').textContent = '+' + pay.karma; $('mpGainN').textContent = '+' + pay.mp; $('xpGainN').textContent = '+' + pay.xp;
+      $('goldGainN').textContent = '+' + pay.gold; $('tlGain').hidden = !(curMode === 'turkey' || player.spG); $('tlGainN').textContent = '+' + (curMode === 'giant' || curMode === 'siege' ? player.spG | 0 : player.tk | 0); { const d = $('tlGainD'); if (d) { d.hidden = !((curMode === 'giant' || curMode === 'siege') && player.spG); d.textContent = curMode === 'siege' ? '포탄 조각 ' + (player.spD | 0) + '개' : '피해량 ' + (player.spD | 0).toLocaleString(); } } { const i = $('tlGain').querySelector('i'); if (i) i.className = curMode === 'giant' || curMode === 'siege' ? 'ic-star' : 'ic-leg'; } $('crGain').hidden = !(win && !draw); $('karmaGain').hidden = !pay.karma; $('karmaGainN').textContent = '+' + pay.karma; $('mpGainN').textContent = '+' + pay.mp; $('xpGainN').textContent = '+' + pay.xp;
       $('mpGain').style.color = masteryOf(hid).col;
       { /* mastery card: logo, rank, bar (old part solid, this match lighter), rank-up line */
         const m1 = masteryOf(hid), up = m1.i > m0.i, c = m1.col; drawMasteryLogo($('mpLogo'), m1.i);
@@ -1131,7 +1133,7 @@ readSafe(); touchUiSync();
 const RS_STEPS = [2, 1.5, 1.25, 1, .8, .65];
 /* user 2026-11-25: the picture must never get worse by itself. The automatic steps down (sharpness, light effects) are off: they lowered the graphics and every step repainted the whole map mid-match
    (measured: 4 repaints in the first 26 s of a phone match, 120-300 ms frozen each, ~60 MB of new canvas each time). Every phone starts at the normal sharpness again. 배터리 절약 (the player's own choice) still lowers it. */
-function rsStart() { return 1.5; }
+function rsStart() { return 2; }      // 2026-12-12: was 1.5; phones are 3x screens, 1.5 was blown up 2x and looked blurry (user). 2 measured same frame time as 1.5 at 4x CPU throttle; 3 was ~50% slower
 RSCALE = rsStart(); mobLite = false; try { localStorage.removeItem('seum_rs'); } catch (e) { quietErr(e); }
 let mcapAt = 0;      // (배터리 절약 caps the frame rate)
 let last = performance.now(), stillAt = 0, stillW = '';
@@ -1167,7 +1169,10 @@ document.addEventListener('visibilitychange', () => { try { if (ac && ac.state !
 (() => { const kick = () => { try { if (!ac || ac.state === 'running' || ac.state === 'closed') return; ac.resume().catch(() => {}); const b = ac.createBuffer(1, 1, 22050), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(0); } catch (e) { quietErr(e); } };
   for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, kick, true); })();
 window.__fxac = () => ac ? ac.state : 'not made yet';
-buildChars(); updatePick(); setup(false); loadAccount(); if (achScan()) saveCos(); setTimeout(() => achSync(true), 2500);
+/* startup: one failing step must not stop the rest (a stopped startup left the menu half filled with no picture, user 2026-12-12) */
+for (const f of [buildChars, updatePick, () => setup(false), loadAccount, () => { if (achScan()) saveCos(); }]) { try { f(); } catch (e) { quietErr(e); } }
+setTimeout(() => { try { achSync(true); } catch (e) { quietErr(e); } }, 2500);
+setTimeout(() => { try { if (state === 'menu' && !$('modeChipName').textContent) updatePick(); } catch (e) { quietErr(e); } }, 1500);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => lobbyCharPlace());
 setTimeout(lobbyCharPlace, 60);
 (() => { let n = 90; const go = () => { if (state !== 'menu') return; step(.033); n--; if (n > 0) setTimeout(go, 65); }; go(); })();      // the lobby's background match is run ahead one step every 0.065 s (user; all 90 steps at once froze the first lobby, user 2026-11-26)
@@ -1322,9 +1327,299 @@ RULE_ICO.giant = '<path d="M4 8l4 4 4-7 4 7 4-4-1.5 10h-13z"/>';
     fig('harald', TEAM[1], x0 + 10 * s, base - 16 * s, s * 1.7, -1);
   }; }
 
+/* ===== 공성전 (mode 'siege', SeumArena 1.1.1 event mode, user 2026-12-12; it replaces 거인 사냥): 5v5 on the 캡쳐 플래그 maps. Each team has a vault (금고)
+   at its base and a cannon (대포) in front of it. Cannonball fragments (포탄 조각) fall at random open spots every SG_X.gap s, in mirrored pairs so neither
+   side gets the nearer ones. A fragment goes to the team of whoever walks over it; when a team has SG_X.need, its count goes back to 0 and its cannon
+   fires a cannonball at the enemy vault: a parabola of SG_X.fly s, then SG_X.vault damage to the vault and SG_X.splash damage to the enemies within
+   SG_X.r. The vault has SG_X.hp health; players can also hit the enemy vault (SG_X.hitMul of the hit, user 2026-12-12). The first team whose vault is destroyed loses. A clock (MODES time) keeps a match
+   from running forever: on time the vault with more health left wins, a tie goes to the usual overtime.
+   score[t] = team t's vault health in % (so the usual result and outcome code work as is). The host runs it all; guests get SG in the mode snapshot (sg).
+   Numbers marked TEMP are placeholders the user may change. ===== */
+const SG_X = { hp: 320000, vault: 100000, splash: 1000, r: 3.2, need: 5, gap: 8, first: 4, maxOnMap: 6, fly: 2.8, fall: .9, pick: 42, hitMul: 1, warn: 3 };      // hitMul: share of a player's hit that reaches a vault · warn: s the landing spot is shown before a fragment falls (user 2026-12-12; TEMP)      // r in tiles · gap / first / fly / fall in s · pick in px (gap, maxOnMap, fly, fall, pick, r: TEMP)
+const SG = { on: false, v: [], c: [], frag: [0, 0], pc: [], w: [], balls: [], next: 0, seq: 0 };      // w: spots where a fragment is about to fall (shown first)
+const sgNow = () => performance.now() / 1000;
+/* where the vaults and cannons stand: worked out from the map, the same on host and guests */
+function sgLayout() {
+  SG.v = [0, 1].map(t => { const h = flagHome(t), p = freeNear(h.x, h.y); return { team: t, x: p.x, y: p.y, hp: SG.v[t] && SG.on ? SG.v[t].hp : SG_X.hp, hitT: -9 }; });
+  SG.c = [0, 1].map(t => { const v = SG.v[t], dir = t === 0 ? 1 : -1, p = freeNear(v.x + dir * 2.6 * T, v.y - 1.4 * T); return { team: t, x: p.x, y: p.y, fireT: -9 }; });
+}
+function siegeStart() {
+  SG.on = true; SG.v = []; sgLayout(); SG.frag = [0, 0]; SG.pc = []; SG.w = []; SG.balls = []; SG.next = SG_X.first; SG.seq = 0;
+  for (const f of fighters) f.sgF = 0;
+  sgVaultBodies();
+  score = [100, 100];
+}
+/* players can hit the enemy vault too (user 2026-12-12): each vault is also a still, hittable body (a minion with onDmg), so every attack that hits minions hits it.
+   Its damage goes to the vault's health, scaled by SG_X.hitMul. The host owns them; a guest's copy only comes from the snapshot and is not drawn (the vault art is) */
+function sgVaultBodies() {
+  minions = minions.filter(m => m.kind !== 'sgVault');
+  for (const v of SG.v) minion({ kind: 'sgVault', team: v.team, hit: true, hp: 1e6, t: 1e9, x: v.x, y: v.y, sgT: v.team, onDmg: sgVaultHit, upd: m => { const w = SG.v[m.sgT]; if (w) { m.x = w.x; m.y = w.y; } m.vx = m.vy = m.kx = m.ky = 0; } });
+}
+function sgVaultHit(m, dmg, by) {
+  const v = SG.v[m.sgT]; if (!v || v.hp <= 0 || state !== 'play' || !SG.on) return 0;
+  const d = Math.max(1, dmg * SG_X.hitMul); v.hp = Math.max(0, v.hp - d); v.hitT = time;
+  if (!(time - (v.txtT || -9) < .25)) { v.txtT = time; addText({ x: v.x + (Math.random() - .5) * 30, y: v.y - 70, txt: String(Math.round(d)), life: .6, color: '#ffe0b0', small: 1 }); }
+  if (v.hp <= 0) { burst(v.x, v.y, '#ffd34d', 40, 420); addText({ x: v.x, y: v.y - 110, txt: '금고 파괴!', life: 2, color: '#ffd34d' }); }
+  return d;
+}
+const sgPct = t => { const v = SG.v[t]; return !v || v.hp <= 0 ? 0 : Math.max(1, Math.ceil(v.hp / SG_X.hp * 100)); };
+/* a mirrored pair of fragments on open tiles, away from the vaults and cannons and from the fragments already down */
+function sgDrop() {
+  const away = (x, y) => SG.v.concat(SG.c).every(o => Math.hypot(o.x - x, o.y - y) > 3 * T) && SG.pc.concat(SG.w).every(p => Math.hypot(p.x - x, p.y - y) > 1.6 * T);
+  for (let tries = 0; tries < 120; tries++) {
+    const cl = Math.max(2, Math.floor(COLS * .3)), rl = Math.max(1, Math.floor(ROWS * .2)), c = cl + Math.floor(Math.random() * Math.max(1, Math.floor(COLS / 2) - cl + 1)), r = rl + Math.floor(Math.random() * Math.max(1, ROWS - 2 * rl)), c2 = COLS - 1 - c;      // the middle part of the map only (user 2026-12-12)
+    if (!MAP[r] || MAP[r][c] !== '.' || MAP[r][c2] !== '.') continue;
+    const a = { x: (c + .5) * T, y: (r + .5) * T }, b = { x: (c2 + .5) * T, y: (r + .5) * T };
+    if (!away(a.x, a.y) || !away(b.x, b.y)) continue;
+    for (const p of c === c2 ? [a] : [a, b]) { SG.w.push({ id: ++SG.seq, x: p.x, y: p.y, t: SG_X.warn }); }      // shown first, falls SG_X.warn s later (siegeStep)
+    sfx(520, .1, 'triangle', .03, 1.2);
+    return;
+  }
+}
+function sgFire(t, by) {
+  const c = SG.c[t], v = SG.v[1 - t]; if (!c || !v) return;
+  SG.balls.push({ id: ++SG.seq, team: t, x0: c.x + (t === 0 ? 34 : -34), y0: c.y - 22, x1: v.x, y1: v.y, t: 0, dur: SG_X.fly, rt: sgNow(), by: by ? fighters.indexOf(by) : -1 });
+  c.fireT = time; burst(c.x + (t === 0 ? 40 : -40), c.y - 24, '#d9d2c4', 16, 220); burst(c.x + (t === 0 ? 40 : -40), c.y - 24, '#ffb347', 10, 260);
+  shakeFrom(c.x, c.y, 10, 700); sfx(90, .45, 'sawtooth', .09, .5);
+  addText({ x: c.x, y: c.y - 90, txt: '대포 발사!', life: 1.4, color: '#ffd34d' });
+}
+function sgLand(b) {
+  const v = SG.v[1 - b.team], by = b.by >= 0 ? fighters[b.by] || null : null;
+  if (v && v.hp > 0) { v.hp = Math.max(0, v.hp - SG_X.vault); v.hitT = time; addText({ x: v.x, y: v.y - 80, txt: '-' + SG_X.vault.toLocaleString(), life: 1.4, color: '#ff8a5d' }); }
+  for (const e of fighters.slice()) if (e && !e.dead && !e.minion && e.team !== b.team && Math.hypot(e.x - b.x1, e.y - b.y1) < SG_X.r * T) damage(e, SG_X.splash, by, { px: 1, raw: 1, src: '대포' });
+  sgBoom(b.x1, b.y1);
+  if (v && v.hp <= 0) { burst(v.x, v.y, '#ffd34d', 40, 420); addText({ x: v.x, y: v.y - 110, txt: '금고 파괴!', life: 2, color: '#ffd34d' }); }
+}
+function sgBoom(x, y) {
+  burst(x, y, '#ff8a2a', 30, 380); burst(x, y, '#ffd34d', 20, 300); burst(x, y, '#3a3a3a', 18, 200);
+  if (typeof rings !== 'undefined') rings.push({ x, y, r: SG_X.r * T, life: .5, max: .5, color: '#ffb347' });
+  shakeFrom(x, y, 14, 900); sfx(60, .6, 'sawtooth', .12, .4);
+}
+function siegeStep(dt) {
+  if (!SG.on) return;
+  SG.next -= dt; if (SG.next <= 0) { SG.next = SG_X.gap; if (SG.pc.length + SG.w.length < SG_X.maxOnMap) sgDrop(); }
+  for (let i = SG.w.length - 1; i >= 0; i--) { const w = SG.w[i]; w.t -= dt; if (w.t <= 0) { SG.w.splice(i, 1); SG.pc.push({ id: w.id, x: w.x, y: w.y, f: SG_X.fall }); sfx(330, .18, 'triangle', .04, 1.6); } }
+  if (!minions.some(m => m.kind === 'sgVault' && !m.dead)) sgVaultBodies();      // (a reset elsewhere cleared them)
+  for (const p of SG.pc) if (p.f > 0) p.f = Math.max(0, p.f - dt);
+  for (const f of fighters) {
+    if (!f || f.dead || f.minion || f.team > 1) continue;
+    for (let i = SG.pc.length - 1; i >= 0; i--) {
+      const p = SG.pc[i]; if (p.f > 0 || Math.hypot(f.x - p.x, f.y - p.y) > SG_X.pick) continue;
+      SG.pc.splice(i, 1); SG.frag[f.team]++; f.sgF = (f.sgF | 0) + 1;
+      say(f, '포탄 조각 ' + SG.frag[f.team] + '/' + SG_X.need, '#ffd34d'); sfx(760, .12, 'triangle', .05, 1.3);
+      if (SG.frag[f.team] >= SG_X.need) { SG.frag[f.team] = 0; sgFire(f.team, f); }
+    }
+  }
+  for (let i = SG.balls.length - 1; i >= 0; i--) { const b = SG.balls[i]; b.t += dt; b.rt = sgNow(); if (b.t >= b.dur) { SG.balls.splice(i, 1); sgLand(b); } }
+  score = [sgPct(0), sgPct(1)];
+  if (overtime) otT += dt; else timeLeft = Math.max(0, timeLeft - dt);
+  if (score[0] <= 0 || score[1] <= 0) endGame();
+  else if (overtime) { if (score[0] !== score[1] || otT >= OT_MAX) endGame(); }
+  else if (timeLeft <= 0) { if (score[0] !== score[1]) endGame(); else startOvertime(); }
+}
+{ const m0 = modeStart; modeStart = function () { SG.on = false; const r = m0.apply(this, arguments); if (curMode === 'siege') siegeStart(); return r; }; }
+{ const ms = modeSnap; modeSnap = function () {
+    const o = ms.apply(this, arguments);
+    if (curMode === 'siege' && SG.on) o.sg = { v: SG.v.map(v => Math.round(v.hp)), fr: SG.frag.slice(), p: SG.pc.map(p => [p.id, Math.round(p.x), Math.round(p.y), Math.round(p.f * 10) / 10]), w: SG.w.map(w => [w.id, Math.round(w.x), Math.round(w.y), Math.round(w.t * 10) / 10]), b: SG.balls.map(b => [b.id, b.team, Math.round(b.x0), Math.round(b.y0), Math.round(b.x1), Math.round(b.y1), Math.round(b.t * 100) / 100, b.dur]), ft: SG.c.map(c => Math.round(Math.max(0, time - c.fireT) * 10) / 10) };
+    return o;
+  }; }
+{ const am = applyModeSnap; applyModeSnap = function (o) {
+    am.apply(this, arguments);
+    if (!o || typeof o !== 'object') return;
+    const s = o.sg;
+    if (!s || typeof s !== 'object' || !Array.isArray(s.v)) { SG.on = false; return; }
+    if (!SG.on || SG.v.length !== 2) { SG.on = true; SG.v = []; sgLayout(); }
+    s.v.forEach((hp, t) => { const v = SG.v[t]; if (!v) return; hp = clamp(+hp || 0, 0, SG_X.hp); if (hp < v.hp) v.hitT = time; v.hp = hp; });
+    if (Array.isArray(s.fr)) SG.frag = [clamp(s.fr[0] | 0, 0, SG_X.need), clamp(s.fr[1] | 0, 0, SG_X.need)];
+    if (Array.isArray(s.p)) SG.pc = s.p.filter(Array.isArray).slice(0, 40).map(a => ({ id: a[0] | 0, x: +a[1] || 0, y: +a[2] || 0, f: Math.max(0, +a[3] || 0) }));
+    SG.w = Array.isArray(s.w) ? s.w.filter(Array.isArray).slice(0, 40).map(a => ({ id: a[0] | 0, x: +a[1] || 0, y: +a[2] || 0, t: Math.max(0, +a[3] || 0) })) : [];
+    if (Array.isArray(s.b)) {
+      const old = SG.balls, nb = s.b.filter(Array.isArray).slice(0, 10).map(a => ({ id: a[0] | 0, team: a[1] ? 1 : 0, x0: +a[2] || 0, y0: +a[3] || 0, x1: +a[4] || 0, y1: +a[5] || 0, t: Math.max(0, +a[6] || 0), dur: Math.max(.1, +a[7] || SG_X.fly), rt: sgNow() }));
+      for (const b of old) if (!nb.some(n => n.id === b.id) && b.t > b.dur * .5) sgBoom(b.x1, b.y1);      // a ball gone from the host's list landed: its boom here too
+      for (const b of nb) if (!old.some(n => n.id === b.id)) { const c = SG.c[b.team]; if (c) { c.fireT = time; sfx(90, .45, 'sawtooth', .09, .5); } }
+      SG.balls = nb;
+    }
+    if (Array.isArray(s.ft)) s.ft.forEach((v, t) => { if (SG.c[t] && +v < .2) SG.c[t].fireT = time - (+v || 0); });
+  }; }
+/* bots: when no enemy is close, go for the nearest fragment that is down */
+{ const a0 = ai0; ai0 = function (f, dt) {
+    if (curMode === 'siege' && SG.on && state === 'play' && f && !f.dead) {
+      { const tm = teamOf(f), mv = SG.v[tm];      /* defend our vault (user 2026-12-12): when enemies are at it or it was just hit, the 1-3 nearest teammates go back */
+        if (mv && mv.hp > 0) {
+          const at = foes(f).filter(e => !e.minion && !e.dead && Math.hypot(e.x - mv.x, e.y - mv.y) < 6 * T);
+          if (at.length || time - (mv.hitT || -9) < 2.5) {
+            const need = Math.min(3, 1 + (at.length > 1 ? 1 : 0) + (mv.hp < SG_X.hp * .5 ? 1 : 0));
+            const mates = fighters.filter(g => g && !g.dead && teamOf(g) === tm).sort((p, q) => Math.hypot(p.x - mv.x, p.y - mv.y) - Math.hypot(q.x - mv.x, q.y - mv.y));
+            if (mates.indexOf(f) > -1 && mates.indexOf(f) < need) {
+              let tg = null, td = 1e9; for (const e of at) { const d = Math.hypot(e.x - f.x, e.y - f.y); if (d < td) { td = d; tg = e; } }
+              const gx = tg ? tg.x : mv.x, gy = tg ? tg.y : mv.y;
+              if (Math.hypot(gx - f.x, gy - f.y) > (tg ? 3 : 2.5) * T) { f.hold = false; f.aim = Math.atan2(gy - f.y, gx - f.x); f.tx = gx; f.ty = gy; return pathTo(f, gx, gy); }
+              return a0.apply(this, arguments);      // close enough: the usual AI fights the attacker
+            }
+          }
+        } }
+      let near = false; for (const e of foes(f)) if (!e.minion && !e.dead && Math.hypot(e.x - f.x, e.y - f.y) < 5 * T && visibleTo(e, teamOf(f))) { near = true; break; }
+      if (!near) {
+        let best = null, bd = 1e9; for (const p of SG.pc) { const d = Math.hypot(p.x - f.x, p.y - f.y); if (d < bd) { bd = d; best = p; } }
+        if (best && bd < 18 * T) { f.hold = false; f.aim = Math.atan2(best.y - f.y, best.x - f.x); f.tx = best.x; f.ty = best.y; return pathTo(f, best.x, best.y); }
+      }
+      if (!near) { const v = SG.v[1 - teamOf(f)]; if (v && v.hp > 0 && Math.hypot(v.x - f.x, v.y - f.y) > 4 * T) { f.hold = false; f.aim = Math.atan2(v.y - f.y, v.x - f.x); f.tx = v.x; f.ty = v.y; return pathTo(f, v.x, v.y); } }      // nothing to pick up: go hit the enemy vault (then the usual AI attacks it)
+    }
+    return a0.apply(this, arguments);
+  }; }
+{ const dm = drawMinion; drawMinion = function (m) { if (m && m.kind === 'sgVault') return; return dm.apply(this, arguments); }; }
+/* ---- art (world space). Flat fills, like the map art ---- */
+function sgDrawVault(c, v) {
+  const col = TC(v.team), k = v.hp / SG_X.hp, hit = time - v.hitT < .15, x = v.x, y = v.y;
+  c.save(); c.translate(x, y);
+  c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(0, 26, 46, 14, 0, 0, 7); c.fill();
+  c.strokeStyle = col; c.globalAlpha = .55; c.lineWidth = 4; c.beginPath(); c.ellipse(0, 26, 54, 18, 0, 0, 7); c.stroke(); c.globalAlpha = 1;
+  if (v.hp <= 0) {      // destroyed: a broken open box
+    c.fillStyle = '#3b3f4a'; c.beginPath(); c.moveTo(-36, 24); c.lineTo(-30, -14); c.lineTo(-6, -4); c.lineTo(4, -22); c.lineTo(32, -10); c.lineTo(36, 24); c.closePath(); c.fill();
+    c.fillStyle = '#ffd34d'; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(-24 + i * 9, 18 - (i % 2) * 5, 4, 0, 7); c.fill(); }
+    c.restore(); return;
+  }
+  c.fillStyle = hit ? '#9aa3b5' : '#5b6272'; c.beginPath(); c.roundRect(-36, -34, 72, 60, 8); c.fill();      // the body
+  c.fillStyle = hit ? '#b9c0cf' : '#747c8e'; c.beginPath(); c.roundRect(-36, -34, 72, 12, [8, 8, 0, 0]); c.fill();      // the lid's light top
+  c.fillStyle = col; c.fillRect(-36, -12, 72, 6); c.fillRect(-36, 14, 72, 5);      // team bands
+  c.fillStyle = '#2b2f38'; c.beginPath(); c.arc(0, 2, 13, 0, 7); c.fill();      // the dial
+  c.fillStyle = '#ffd34d'; c.beginPath(); c.arc(0, 2, 8, 0, 7); c.fill();
+  c.strokeStyle = '#2b2f38'; c.lineWidth = 3; c.beginPath(); const a = time * .6; c.moveTo(0, 2); c.lineTo(Math.cos(a) * 7, 2 + Math.sin(a) * 7); c.stroke();
+  c.fillStyle = '#2b2f38'; c.fillRect(-32, 24, 10, 6); c.fillRect(22, 24, 10, 6);      // feet
+  if (k < .75) { c.strokeStyle = '#1d2027'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-28, -30); c.lineTo(-18, -16); c.lineTo(-24, -6); if (k < .45) { c.moveTo(30, -26); c.lineTo(18, -10); c.lineTo(26, 6); } if (k < .2) { c.moveTo(-6, 26); c.lineTo(4, 12); c.lineTo(-2, 0); } c.stroke(); }
+  c.restore();
+  const w = 84, yb = y - 58;      // its health bar and name
+  c.fillStyle = 'rgba(10,12,18,.8)'; c.fillRect(x - w / 2 - 2, yb - 2, w + 4, 11); c.fillStyle = col; c.fillRect(x - w / 2, yb, w * clamp(k, 0, 1), 7);
+  c.font = "800 13px 'IBM Plex Sans KR',sans-serif"; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText('금고 ' + Math.ceil(v.hp).toLocaleString(), x, yb - 6);
+}
+function sgDrawCannon(c, cn) {
+  const col = TC(cn.team), dir = cn.team === 0 ? 1 : -1, since = time - cn.fireT, rec = since >= 0 && since < .35 ? (1 - since / .35) * 10 : 0, x = cn.x, y = cn.y;
+  c.save(); c.translate(x, y); c.scale(dir, 1);
+  c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(0, 22, 40, 11, 0, 0, 7); c.fill();
+  c.fillStyle = '#6b4a2a'; c.beginPath(); c.roundRect(-26, -2, 46, 18, 5); c.fill();      // the carriage
+  c.save(); c.translate(-rec, -10); c.rotate(-.32);      // the barrel, raised for a long shot
+  c.fillStyle = '#2f333c'; c.beginPath(); c.roundRect(-22, -11, 60, 22, 9); c.fill();
+  c.fillStyle = '#454b57'; c.fillRect(-14, -11, 6, 22); c.fillRect(20, -11, 5, 22);
+  c.fillStyle = col; c.fillRect(4, -11, 7, 22);
+  c.fillStyle = '#1a1c22'; c.beginPath(); c.ellipse(38, 0, 4, 9, 0, 0, 7); c.fill();
+  c.restore();
+  for (const wx of [-14, 12]) { c.fillStyle = '#4a321c'; c.beginPath(); c.arc(wx, 16, 10, 0, 7); c.fill(); c.fillStyle = '#9c7a4e'; c.beginPath(); c.arc(wx, 16, 4, 0, 7); c.fill(); }
+  c.restore();
+  const n = SG.frag[cn.team] | 0;      // the fragments it has, as pips over it
+  for (let i = 0; i < SG_X.need; i++) { c.fillStyle = i < n ? '#ffd34d' : 'rgba(20,22,30,.7)'; c.beginPath(); c.arc(x + (i - (SG_X.need - 1) / 2) * 13, y - 46, 5, 0, 7); c.fill(); }
+}
+function sgDrawShard(c, x, y, s, t) {      // a jagged iron piece with a gold edge
+  c.save(); c.translate(x, y); c.scale(s, s); c.rotate(Math.sin(t * 2) * .15);
+  c.fillStyle = '#2b2e36'; c.beginPath(); c.moveTo(-9, -6); c.lineTo(2, -11); c.lineTo(10, -3); c.lineTo(7, 8); c.lineTo(-4, 10); c.lineTo(-11, 3); c.closePath(); c.fill();
+  c.fillStyle = '#4b505c'; c.beginPath(); c.moveTo(-9, -6); c.lineTo(2, -11); c.lineTo(3, -2); c.lineTo(-5, 1); c.closePath(); c.fill();
+  c.strokeStyle = '#ffd34d'; c.lineWidth = 2; c.beginPath(); c.moveTo(2, -11); c.lineTo(10, -3); c.lineTo(7, 8); c.stroke();
+  c.restore();
+}
+function sgDrawWorld(c) {
+  if (curMode !== 'siege' || !SG.on || SG.v.length !== 2) return;
+  for (const b of SG.balls) {      // where each ball will land: a red ring that fills up
+    const p = clamp((b.t + (sgNow() - b.rt)) / b.dur, 0, 1), R = SG_X.r * T;
+    c.save(); c.globalAlpha = .18 + .2 * p; c.fillStyle = '#ff3b3b'; c.beginPath(); c.arc(b.x1, b.y1, R * p, 0, 7); c.fill();
+    c.globalAlpha = .8; c.strokeStyle = '#ff5d5d'; c.lineWidth = 4; c.setLineDash([14, 10]); c.beginPath(); c.arc(b.x1, b.y1, R, 0, 7); c.stroke(); c.restore();
+  }
+  for (const w of SG.w) {      // where a fragment is about to fall: a pulsing gold ring that closes in, a faint shard and the seconds left
+    const k = clamp(w.t / SG_X.warn, 0, 1), pu = .5 + .5 * Math.sin(time * 8 + w.id);
+    c.save(); c.globalAlpha = .18 + .12 * pu; c.fillStyle = '#ffd34d'; c.beginPath(); c.ellipse(w.x, w.y + 6, 26, 10, 0, 0, 7); c.fill();
+    c.globalAlpha = .9; c.strokeStyle = '#ffd34d'; c.lineWidth = 3; c.setLineDash([8, 7]); c.beginPath(); c.ellipse(w.x, w.y + 6, 26 + k * 34, 10 + k * 13, 0, 0, 7); c.stroke(); c.setLineDash([]);
+    c.globalAlpha = .35; sgDrawShard(c, w.x, w.y - 4, 1, time + w.id); c.globalAlpha = 1;
+    c.font = "800 15px 'IBM Plex Sans KR',sans-serif"; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = 'rgba(10,12,18,.85)'; const n = String(Math.max(1, Math.ceil(w.t))); c.strokeText(n, w.x, w.y - 26); c.fillStyle = '#ffd34d'; c.fillText(n, w.x, w.y - 26);
+    c.restore();
+  }
+  for (const v of SG.v) sgDrawVault(c, v);
+  for (const cn of SG.c) sgDrawCannon(c, cn);
+  const t = time;
+  for (const p of SG.pc) {
+    const k = p.f / SG_X.fall, bob = Math.sin(t * 3 + p.id) * 3;
+    c.fillStyle = 'rgba(0,0,0,' + (.3 * (1 - k * .6)) + ')'; c.beginPath(); c.ellipse(p.x, p.y + 10, 14 * (1 - k * .5), 5 * (1 - k * .5), 0, 0, 7); c.fill();
+    if (p.f <= 0) { c.save(); c.globalAlpha = .35 + .25 * Math.sin(t * 4 + p.id); c.fillStyle = '#ffd34d'; c.beginPath(); c.arc(p.x, p.y - 4 + bob, 17, 0, 7); c.fill(); c.restore(); }
+    sgDrawShard(c, p.x, p.y - 4 + bob - k * k * 260, 1.6, t + p.id);
+  }
+}
+function sgDrawBalls(c) {      // over everything: the balls in the air, with their shadows on the ground
+  if (curMode !== 'siege' || !SG.on) return;
+  for (const b of SG.balls) {
+    const p = clamp((b.t + (sgNow() - b.rt)) / b.dur, 0, 1), gx = b.x0 + (b.x1 - b.x0) * p, gy = b.y0 + (b.y1 - b.y0) * p, d = Math.hypot(b.x1 - b.x0, b.y1 - b.y0), hgt = Math.max(260, d * .38) * 4 * p * (1 - p);
+    c.fillStyle = 'rgba(0,0,0,' + (.35 - .2 * (hgt / Math.max(1, d))) + ')'; c.beginPath(); c.ellipse(gx, gy + 8, 16, 6, 0, 0, 7); c.fill();
+    c.fillStyle = '#1d1f25'; c.beginPath(); c.arc(gx, gy - hgt, 15, 0, 7); c.fill();
+    c.fillStyle = '#4a4f5c'; c.beginPath(); c.arc(gx - 5, gy - hgt - 5, 5, 0, 7); c.fill();
+    c.fillStyle = '#ff8a2a'; c.beginPath(); c.arc(gx + (b.team === 0 ? -14 : 14), gy - hgt + 4, 4 + Math.random() * 3, 0, 7); c.fill();      // a trail spark
+  }
+}
+{ const db = drawBall; drawBall = function (c) { try { sgDrawWorld(c); } catch (e) { quietErr(e); } return db.apply(this, arguments); }; }
+/* the map is far bigger than the screen (user 2026-12-12: 포탄 조각이 안 보여요): fragments and landing spots off the screen get a gold arrow at the screen's edge, pointing at them */
+function sgDrawEdge(c) {
+  if (curMode !== 'siege' || !SG.on || state !== 'play' || !player) return;
+  const list = SG.pc.map(p => ({ x: p.x, y: p.y, n: 0 })).concat(SG.w.map(w => ({ x: w.x, y: w.y, n: Math.max(1, Math.ceil(w.t)) }))); if (!list.length) return;
+  const m = 34, cx = W / 2, cy = H / 2;
+  c.save(); c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  for (const o of list) {
+    const sx = (o.x - cam.x) * cam.s + cx, sy = (o.y - cam.y) * cam.s + cy;
+    if (sx > m && sx < W - m && sy > m && sy < H - m) continue;      // on the screen: drawn in the world already
+    const dx = sx - cx, dy = sy - cy, k = Math.min((cx - m) / Math.max(1e-6, Math.abs(dx)), (cy - m) / Math.max(1e-6, Math.abs(dy))), ex = cx + dx * k, ey = cy + dy * k, a = Math.atan2(dy, dx), pu = .75 + .25 * Math.sin(time * 6);
+    c.save(); c.translate(ex, ey);
+    c.globalAlpha = o.n ? .75 : pu; c.fillStyle = 'rgba(14,16,22,.8)'; c.beginPath(); c.arc(0, 0, 17, 0, 7); c.fill();
+    c.strokeStyle = '#ffd34d'; c.lineWidth = 2.5; c.beginPath(); c.arc(0, 0, 17, 0, 7); c.stroke();
+    c.save(); c.rotate(a); c.fillStyle = '#ffd34d'; c.beginPath(); c.moveTo(27, 0); c.lineTo(18, -7); c.lineTo(18, 7); c.closePath(); c.fill(); c.restore();
+    if (o.n) { c.globalAlpha = 1; c.font = "800 15px 'IBM Plex Sans KR',sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffd34d'; c.fillText(String(o.n), 0, 1); }
+    else { c.globalAlpha = 1; sgDrawShard(c, 0, 0, .9, time); }
+    c.restore();
+  }
+  c.restore();
+}
+{ const dr = drawRoseFx; drawRoseFx = function () { const r = dr.apply(this, arguments); try { sgDrawBalls(ctx); } catch (e) { quietErr(e); } try { sgDrawEdge(ctx); } catch (e) { quietErr(e); } return r; }; }
+/* HUD: both vaults' health and fragments, under the clock (the score boxes are hidden in this mode) */
+function sgHudUpd() {
+  let el = document.getElementById('sgHud'); const on = curMode === 'siege' && SG.on && state === 'play';
+  hud.classList.toggle('sg', on);
+  if (!el) { if (!on) return; el = document.createElement('div'); el.id = 'sgHud'; el.innerHTML = '<div class="sgSide" data-t="me"><b>우리 금고</b><span class="sgBar"><i></i></span><em></em><span class="sgFr"></span></div><div class="sgSide" data-t="op"><b>상대 금고</b><span class="sgBar"><i></i></span><em></em><span class="sgFr"></span></div>'; hud.append(el); }
+  el.hidden = !on; if (!on) return;
+  const me = VIEW === 1 ? 1 : 0;
+  [me, 1 - me].forEach((t, i) => {
+    const side = el.children[i], v = SG.v[t], p = v ? clamp(v.hp / SG_X.hp, 0, 1) : 0, bar = side.querySelector('.sgBar i');
+    bar.style.width = (p * 100).toFixed(1) + '%'; bar.style.background = TC(t);
+    const hp = Math.ceil(v ? v.hp : 0).toLocaleString(); const em = side.querySelector('em'); if (em.textContent !== hp) em.textContent = hp;
+    const n = SG.frag[t] | 0, s = '포탄 ' + '●'.repeat(n) + '○'.repeat(Math.max(0, SG_X.need - n)); const fr = side.querySelector('.sgFr'); if (fr.textContent !== s) fr.textContent = s;
+  });
+}
+{ const st = document.createElement('style'); st.textContent = '#hud.sg .score{display:none!important}#sgHud{margin:6px auto 0;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font:800 13px "IBM Plex Sans KR",sans-serif;color:#fff}'
+    + '#sgHud .sgSide{display:flex;align-items:center;gap:8px;background:rgba(13,14,22,.85);border-radius:12px;padding:6px 12px}#sgHud .sgSide b{color:#ffcf6b;white-space:nowrap}#sgHud .sgBar{display:block;width:min(150px,22vw);height:12px;border-radius:999px;background:#262a36;overflow:hidden}#sgHud .sgBar i{display:block;height:100%;border-radius:999px}'
+    + '#sgHud em{font-style:normal;min-width:48px;text-align:right}#sgHud .sgFr{color:#ffd34d;letter-spacing:.06em;white-space:nowrap}'
+    + '@media (max-height:440px){#sgHud{margin-top:3px;font-size:11px;gap:6px}#sgHud .sgSide{padding:3px 8px;gap:5px}#sgHud .sgBar{height:8px;width:min(90px,16vw)}}';
+  document.head.append(st); }
+{ const uh = updateHud; updateHud = function () { try { sgHudUpd(); } catch (e) { quietErr(e); } return uh.apply(this, arguments); }; }
+{ const eg = endGame; endGame = function () {
+    const r = eg.apply(this, arguments);
+    if (curMode === 'siege' && state !== 'play') { const rt = $('resultText'), mine = SG.v[VIEW === 1 ? 1 : 0], theirs = SG.v[VIEW === 1 ? 0 : 1]; if (rt && mine && theirs && (mine.hp <= 0) !== (theirs.hp <= 0)) rt.textContent = mine.hp <= 0 ? '금고 함락' : '금고 파괴 성공'; }
+    if (curMode === 'siege' && state !== 'play') { const mine = SG.v[VIEW === 1 ? 1 : 0], theirs = SG.v[VIEW === 1 ? 0 : 1]; if (mine && theirs) { $('fb').textContent = sgPct(mine.team) + '%'; $('fr').textContent = sgPct(theirs.team) + '%'; } }      // the vaults' health left, not a score like 23:0 (user 2026-12-12)
+    return r;
+  }; }
+/* the mode picker: event chip, words, icon (a cannon), picture (two vaults, a ball in the air) */
+MSD_DESC.siege = '포탄 조각 ' + SG_X.need + '개를 모으면 대포가 상대 금고를 쏴요. 직접 때려도 돼요. 상대 금고(' + SG_X.hp.toLocaleString() + ')를 먼저 부수면 승리';
+MODE_LOOK.siege = ['mi-m-siege', '#ff9a3d']; MODE_DARK.siege = '#5a2a10'; MODE_TOP.siege = 3;
+RULE_ICO.siege = '<circle cx="8" cy="17" r="3.5"/><path d="M7 13l11-7 2 3.4-10 7.4"/>';
+{ const sp = document.querySelector('symbol#mi-m-turkey'); if (sp && !document.getElementById('mi-m-siege')) sp.insertAdjacentHTML('afterend', '<symbol id="mi-m-siege" viewBox="0 0 24 24"><path d="M3.5 13.2l13.8-8.6 2.4 3.9-12.9 8.1z" fill="currentColor"/><circle cx="7.5" cy="17.5" r="4" fill="currentColor"/><circle cx="20.2" cy="3.8" r="2" fill="currentColor"/><path d="M13 21h8v-2h-8z" fill="currentColor"/></symbol>'); }
+{ const mr = modeRules; modeRules = function (m) { if (m.id !== 'siege') return mr.apply(this, arguments); return [['siege', '금고 ' + SG_X.hp.toLocaleString()], ['clock', mmss(m.time)]]; }; }
+{ const msn = modeScene; modeScene = function (cv, m, mi, cx) {
+    if (m.id !== 'siege') return msn.apply(this, arguments);
+    msn.call(this, cv, Object.assign({}, m, { id: 'giant_bg' }), mi, -5);      // the map and its shade only
+    const g = cv.getContext('2d'), w = cv.width, h = cv.height, s = Math.min(h / 190, w / 300), x0 = w * cx, base = h * .8;
+    const vault = (x, y, col) => { g.save(); g.translate(x, y); g.scale(s * .6, s * .6); g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(0, 26, 46, 13, 0, 0, 7); g.fill(); g.fillStyle = '#5b6272'; g.beginPath(); g.roundRect(-36, -34, 72, 60, 8); g.fill(); g.fillStyle = col; g.fillRect(-36, -12, 72, 6); g.fillRect(-36, 14, 72, 5); g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(0, 2, 9, 0, 7); g.fill(); g.restore(); };
+    vault(x0 - 120 * s, base - 10 * s, TEAM[0]); vault(x0 + 120 * s, base - 10 * s, TEAM[1]);
+    g.strokeStyle = 'rgba(255,211,77,.8)'; g.lineWidth = 3 * s * .6; g.setLineDash([8 * s * .5, 6 * s * .5]); g.beginPath(); g.moveTo(x0 - 80 * s, base - 30 * s); g.quadraticCurveTo(x0, base - 150 * s, x0 + 110 * s, base - 40 * s); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#1d1f25'; g.beginPath(); g.arc(x0 + 30 * s, base - 108 * s, 9 * s * .7, 0, 7); g.fill();
+    const fig = (id, col, x, y, sz, face) => { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y + 2, 16 * sz, 5.6 * sz, 0, 0, 7); g.fill(); g.save(); g.translate(x, y); g.scale(sz, sz); drawStick(g, id, col, face < 0 ? Math.PI : 0, 0, .4, 1.3, null); g.restore(); };
+    [['sword', -1.2, -6, 1], ['bow', -.6, -26, 1], ['pistol', .6, -26, -1], ['shuriken', 1.2, -6, -1]].forEach(([id, dx, dy, fc]) => fig(id, TEAM[dx < 0 ? 0 : 1], x0 + dx * 55 * s, base + dy * s, s * .75, fc));
+    g.save(); for (const [dx, dy] of [[-.2, -60], [.25, -2]]) { g.translate(0, 0); const x = x0 + dx * 55 * s, y = base + dy * s; g.save(); g.translate(x, y); g.scale(s * .9, s * .9); g.fillStyle = '#2b2e36'; g.beginPath(); g.moveTo(-9, -6); g.lineTo(2, -11); g.lineTo(10, -3); g.lineTo(7, 8); g.lineTo(-4, 10); g.lineTo(-11, 3); g.closePath(); g.fill(); g.strokeStyle = '#ffd34d'; g.lineWidth = 2; g.beginPath(); g.moveTo(2, -11); g.lineTo(10, -3); g.lineTo(7, 8); g.stroke(); g.restore(); } g.restore();
+  }; }
+
 /* ===== how to get the 3 new characters (user 2026-12-03): 부르트 = 카르마 로드 step NEW_UNLOCK.brute, 흑기사 = the season draw (NEW_UNLOCK.nkOdds a draw),
    현상금 사냥꾼 = NEW_UNLOCK.bounty gold. All TEMP numbers. Owned = COS.hu has the id (like 셰프). ===== */
-const NEW_UNLOCK = { brute: 1000, nkOdds: .03, bounty: 10000 };
+const NEW_UNLOCK = { brute: 1000, nkOdds: .03, bounty: 10000, icyOdds: .0075 };      // icyOdds: 아이시 from the Christmas on Mars draw (user 2026-12-12: 0.75%)
 function heroGive(id) { if (!Array.isArray(COS.hu)) COS.hu = []; if (!COS.hu.includes(id)) COS.hu.push(id); const card = document.getElementById('char-' + id); if (card) { card.classList.remove('heroLock'); const l = card.querySelector('.hLock'); if (l) l.remove(); } }
 const heroHas = id => Array.isArray(COS.hu) && COS.hu.includes(id);
 { const i = KARMA_ROAD.findIndex(r => r[0] === NEW_UNLOCK.brute); if (i >= 0) KARMA_ROAD[i] = [NEW_UNLOCK.brute, 'hero', 'brute', 1]; }
@@ -1342,16 +1637,19 @@ const heroHas = id => Array.isArray(COS.hu) && COS.hu.includes(id);
 /* a player who already took that karma step before it held 부르트 gets him now */
 { const gu = goldUi; goldUi = function () { try { if (COS && Array.isArray(COS.kr) && COS.kr.includes(NEW_UNLOCK.brute) && !heroHas('brute')) { heroGive('brute'); saveCos(); } } catch (e) { quietErr(e); } return gu.apply(this, arguments); }; }
 /* 흑기사 in the season draw */
-{ const d1 = tkDrawOne; tkDrawOne = function () { if (!heroHas('nightknight') && Math.random() < NEW_UNLOCK.nkOdds) { heroGive('nightknight'); return { kind: 'hero', hero: 'nightknight' }; } return d1.apply(this, arguments); }; }
-{ const or = tkOddsRows; tkOddsRows = function () { const rows = or.apply(this, arguments); if (heroHas('nightknight')) return rows; const p = NEW_UNLOCK.nkOdds; rows.forEach(r => { r[1] *= 1 - p; }); rows.unshift(['흑기사 (새 캐릭터, 임시 확률)', p, '#b98cff']); return rows; }; }
-{ const to = tkOpen; tkOpen = function () { const r = to.apply(this, arguments); const n = document.getElementById('tkNew'); if (n) n.textContent = heroHas('nightknight') ? '흑기사를 이미 얻었어요.' : '새 캐릭터 흑기사가 낮은 확률로 나와요.'; return r; }; }
+/* (user 2026-12-12 "이벤트 뽑기에서 왜 흑기사가 나오냐고"): 흑기사 is no longer in the Christmas on Mars draw. His Knight of Night event is over, so he is bought for EVENT_HERO_CR crystals (EVENT_HEROES below) */
+{ const d2 = tkDrawOne; tkDrawOne = function () { if (HEROES.icy && !heroHas('icy') && Math.random() < NEW_UNLOCK.icyOdds) { heroGive('icy'); return { kind: 'hero', hero: 'icy' }; } return d2.apply(this, arguments); }; }
+{ const t2 = tkOpen; tkOpen = function () { const r = t2.apply(this, arguments); const n = document.getElementById('tkNew'); if (n && HEROES.icy && !heroHas('icy')) n.textContent = '새 캐릭터 아이시가 0.75% 확률로 나와요.'; return r; }; }
+{ const o2 = tkOddsRows; tkOddsRows = function () { const rows = o2.apply(this, arguments); if (!HEROES.icy || heroHas('icy')) return rows; const p = NEW_UNLOCK.icyOdds; rows.forEach(r => { r[1] *= 1 - p; }); rows.unshift(['아이시 (새 캐릭터)', p, '#8de8ff']); return rows; }; }
 /* the lock box on the character page */
 { const cl = chefLockUi; chefLockUi = function (id) {
-    if (!NEW_LOCKED.includes(id)) return cl.apply(this, arguments);
+    if (!NEW_LOCKED.includes(id) || id === 'blob') return cl.apply(this, arguments);      // 블롭: only from the 14-day attendance (attend14.js writes its box)
     const btn = document.getElementById('weaponLockBtn'), d = document.getElementById('weaponDetail'); if (!btn || !d) return;
     btn.disabled = true; const box = document.createElement('div'); box.className = 'hLockBox';
     if (id === 'brute') { btn.textContent = '🔒 카르마 로드에서 얻기'; box.textContent = '카르마 로드 ' + NEW_UNLOCK.brute.toLocaleString('en-US') + ' 카르마 보상으로 얻어요. (지금 ' + (COS.karma | 0).toLocaleString('en-US') + ')'; }
-    else if (id === 'nightknight') { btn.textContent = '🔒 시즌 뽑기에서 얻기'; box.textContent = 'Knight of Night 시즌 뽑기에서 낮은 확률로 나와요.'; }
+    else if (id === 'nightknight') { btn.textContent = '🔒 시즌 뽑기에서 얻기'; box.textContent = 'Christmas on Mars 시즌 뽑기에서 낮은 확률로 나와요.'; }
+    else if (id === 'icy') { btn.textContent = '🔒 시즌 뽑기에서 얻기'; box.textContent = 'Christmas on Mars 시즌 뽑기에서 0.75% 확률로 나와요.'; }
+    else if (id !== 'bounty') { btn.textContent = '🔒 잠김'; box.textContent = '아직 얻을 수 없어요. 얻는 방법은 곧 열려요.'; }      // a new locked character never falls through to the gold price
     else {
       btn.textContent = '🔒 잠김'; box.textContent = '골드로 얻을 수 있어요.';
       const p = NEW_UNLOCK.bounty, b = document.createElement('button'); b.type = 'button'; b.className = 'skBuy hBuy'; b.id = 'heroBuy-' + id;
@@ -1369,7 +1667,7 @@ const heroHas = id => Array.isArray(COS.hu) && COS.hu.includes(id);
 /* ===== event-only characters (user 2026-12-10): a character that only came from an event can be bought for EVENT_HERO_CR crystals once that event is over
    (the version moved on). To add one later: put its id and an "event still running" test in EVENT_HEROES. Players who own it keep it (COS.hu). ===== */
 const EVENT_HERO_CR = 1000;
-const EVENT_HEROES = { chef: () => tkOn(), nightknight: () => knOn() };
+const EVENT_HEROES = { chef: () => tkOn(), nightknight: () => false, icy: () => knOn() };      // icy: Christmas on Mars draw (TEMP: same season end as now)
 const eventHeroBuyable = id => !!EVENT_HEROES[id] && !EVENT_HEROES[id]();
 { const cl = chefLockUi; chefLockUi = function (id) {
     if (!eventHeroBuyable(id)) return cl.apply(this, arguments);

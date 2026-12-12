@@ -17,6 +17,7 @@ const CL_RULE = {
   gold: 'add', karma: 'add', xp: 'add', mp: 'add', cr: 'add', su: 'union', hu: 'union', tl: 'add', tt: 'add', sp: 'add',
   'st.k': 'add', 'st.w': 'add', 'st.g': 'add', 'st.nd': 'add', 'st.sa': 'add', 'st.mw': 'add', 'st.mg': 'add', 'st.hg': 'add', 'st.hk': 'add', 'st.hn': 'add', 'st.d': 'add', 'st.dk': 'add', 'st.mv': 'add', kb: 'max',
   'st.mk': 'max', 'st.hb': 'max', 'st.hw': 'max', ach: 'max', v: 'max',
+  mr: 'union', mt: 'union',      // 2026-12-12: mastery rewards taken + titles (were a 'choice', so another browser's empty list wiped them and rewards could be taken again)
   own: 'union', kr: 'union', rkr: 'union', sk: 'union', sx: 'add', cd: 'union', dq: 'day', wq: 'day', sq: 'day', sd: 'day', sw: 'day', att: 'att'
 };
 const clObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
