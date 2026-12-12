@@ -26,8 +26,10 @@ const HEROES = [
   ['shotgun', '보안관', '삼연발', ['충격파', '올가미 줄', '집속 발사', '분노의 질주', '무법자']],
   ['portalgun', '차원여행자', '포탈 연결', ['포탈 파괴', '차원 도약', '반사 구체', '차원 균열', '차원 이탈']],
   ['gardener', '정원사', '숲 폭발', ['덤불 심기', '가시 넝쿨', '해바라기 포탑']],["gloves","복서","연타 러시",["어퍼컷","가드","잽 연타","클린치","훅 돌진"]],["samurai","사무라이","쌍검 난무",["십자 베기","거합","검 던지기","흘려 베기"]],["bazooka","중화기병","유도탄",["3연발","연막 로켓","화염 로켓","전기 로켓"]],["chef","셰프","거대 뒤집개",["후라이팬","간 보기","서빙","데코레이션"]],["herbal","약초꾼","생명의 정원",["치유 안개","독 안개","응급 붕대","물약 소나기","해독 물약"]],["shieldman","방패병","철벽 반격",["방패 세우기","방패 돌진","도발 표식","진지 구축","아군 엄호"]],
-  ["brute","부르트","전군 출격",["지원 사격","수호","성벽 보강","구르기","튼튼한 성벽"]],["bounty","현상금 사냥꾼","밧줄",["재장전","기억력","소 몰기","마지막 한 발"]],["nightknight","흑기사","처형",["밤의 갈망","달빛 내린 곳","어둠의 은신처","날카로움"]]
+  ["brute","부르트","전군 출격",["지원 사격","수호","성벽 보강","구르기","튼튼한 성벽"]],["bounty","현상금 사냥꾼","밧줄",["재장전","기억력","소 몰기","마지막 한 발"]],["blob","블롭","",[]],["icy","아이시","",[]],["nightknight","흑기사","처형",["밤의 갈망","달빛 내린 곳","어둠의 은신처","날카로움"]]
 ].map(([id, name, ult, skills]) => ({ id, name, ult, skills, img: 'img/' + id + '.png' }));
+/* how to get the characters that are not open from the start (the game's lock box text, tail.js / attend14.js) */
+const HERO_GET = { chef: '크리스탈 1000개로 얻어요 (칠면조 이벤트가 끝난 뒤)', brute: '카르마 로드 1,000 카르마 보상', bounty: '골드 10,000으로 얻어요', nightknight: '크리스탈 1000개로 얻어요 (Knight of Night 시즌이 끝난 뒤)', icy: 'Christmas on Mars 시즌 뽑기에서 0.75% 확률', blob: '화성의 크리스마스 14일 출석, 14일째 보상' };
 /* heroes.js (made from the game by tools/gen-tips.js) has the current skills and guide; the list above is the fallback */
 if (typeof HERO_DATA !== 'undefined') for (const h of HEROES) { const d = HERO_DATA.find(x => x.id === h.id); if (d) Object.assign(h, { ult: d.ult.name, skills: d.skills.map(s => s.name), data: d }); }
 
@@ -73,7 +75,8 @@ function playLinks() {
 /* version list, newest first. The newest plays the live game; each older one has its own copy at /seumarena/versions/v<ver>/
    (made by tools/version-snapshot.js on every version bump: offline bot matches, its own save, no account, so it never touches the live game or the real save) */
 const VERSIONS = [
-  { v: '1.1', date: '2026-12-03', url: '' },
+  { v: '1.1.1', date: '2026-12-12', title: 'Christmas on Mars', url: '' },
+  { v: '1.1', date: '2026-12-03', title: 'Knight of Night', notes: ['새 시즌 Knight of Night: 시즌 뽑기, 별 조각, 밤 스킨, 새 시즌 패스', '새 이벤트 모드 거인 사냥', '파티 채팅, 비공개 게임', '로비 메뉴 탭, 맵 만들기', '새 캐릭터 부르트, 현상금 사냥꾼, 흑기사'], url: 'https://frenchfries777.com/seumarena/versions/v1.1/' },
   { v: '1.0.2', date: '2026-12-02', notes: ['캐릭터 마스터리 보상: 티어마다 보상, 전용 스킨, 칭호', '업적을 허브 계정에도 기록'], url: 'https://frenchfries777.com/seumarena/versions/v1.0.2/' },
   { v: '1.0.1', date: '2026-11-28', notes: ['길드 코인, 길드 상점, 길드 스킨, 길드 XP', '새 모드 선택 화면', '셰프 수정', '여러 버그 수정'], url: 'https://frenchfries777.com/seumarena/versions/v1.0.1/' },
   { v: '1.0.0', date: '2026-11-23', title: 'The Key of Turkey', notes: ['정식 출시', '칠면조 시즌: 칠면조 잡기, 칠면조 사냥 맵, 시즌 뽑기, 칠면조 스킨', '새 캐릭터 셰프', '캐릭터 20명 각성', '연습장, 튜토리얼, 6개 언어', '파티'], url: 'https://frenchfries777.com/seumarena/versions/v1.0.0/' }
@@ -118,7 +121,7 @@ function heroDex(root, opts) {
     const h = HEROES.find(x => x.id === id) || HEROES[0];
     grid.querySelectorAll('.hb').forEach(b => { const on = b.dataset.id === h.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     big.innerHTML = '<img src="' + h.img + '" alt="' + esc(h.name) + '" width="474" height="360"><h3>' + esc(h.name) + '</h3><p class="ult">궁극기 · ' + esc(h.ult) + '</p>' +
-      '<div class="tags">' + h.skills.map(s => '<span>' + esc(s) + '</span>').join('') + '</div>' + (typeof AW_DATA === 'object' && AW_DATA[h.id] && AW_DATA[h.id].cond ? '<p class="awl"><b>각성</b> · ' + esc(AW_DATA[h.id].cond) + '</p>' : '') + (opts.extra ? opts.extra(h) : '');
+      '<div class="tags">' + h.skills.map(s => '<span>' + esc(s) + '</span>').join('') + '</div>' + (typeof AW_DATA === 'object' && AW_DATA[h.id] && AW_DATA[h.id].cond ? '<p class="awl"><b>각성</b> · ' + esc(AW_DATA[h.id].cond) + '</p>' : '') + (HERO_GET[h.id] ? '<p class="awl"><b>얻는 법</b> · ' + esc(HERO_GET[h.id]) + '</p>' : '') + (opts.extra ? opts.extra(h) : '');
     if (opts.onPick) opts.onPick(h);
   };
   grid.addEventListener('click', e => { const b = e.target.closest('.hb'); if (b) pick(b.dataset.id); });

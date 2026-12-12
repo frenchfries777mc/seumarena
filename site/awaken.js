@@ -531,5 +531,17 @@ const AW_DATA = {
   "basic": [],
   "skills": [],
   "ult": null
+ },
+ "blob": {
+  "cond": "",
+  "basic": [],
+  "skills": [],
+  "ult": null
+ },
+ "icy": {
+  "cond": "",
+  "basic": [],
+  "skills": [],
+  "ult": null
  }
 };

@@ -89,7 +89,7 @@ function meChip(c, x, y, h, txt, col, act) {
 function meLayout() {
   const W = innerWidth, H = innerHeight, C = ME_W, R = ME_H, T = Math.max(W / C, H / R);
   const touch = (typeof touchUi === 'function' && touchUi()) || document.body.classList.contains('mob');
-  const bs = H * (touch ? 150 : 118) / 1080;
+  const bs = Math.min(H * (touch ? 150 : 118) / 1080, W / 14.2);      // also fit the width: the bottom row (undo, mirrors, 5 tools, 해 보기 / 저장) is about 14 buttons wide and overlapped on narrow screens (user 2026-12-12)
   const sx = Math.max(0, (C * T - W) / 2 + bs * 1.3), sy = Math.max(0, (R * T - H) / 2 + bs * 1.3);      // how far the view may move to show the cut-off edges clear of the buttons
   ME.view.x = Math.max(-sx, Math.min(sx, ME.view.x)); ME.view.y = Math.max(-sy, Math.min(sy, ME.view.y));
   return { W, H, C, R, T, bs, ox: (W - C * T) / 2 + ME.view.x, oy: (H - R * T) / 2 + ME.view.y };

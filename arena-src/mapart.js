@@ -207,8 +207,48 @@ function maCopy(c, e, cv, x0, y0, x1, y1, m, exact) {
   if (exact) c.drawImage(cv, sx, sy, ex - sx, ey - sy, Math.round(m.e + sx - P * k), Math.round(m.f + sy - P * k), ex - sx, ey - sy);
   else c.drawImage(cv, sx, sy, ex - sx, ey - sy, sx / k - P, sy / k - P, (ex - sx) / k, (ey - sy) / k);
 }
+/* Big maps (원 레프트, 깃발 뺏기, 배틀 존 ...) are painted smaller than the screen needs (memory), so every frame stretched the picture again: that was most of a
+   frame's drawing time there (measured 2026-12-12: 8 of 11 ms on a flag map, 0.2 ms on a team map). Now the stretched picture of what the camera sees, plus a border
+   of 2.5 tiles, is kept per layer; a frame is a plain pixel copy, and the picture is stretched again only when the camera nears the border or the map changes.
+   The pixels are the same stretched pixels as before. */
+const MV = { L: new Map(), a: 0, ok: false, fr: 0, pro: -1 };
+function mvFree() { for (const V of MV.L.values()) msFree(V.cv); MV.L.clear(); }
+function mvBlit(c, e, cv, c0, c1, r0, r1, spans, m) {
+  if (m.b || m.c || Math.abs(m.a - m.d) > 1e-6) return false;
+  const a = m.a, key = cv === e.f ? 'f' : cv === e.w ? 'w' : 'b', CW = c.canvas.width, CH = c.canvas.height;
+  if (key === 'f') { MV.ok = Math.abs(a - MV.a) < 1e-4; MV.a = a; MV.fr++; }      // a zoom that is still moving (the last knock-out): stretched straight, as before
+  if (!MV.ok) return false;
+  const B = Math.ceil(2.5 * T * a), cw = CW + 2 * B, ch = CH + 2 * B; if (cw * ch > 7e6) return false;
+  const L = -m.e, U = -m.f, S = 12; let V = MV.L.get(key);
+  let build = !(V && V.e === e && V.rev === (e.rev | 0) && V.a === a && V.cv.width === cw && V.cv.height === ch && L - S >= V.ox && U - S >= V.oy && L + CW + S <= V.ox + cw && U + CH + S <= V.oy + ch);
+  if (!build && MV.pro !== MV.fr && Math.min(L - V.ox, U - V.oy, V.ox + cw - L - CW, V.oy + ch - U - CH) < B / 3) { build = true; MV.pro = MV.fr; }      // close to the border: one layer a frame, ahead of need
+  if (build) {
+    if (!V) { V = { cv: document.createElement('canvas') }; MV.L.set(key, V); }
+    if (V.cv.width !== cw || V.cv.height !== ch) { V.cv.width = cw; V.cv.height = ch; }
+    const g = V.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cw, ch);
+    V.ox = Math.round(L) - B; V.oy = Math.round(U) - B; V.e = e; V.rev = e.rev | 0; V.a = a;
+    g.setTransform(a, 0, 0, a, -V.ox, -V.oy);
+    const cols = e.snap[0].length;
+    maBlit0(g, e, cv, Math.max(0, Math.floor(V.ox / a / T) - 1), Math.min(cols - 1, Math.ceil((V.ox + cw) / a / T)), Math.max(0, Math.floor(V.oy / a / T) - 1), Math.min(e.rows - 1, Math.ceil((V.oy + ch) / a / T)), spans, g.getTransform(), false);
+  }
+  const dx = Math.round(m.e + V.ox), dy = Math.round(m.f + V.oy);
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+  if (!spans) c.drawImage(V.cv, dx, dy);
+  else {
+    const X0 = c0 * T - 44, X1 = (c1 + 1) * T + 44;
+    for (let r = Math.max(-1, r0 - 1); r <= Math.min(spans.length - 2, r1 + 1); r++) {
+      const sy = Math.max(0, Math.floor(r * T * a - V.oy)), ey = Math.min(ch, Math.ceil((r * T + T) * a - V.oy)); if (ey <= sy) continue;
+      for (const [p, q] of spans[r + 1]) { const x0 = Math.max(p, X0), x1 = Math.min(q, X1); if (x1 <= x0) continue; const sx = Math.max(0, Math.floor(x0 * a - V.ox)), ex = Math.min(cw, Math.ceil(x1 * a - V.ox)); if (ex > sx) c.drawImage(V.cv, sx, sy, ex - sx, ey - sy, dx + sx, dy + sy, ex - sx, ey - sy); }
+    }
+  }
+  c.restore(); return true;
+}
 function maBlit(c, e, cv, c0, c1, r0, r1, spans) {
   const m = c.getTransform(), exact = Math.abs(m.a - e.k) < .002 && Math.abs(m.d - e.k) < .002 && !m.b && !m.c;      // same scale: a plain pixel copy
+  if (!exact && c === ctx && mvBlit(c, e, cv, c0, c1, r0, r1, spans, m)) return;
+  maBlit0(c, e, cv, c0, c1, r0, r1, spans, m, exact);
+}
+function maBlit0(c, e, cv, c0, c1, r0, r1, spans, m, exact) {
   if (exact) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); }
   const cols = e.snap[0].length, X0 = c0 <= 0 && !spans ? -e.P : c0 * T - 44, X1 = c1 >= cols - 1 && !spans ? cols * T + e.P : (c1 + 1) * T + 44;      // the floor at the map's edge: also the scenery outside it
   if (!spans) maCopy(c, e, cv, X0, r0 <= 0 ? -e.P : r0 * T - 64, X1, r1 >= e.rows - 1 ? e.rows * T + e.P : (r1 + 1) * T + 44, m, exact);
@@ -234,7 +274,7 @@ function maFind(c) {
         const bg = e.b.getContext('2d'); bg.save(); bg.setTransform(1, 0, 0, 1, 0, 0); bg.clearRect(0, 0, e.b.width, e.b.height); bg.restore();
         bg.setTransform(e.k, 0, 0, e.k, e.P * e.k, e.P * e.k); MAP_ART.bush(bg, { th: e.th, cols, rows, P: e.P, k: e.k, at, isW: (cc, r) => at(cc, r) === '#', hasWater: MAP.some(r => r.includes('w')) });
       } catch (er) { quietErr(er); }
-      e.map = MAP; e.snap = MAP.map(r => typeof r === 'string' ? r : r.join('')); e.ver = NET.mapVer;
+      e.map = MAP; e.snap = MAP.map(r => typeof r === 'string' ? r : r.join('')); e.ver = NET.mapVer; e.rev = (e.rev | 0) + 1;      // (rev: the kept camera picture, mvBlit, is made again)
     }
   }
   if (!e && MA.pre && MA.pre.th === TH && MA.pre.rows === MAP.length && MA.pre.kq / k > .97 && MA.pre.kq / k < 1.03 && MA.pre.snap.every((r, i) => r === (typeof MAP[i] === 'string' ? MAP[i] : MAP[i].join('')))) {      // painted ahead in the lobby: no pause when the match starts
@@ -259,7 +299,7 @@ function maPrepaint() {
     maFree(MA.pre); MA.pre = maPaint(k, m.grid, m.th); maPreKey = key;
   } catch (e) { quietErr(e); }
 }
-setInterval(() => { if (state === 'menu') (window.requestIdleCallback || (f => setTimeout(f, 0)))(maPrepaint, { timeout: 3000 }); }, 2500);
+setInterval(() => { if (state === 'menu') { mvFree(); (window.requestIdleCallback || (f => setTimeout(f, 0)))(maPrepaint, { timeout: 3000 }); } }, 2500);
 function maTempWall(c, cc, r) {        // a wall a skill raises for a moment (특수요원 방벽 등)
   const x = cc * T, y = r * T, H = MAP_ART.H;
   const gd = awGoldWalls.size && awGoldWalls.get(cc + r * COLS) === tempWalls.get(cc + r * COLS);
