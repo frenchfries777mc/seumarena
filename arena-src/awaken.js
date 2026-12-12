@@ -515,7 +515,7 @@ AW_BOOST.portalgun = {
     if (def.n === 1) {      // 포탈 파괴 B: same blast, then a black hole where each portal was
       const ps = myPortals(f).filter(z => !z.dead); if (!ps.length || f.st.pblast) return false; f.st.pblast = 1;
       for (const z of ps) { fx('skillring', z.x, z.y, { color: '#9a9aa8', r: 60 }); burst(z.x, z.y, '#9a9aa8', 10, 120); }
-      later(.5, () => { f.st.pblast = 0; for (const z of ps) { if (z.dead) continue; boom(f, z.x, z.y, 114, 65, { kb: 600, col: '#b45cff' }); z.dead = true; awHole(f, z.x, z.y); } }, f);
+      later(.5, () => { f.st.pblast = 0; for (const z of ps) { if (z.dead) continue; boom(f, z.x, z.y, 114, 49, { kb: 600, col: '#b45cff' }); z.dead = true; awHole(f, z.x, z.y); } }, f);
       return true;
     }
     if (def.n === 2) { const p = aimPt(f, 5 * T), q = landAt(p.x, p.y); blinkTo(f, q.x, q.y); awStarBurst(f.x, f.y, 130, '#d6c2ff', '#8de8ff'); circ(f, f.x, f.y, 130, 20, { kb: 500 }); return true; }      // 차원 도약 A: star shockwave on arrival (TEMP radius 130, damage 20)
@@ -627,6 +627,7 @@ const awRow = f => { if (!f || !f.h0 || TUT.on) return null; const c = AW_COND[f
 const awBoost = f => (f && f.h0 && AW_BOOST[f.h0.id]) || null;
 function awGain(by, kind, n) {
   const f = by && (by.minion ? by.by : by); if (!f || !f.h0 || f.dead || f.awT > 0 || state !== 'play') return;
+  if (f.awVT === time && !/^(skill|dash|heal|taken|ko)$/.test(kind)) return;      /* this frame's hit was on a siege vault */
   const c = awRow(f); if (!c || ((c.kind === 'chain' || c.kind === 'stl') ? kind !== 'hit' : c.kind === 'morph' ? kind !== 'dmg' : c.kind !== kind)) return;
   if (c.kind === 'morph' && f.h === f.h0) return;      // 티오니스: only while disguised as somebody else
   if (c.kind === 'stl' && !(time - (f.st.awSl == null ? -9 : f.st.awSl) < .7)) return;      // 닌자: a hit from hiding

@@ -4,7 +4,7 @@
    Every number here is a placeholder the user may change. ===== */
 const TK_TIX = [[1, 2], [5, 8]];      // user 2026-11-26: 1 ticket = 2 legs; 5-pack 8 keeps the old x0.8 discount (TEMP)      // [tickets, legs]
 const TK_SKINS = [['skin_sword_night', 30], ['skin_bow_night', 30], ['skin_shuriken_night', 30], ['skin_pistol_night', 30], ['skin_rifle_night', 30]];      // Knight of Night (2026-12-03): the 5 limited night skins, 별 조각 each (TEMP). The turkey skins are off sale; owners keep them
-const TK_DRAW = [[47, 'g', 100, 300, '#f2c14e', '골드'], [31, 'cr', 20, 50, '#3fe0c8', '크리스탈'], [18, 'rx', 80, 150, '#6fb8ff', '캐릭터 XP'], [4, 'sp', 2, 2, '#ffe39a', '별 조각']];      // amounts halved 2026-11-26 (user: fewer rewards; TEMP, was 200-600 / 40-100 / 150-300 / 5)      // [weight, kind, least, most, colour, name]
+const TK_DRAW = [[47, 'g', 100, 300, '#f2c14e', '골드'], [31, 'cr', 20, 50, '#3fe0c8', '크리스탈'], [18, 'rx', 80, 150, '#6fb8ff', '캐릭터 XP'], [4, 'sp', 2, 2, '#6ff5c4', '별 조각']];      // amounts halved 2026-11-26 (user: fewer rewards; TEMP, was 200-600 / 40-100 / 150-300 / 5)      // [weight, kind, least, most, colour, name]
 const TK_NEW = { hero: .03, skill: .04 };      // TEMP odds per draw: 셰프 himself (not owned yet) / one of his locked skills (owned)
 const tkOn = () => Date.now() < TK_SEASON_END;
 const knOn = () => Date.now() < KN_SEASON_END;
@@ -23,7 +23,7 @@ function tkUi() {
   const b = $('seasonBtn'); if (b) { b.hidden = !knOn(); const n = b.querySelector('.tkN'); if (n) n.textContent = leg.toLocaleString('en-US'); const d = $('seasonDot'); if (d) d.hidden = !(tix > 0 || TK_TIX.some(t => leg >= t[1]) || TK_SKINS.some(([id, p]) => !skinOwned(id) && leg >= p)); }
   if (!$('tkScreen') || !$('tkScreen').classList.contains('active')) return;
   $('tkLegN').textContent = leg.toLocaleString('en-US'); $('tkTixN').textContent = tix;
-  { const ms = KN_SEASON_END - Date.now(), d = Math.max(0, Math.ceil(ms / 86400000)); $('tkLeft').textContent = '시즌 이벤트 · 남은 기간 ' + d + '일 (임시)'; }
+  { const ms = KN_SEASON_END - Date.now(), d = Math.max(0, Math.ceil(ms / 86400000)); $('tkLeft').textContent = '시즌 이벤트 · 남은 기간 ' + d + '일'; }
   $('tkDraw').disabled = tix < 1;
   [['tkBuy1', 0], ['tkBuy5', 1]].forEach(([id, i]) => { const e = $(id); e.querySelector('.p').textContent = TK_TIX[i][1]; e.disabled = leg < TK_TIX[i][1]; });
   const sk = $('tkSkins'); sk.textContent = '';
@@ -39,7 +39,7 @@ function tkUi() {
 function tkBuyTix(i) { const [n, p] = TK_TIX[i]; if ((COS.sp | 0) < p) return; COS.sp -= p; COS.tt = (COS.tt | 0) + n; try { sfx(880, .15, 'triangle', .06); } catch (e) {} saveCos(); goldUi(); tkUi(); tkSay('뽑기권 ' + n + '장을 샀어요'); }
 function tkBuySkin(id, p) { if (skinOwned(id) || (COS.sp | 0) < p) return; COS.sp -= p; COS.own.push(id); saveCos(); goldUi(); tkUi(); rewardFx({ kind: 'skin', skin: id, hero: COSMETICS[id].char }); }
 /* the season draw box opens like the usual reward box (shut, shakes, opens on a tap: user 2026-11-26). Its look: RW_ICON.tkbox, the box picture class (social.js rewardFx setIcon) */
-RW_ICON.tkbox = 'ic-tkbox';      // design B (lightning box) picked by the user 2026-11-26 (head.html .ic-tkbox; mockup https://claude.ai/artifact/XP6hYoVMxdH753JxB2KSxT)
+RW_ICON.tkbox = 'ic-mxbox';      /* Christmas on Mars gift box (user 2026-12-12 "이벤트 뽑기 디자인"); was 'ic-tkbox' */       // design B (lightning box) picked by the user 2026-11-26 (head.html .ic-tkbox; mockup https://claude.ai/artifact/XP6hYoVMxdH753JxB2KSxT)
 function tkDraw() { if ((COS.tt | 0) < 1) return; COS.tt--; const got = tkDrawOne(); got.box = 'tkbox'; got.tier = 0; saveCos(); goldUi(); tkUi(); rewardFx(got); tkOddsUi(); }
 function tkOddsRows() {      // user 2026-11-26: every prize the draw can give right now, with its real odds (adds up to 100 %)
   const rows = []; let p = 0;
@@ -61,7 +61,7 @@ function tkOpen() {
   const ball = document.getElementById('tkBall'); if (ball && !ball.firstChild) ball.append(knMoon(80));
   tkOddsUi();
   document.getElementById('tkNew').textContent = '새 시즌 캐릭터는 곧 공개돼요.';
-  document.getElementById('tkHow').textContent = '별 조각은 거인 사냥에서 준 피해량만큼 받아요. 사냥꾼은 ' + KN_SPD.hunt.toLocaleString() + ', 거인은 ' + KN_SPD.giant.toLocaleString() + ' 피해마다 1개, 이기면 1개 더 (한 판 최대 ' + KN_SPD.max + '개).';
+  document.getElementById('tkHow').textContent = '별 조각은 공성전에서 포탄 조각을 1개 주울 때마다 1개 받아요 (한 판 최대 ' + KN_SPD.max + '개).';
   tkUi();
 }
 const KN_SP = [1, 3];      // (old: [lost, won]; kept for anything that still reads it)
@@ -79,8 +79,8 @@ function knMoon(sz) {      // the season's crescent moon picture (lobby button, 
 }
 (function tkInit() {
   const tr = document.getElementById('topRight'); if (!tr || document.getElementById('seasonBtn')) return;
-  const b = document.createElement('button'); b.id = 'seasonBtn'; b.type = 'button'; b.setAttribute('aria-label', 'Knight of Night 시즌');
-  b.append(knMoon(40)); const t = document.createElement('span'); t.className = 'sT'; t.innerHTML = '<small>Knight of Night</small><b><i class="ic-star"></i><span class="tkN">0</span></b>'; b.append(t);
+  const b = document.createElement('button'); b.id = 'seasonBtn'; b.type = 'button'; b.setAttribute('aria-label', 'Christmas on Mars 시즌');
+  b.append(knMoon(40)); const t = document.createElement('span'); t.className = 'sT'; t.innerHTML = '<small>Christmas on Mars</small><b><i class="ic-star"></i><span class="tkN">0</span></b>'; b.append(t);
   const d = document.createElement('i'); d.id = 'seasonDot'; d.hidden = true; b.append(d);
   const g = document.getElementById('guild'); if (g && g.parentNode === tr) g.after(b); else tr.prepend(b);      // the guild button stays at the right end (user 2026-11-25)
   b.addEventListener('click', tkOpen);

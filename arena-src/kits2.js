@@ -91,10 +91,10 @@ hero('portalgun', { p: ['차원 반사', '포탈건 탄환은 벽에 닿으면 �
   ult: ['포탈 연결', '내 자리와 조준한 곳에 보라색 포탈 한 쌍을 8초 동안 엶 · 한쪽에 닿으면 반대쪽으로 순간이동 (나만 사용 가능, 나올 때 근처 적에게 198 피해와 약한 넉백, 새로 열면 기존 포탈은 사라짐)', [0, 9 * T], f => {
     const p = aimPt(f, 9 * T), q = landAt(p.x, p.y); f.st.ptT = time + .9; portalPair(f, f.x, f.y, q.x, q.y, 8); }],
   skills: [
-    [1, '포탈 파괴', 'hit', '내 포탈 둘에서 연기가 나고 0.5초 뒤 두 포탈이 함께 폭발 (각각 주변 1073 피해와 큰 넉백) · 포탈이 있을 때만 사용', [0, 12 * T], f => {
+    [1, '포탈 파괴', 'hit', '내 포탈 둘에서 연기가 나고 0.5초 뒤 두 포탈이 함께 폭발 (각각 주변 809 피해와 큰 넉백) · 포탈이 있을 때만 사용', [0, 12 * T], f => {
       const ps = myPortals(f).filter(z => !z.dead); if (!ps.length || f.st.pblast) return false; f.st.pblast = 1;
       for (const z of ps) { fx('skillring', z.x, z.y, { color: '#9a9aa8', r: 60 }); burst(z.x, z.y, '#9a9aa8', 10, 120); }
-      later(.5, () => { f.st.pblast = 0; for (const z of ps) { if (z.dead) continue; boom(f, z.x, z.y, 114, 65, { kb: 600, col: '#b45cff' }); z.dead = true; } });
+      later(.5, () => { f.st.pblast = 0; for (const z of ps) { if (z.dead) continue; boom(f, z.x, z.y, 114, 49, { kb: 600, col: '#b45cff' }); z.dead = true; } });      /* 2026-12-12 one-hit trim (was 65) */
     }, { ok: f => myPortals(f).some(z => !z.dead && foes(f).some(e => Math.hypot(e.x - z.x, e.y - z.y) < 120)) }],
     [2, '차원 도약', 'move', '조준한 곳으로 순간이동 (최대 5칸, 벽 너머도 가능)', [0, 5 * T], f => { const p = aimPt(f, 5 * T), q = landAt(p.x, p.y); blinkTo(f, q.x, q.y); }],
     [3, '반사 구체', 'hit', '벽에 최대 6번 튕기는 큰 구체를 발사 (413 피해, 튕길 때마다 20% 증가)', [100, 9 * T], (f, a) => emit(f, a, { skill: 1, dmg: 25, r: 12, spd: 420, range: 16 * T, bnc: 6, bmul: 1.2, bcap: 55, shape: 'portalbullet' })],
@@ -119,7 +119,7 @@ for (const id in DMG_MUL) HEROES[id].xm = DMG_MUL[id];
 HEROES.wizard.range = 9.5 * T;      // user 2026-11-23: 마법사 damage down (1.5 -> 1.25), reach up (8.2 -> 9.5 tiles); both numbers are placeholders
 HEROES.grenade.dmg = 51; HEROES.grenade.splash = 115; HEROES.grenade.bspd = 800;      // 2026-12-10 user: easier to hit (radius 87 -> 115, flight 540 -> 800 px/s)      // 2026-11-15 user: 폭발광 basic attack 56 -> 51 (placeholder)
 /* per-hero max hp in the original (small) units, ×STAT_X applied here. Tuned 2026-11-10 with bots that kite (14-hero sim: all win rates 46–55%). */
-const HP_TABLE = { bazooka: 700, sword: 580, shade: 490, harald: 500, grenade: 540, shotgun: 600, rifle: 600, magiccard: 610, wizard: 640, bow: 690, pistol: 720, smg: 760, shuriken: 780, tionis: 830, portalgun: 770, gloves: 950, samurai: 720 };
+const HP_TABLE = { bazooka: 875, sword: 725, shade: 610, harald: 625, grenade: 675, shotgun: 750, rifle: 750, magiccard: 760, wizard: 800, bow: 860, pistol: 900, smg: 950, shuriken: 975, tionis: 1040, portalgun: 960, gloves: 1190, samurai: 900 };      // 2026-12-11 (user: everyone's health a bit higher, the numbers themselves): all ~25% up from { bazooka: 700, sword: 580, shade: 490, harald: 500, grenade: 540, shotgun: 600, rifle: 600, magiccard: 610, wizard: 640, bow: 690, pistol: 720, smg: 760, shuriken: 780, tionis: 830, portalgun: 770, gloves: 950, samurai: 720 }
 for (const id in HP_TABLE) HEROES[id].hp = HP_TABLE[id] * STAT_X;
 for (const id of Object.keys(HEROES)) if (!ACTIVE_HEROES.includes(id)) { HEROES_OFF[id] = HEROES[id]; delete HEROES[id]; }
 ROSTER.splice(0, ROSTER.length, ...ACTIVE_HEROES.filter(id => HEROES[id]));

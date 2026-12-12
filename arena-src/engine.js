@@ -121,13 +121,19 @@ const STAT_X = 10;
 const DMG_RANGED = 1.25;  // 2026-11-14 (user): ranged heroes (every type but melee) deal x1.25 on everything (basic, skills, ult); melee x1
 // STAT_X:       // every hp and every damage/heal/shield number written in the kits is multiplied by this (damage() and heal() do it, so kit code keeps the original small numbers)
 /* 2026-11-26 (user: low win rate -> a little more hp, high win rate -> a little less damage). TEMP values from bot sims; hero id -> factor */
-const BAL_HP = {gardener:  1.1, tionis:  1.244, pistol:  1.332, shade:  1.108, chef:  1.17, gloves:  1.208, sword:  1.147, harald:  1.187, samurai:  1.234, portalgun:  1.041, bow:  1.073, shuriken:  1.031, magiccard:  1.056}, BAL_DMG = {nightknight:  0.9, sword:  1.15, shieldman:  0.635, bazooka:  0.8, grenade:  0.816, shotgun:  0.858, herbal:  0.806, wizard:  0.899, smg:  0.982, rifle:  0.983};
+const BAL_HP = {gardener:  1.1, tionis:  1.244, pistol:  1.332, shade:  1.108, chef:  1.17, gloves:  1.208, sword:  1.147, harald:  1.187, samurai:  1.234, portalgun:  1.041, bow:  1.073, shuriken:  1.031, magiccard:  1.056}, BAL_DMG = {nightknight: 0.951, sword: 1.131, shieldman: 0.798, bazooka: 0.969, grenade: 0.701, shotgun: 0.832, herbal: 0.909, wizard: 0.766, smg: 1.398, rifle: 0.806, brute: 0.638, portalgun: 1.09, gardener: 0.829, icy: 0.652, shuriken: 0.805, harald: 1.21, tionis: 1.144, chef: 0.836, magiccard: 0.822, pistol: 1.253, blob: 1.119, shade: 1.327, bounty: 1.199, samurai: 0.933, gloves: 1.161, bow: 0.805};      // 2026-12-12 tuned by bot team-out sims (5 rounds x 1000 games) toward 50 % win
 const HP_SCALE = .5;      // 2026-11-13 (developer): every fighter's hp is halved (damage, heals and shields stay as written) so fights end sooner
+/* 2026-12-11 (user: fights should be decided by skills and ultimates, not by basic attacks; picked from bot sims): damage by what dealt it.
+   Basic attacks x DMG_BASIC, skills x DMG_SKILL, ultimates x DMG_ULT (the source label SRC says which; passives, the environment and self damage stay as written;
+   heals and shields are not changed). ULT_CHG: the ultimate's cooldown runs this many times faster (hit refills and kill refills keep their seconds). */
+const DMG_BASIC = .8, DMG_SKILL = 1.5, DMG_ULT = 2.5, ULT_CHG = 2.2;      // 2026-12-11 later (user: skills a little lower, the ultimate at the centre): skill 2 -> 1.5, charge 1.8 -> 2.2
+const srcDmgMul = s => !s ? 1 : s === '기본 공격' ? DMG_BASIC : s.startsWith('궁극기') ? DMG_ULT : /^[12]스킬/.test(s) ? DMG_SKILL : 1;
 const WIN_SCORE = 10, MATCH_TIME = 150, MAX_HP = 600, ULT_CD = 45, ULT_KILL = 10, CD1 = 5, CD2 = 10, DASH_D = 3.2 * T, SPEED = 205;
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const pick = a => a[Math.floor(Math.random() * a.length)];
+const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; };      // an even shuffle (sort(() => Math.random() - .5) is not: the 2nd of 26 came out half as often)
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const angTo = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -151,7 +157,7 @@ const MODES = [
   { id: 'team', name: '팀 아웃', size: '3v3', teams: 2, per: 3, respawn: true, win: WIN_SCORE, time: MATCH_TIME, rounds: 0, maps: [0, 1, 2, 3, 4, 5, 6, 18, 23], ready: true },
   { id: 'solo', name: '원 레프트', size: '8명', teams: 8, per: 1, respawn: false, win: 1, time: 150, rounds: 0, maps: [7, 8, 9, 10, 17, 19, 24], ready: true },
   { id: 'duo', name: '투 레프트', size: '4팀', teams: 4, per: 2, respawn: false, win: 1, time: 150, rounds: 0, maps: [7, 8, 9, 10, 17, 19, 24], ready: true },      // 2026-11-14 (developer): 4 pairs (was 5); a fallen fighter comes back next to a living partner after DUO_BACK s, both down = the pair is out. Same maps as 원 레프트      // 2026-11-13 (developer): 3 x 4 teams around one circle; maps = every MAPS entry with hot:1
-  { id: 'flag', name: '캡쳐 플래그', size: '5v5', teams: 2, per: 5, respawn: true, win: 3, time: 240, rounds: 0, maps: [11, 12, 13, 14, 15, 16, 25], ready: true },      // 2026-11-12: the 3v3 version was dropped, 캡쳐 플래그 is 5v5 on the 5 big flag maps
+  { id: 'flag', name: '캡쳐 플래그', size: '5v5', teams: 2, per: 5, respawn: true, win: 3, time: 360, rounds: 0, maps: [11, 12, 13, 14, 15, 16, 25], ready: true },      // (user 2026-12-12: the time limit is longer, 4 min -> 6 min)      // 2026-11-12: the 3v3 version was dropped, 캡쳐 플래그 is 5v5 on the 5 big flag maps
   { id: 'duel', name: '듀얼 배틀', size: '1v1', teams: 2, per: 1, respawn: false, win: DUEL_N, time: 0, rounds: DUEL_N, fog: 1, maps: [0, 1, 2, 3, 4, 5, 6, 18, 23], ready: true },      // 듀얼 배틀 and 팀 아웃 share one map list (user 2026-11-13): keep the two lists the same
   { id: 'ball', name: '볼 배틀', size: '3v3', teams: 2, per: 3, respawn: true, win: 3, time: 150, rounds: 0, maps: MAPS.map((m, i) => m.ball ? i : -1).filter(i => i >= 0), ready: true },      // 2026-11-14 (user): 축구, ball.js
   { id: 'star', name: '리워드 헌터', size: '8명', teams: 8, per: 1, respawn: true, win: 0, time: 150, rounds: 0, maps: [7, 8, 9, 10, 17, 19, 24], ready: true },      // 2026-11-15 (user): bounty, 8 players each alone. A kill takes the victim's stars (2..7)
@@ -159,7 +165,7 @@ const MODES = [
   { id: 'hot4', name: '배틀 존', size: '4팀', teams: 4, per: 3, respawn: true, win: 100, time: 150, rounds: 0, maps: MAPS.map((m, i) => m.hot ? i : -1).filter(i => i >= 0), ready: true },
   { id: 'rank', name: '랭크전', size: '1v1', teams: 2, per: 1, respawn: false, win: DUEL_N, time: 0, rounds: DUEL_N, fog: 1, maps: [0, 1, 2, 3, 4, 5, 6, 18, 23], ready: true, online: 1 },      // 2026-11-17 (user): ranked = 듀얼 배틀 rules, online only, no bots (rank.js)
   { id: 'turkey', name: '칠면조 잡기', size: '3v3', teams: 2, per: 3, respawn: true, win: 0, time: 180, rounds: 0, maps: MAPS.map((m, i) => m.tk ? i : -1).filter(i => i >= 0).concat(MAPS.some(m => m.tk) ? [] : [MAPS.findIndex(m => m.id === 'tk_empty')]), ready: Date.now() < TK_SEASON_END, event: 1 },      // 2026-11-25 (user): season event "The key of Turkey" (turkey.js). Its own maps only (tk:1 in MAPS, made by the user in the map maker); none yet = the blank arena tk_empty
-  { id: 'giant', name: '거인 사냥', size: '1 vs 5', teams: 2, per: 3, respawn: true, win: 0, time: 180, rounds: 0, maps: [0, 1, 2, 3, 4, 5, 6, 18, 23], ready: Date.now() < KN_SEASON_END, event: 1 },      // 2026-12-03 (user): Knight of Night event, 1 giant vs 5 hunters (giant block near the end)
+  { id: 'siege', name: '공성전', size: '5v5', teams: 2, per: 5, respawn: true, win: 0, time: 300, rounds: 0, maps: [11, 12, 13, 14, 15, 16, 25], ready: true, event: 1 },      // 2026-12-12 (user): SeumArena 1.1.1 event mode, replaces 거인 사냥 (siege block near the end). Same maps as 캡쳐 플래그
   { id: 'gw', name: '길드 대항전', size: '3v3', teams: 2, per: 3, respawn: true, win: WIN_SCORE, time: MATCH_TIME, rounds: 0, maps: [0, 1, 2, 3, 4, 5, 6, 18, 23], ready: true, online: 1 }      // 2026-11-17 (user): guild war = 팀 아웃 rules, Fri-Sun only (guild.js)
 ];
 const isDuelMode = id => id === 'duel' || id === 'rank';      // 랭크전 plays exactly like 듀얼 배틀
@@ -200,7 +206,7 @@ let modeChoice = 'team', curMode = 'team', RD = { n: 1, pause: 0, win: -1, out: 
 /* 원 레프트 safe zone: a circle that closes in on the middle of the map; standing outside it hurts */
 /* 캡쳐 플래그: one flag per team. by = index of the fighter carrying it (-1 = on the ground), home = standing on its base, back = seconds until a dropped flag goes home by itself */
 let FLAGS = [];
-const FLAG_BACK = 8, FLAG_R = 38;
+const FLAG_BACK = 8, FLAG_R = 38, FLAG_HUNT = 13;      // FLAG_HUNT: tiles from which a bot turns on the enemy carrying its flag
 const DUEL_FOG = { wait: 12, close: 45 };      // 듀얼 배틀 (user 2026-11-15): no clock; each round the fog starts closing after `wait` s and covers the whole map `close` s later (placeholder values)
 const MODE_FOG = { ko3: { wait: 20, close: 60 } };      // 라스트 팀 (user 2026-11-15): same closing fog instead of a clock; bigger maps, so a little slower (placeholder values)
 const SZ = { on: false, x: 0, y: 0, r: 0, r0: 0, gx: 0, gy: 0, acc: 0 }, SZ_WAIT = 12, SZ_MIN = 2.2 * T; const SOLO_GUARD = 2.5;
@@ -501,9 +507,10 @@ function ultCharge(by, e, o) {
 }
 function damage(e, dmg, by, o) {
   o = o || {};
+  { const ow0 = by && (by.minion ? by.by : by); if (ow0 && typeof ow0 === 'object') ow0.awVT = e && e.kind === 'sgVault' ? time : -1; }      /* hits on a siege vault don't fill the awakening gauge (user 2026-12-12) */
   if (e.dead || !(dmg > 0)) return 0;
   if (e.st && e.st.awCv && e.st.awCv.t > time && !o.cvr && by && by !== e && by.team !== e.team) { const g = e.st.awCv.by; if (g && !g.dead && g !== e) { const r = damage(g, dmg, by, Object.assign({}, o, { cvr: 1 })); g.st.awAbs = (g.st.awAbs || 0) + r; return 0; } }      // (awaken.js) 방패병 아군 엄호 B: the shield bearer takes the hit instead and stores it
-  if (!o.px) { dmg *= STAT_X; const ow = by && (by.minion ? by.by : by); if (ow && ow.h && ow.h.xm) dmg *= ow.h.xm; if (ow && ow.h && ow.h.type !== 'melee') dmg *= DMG_RANGED; if (ow && ow.h0 && BAL_DMG[ow.h0.id]) dmg *= BAL_DMG[ow.h0.id]; }   // o.px: already in scaled units (re-entry from onDmg / onDeal) · h.xm = per-hero damage multiplier (balance knob, kits2.js DMG_MUL)
+  if (!o.px) { dmg *= STAT_X; const ow = by && (by.minion ? by.by : by); if (ow && ow.h && ow.h.xm) dmg *= ow.h.xm; if (ow && ow.h && ow.h.type !== 'melee') dmg *= DMG_RANGED; if (ow && ow.h0 && BAL_DMG[ow.h0.id]) dmg *= BAL_DMG[ow.h0.id]; if (by && by !== e) dmg *= srcDmgMul(o.src || SRC || (o.basic ? '기본 공격' : '')); }   // o.px: already in scaled units (re-entry from onDmg / onDeal) · h.xm = per-hero damage multiplier (balance knob, kits2.js DMG_MUL)
   if (by && !by.minion && !o.raw) dmg *= V(by, 'dmg', 1);
   { const ow = by && (by.minion ? by.by : by); if (ow && B(ow, 'taunt') && ow.b.taunt.v !== e) dmg *= .5; }      // 방패병 도발 표식: a marked fighter deals half to anyone but the shield bearer (herbshield.js)
   if (e.minion) { if (e.onDmg) return e.onDmg(e, dmg, by, o); e.hp -= dmg; if (e.hp <= 0) { e.dead = true; burst(e.x, e.y + BODY, '#cfd3dc', 10, 200); } return dmg; }
@@ -619,7 +626,7 @@ function loadoutValid(h, a, b) {
   return [a, b];
 }
 function loadoutOf(id) { const h = HEROES[id], l = loadouts[id], d = loadoutValid(h, h.skills[0].n, (h.skills[1] || h.skills[0]).n); if (!l) return d; const lo = loadoutValid(h, l[0], l[1]); return typeof skOpen !== 'function' || lo.every(n => skOpen(id, n)) ? lo : d; }      // a locked skill (social.js skOpen) falls back to the first two
-function botLoadout(h) { const p = h.skills.slice().sort(() => Math.random() - .5); let a = p[0], b = p.find(s => s !== a && !s.only1); if (!b) { b = a; a = p.find(s => s !== b) || a; } return loadoutValid(h, a.n, b.n); }
+function botLoadout(h) { const p = mix(h.skills.slice()); let a = p[0], b = p.find(s => s !== a && !s.only1); if (!b) { b = a; a = p.find(s => s !== b) || a; } return loadoutValid(h, a.n, b.n); }
 function loadMap(i) {
   curMap = i; MAP = MAPS[i].grid.map(r => r.split('')); ROWS = MAP.length; COLS = MAP[0].length; WW = COLS * T; WH = ROWS * T; TH = MAPS[i].th; tempWalls.clear(); NET.mapVer++; envReset();
   const d = bfs(1, ROWS >> 1); ROAM = [];
@@ -640,7 +647,7 @@ function setup(withPlayer, humans) {
   const per = MODE.per, nt = MODE.teams, grid = Array.from({ length: nt }, () => new Array(per).fill(null)), ORDER = per === 3 ? [1, 0, 2] : [...Array(per).keys()];
   if (humans.length && humans.every(h => Number.isInteger(h.tm) && h.tm >= 0 && h.tm < nt)) { const k = new Array(nt).fill(0); humans.forEach(h => { if (k[h.tm] < per) grid[h.tm][ORDER[k[h.tm]++]] = h; }); }      // the host already chose sides (friends together)
   else humans.forEach((h, i) => { grid[i % nt][ORDER[Math.floor(i / nt)]] = h; });
-  const used = new Set(humans.map(h => h.hero)), pool = ROSTER.filter(k => !used.has(k)).sort(() => Math.random() - .5);
+  const used = new Set(humans.map(h => h.hero)), pool = mix(ROSTER.filter(k => !used.has(k)));
   for (let team = 0; team < nt; team++) for (let i = 0; i < per; i++) {
     const hm = grid[team][i];
     const f = makeFighter(team, per === 1 ? 1 : i, hm ? hm.hero : pool.pop(), !!(hm && hm.local), hm && hm.lo, hm && hm.cos, hm && hm.name);
@@ -657,7 +664,7 @@ function duelEntries(hm, f) {
   if (f) add({ hero: f.h0.id, lo: f.sk.map(s => s && s.n), cos: f.cos });
   if (hm && Array.isArray(hm.line)) for (const e of hm.line) if (e && typeof e.hero === 'string') add({ hero: e.hero, lo: Array.isArray(e.lo) ? e.lo : null, cos: e.cos });
   if (hm && !out.length) add({ hero: hm.hero, lo: hm.lo, cos: hm.cos });
-  for (const id of ROSTER.slice().sort(() => Math.random() - .5)) add({ hero: id, lo: null, cos: null });
+  for (const id of mix(ROSTER.slice())) add({ hero: id, lo: null, cos: null });
   return out;
 }
 /* the side that lost the round sends out its next pick: the same fighter object takes the new hero (net, camera and AI keep their references) */
@@ -724,6 +731,7 @@ function useUlt(f) {
 function dashCdOf(f) { return f.h.dashCd ? f.h.dashCd(f) : 1.5; }
 function tryDash(f, dx, dy) {
   if (f.dcd > 0 || !canAct(f) || B(f, 'root') || f.form === 'sub' || (!dx && !dy)) return false;
+  if (carrying(f)) return false;      // 깃발 뺏기 (user 2026-12-12: dash spam alone still scored easily, after the half dash of 12-11): no dash at all while carrying the flag (flagStep keeps the button on cooldown)
   f.dash = { t: .16, dx, dy, v: DASH_D / .16 }; f.dcd = dashCdOf(f); f.lastDash = time;
   awGain(f, 'dash', 1);      // (awaken.js) 네온's condition
   fxAt(f, 'dash', { dir: 1, rot: +Math.atan2(dy, dx).toFixed(2), color: TC(f.team) });
@@ -794,6 +802,11 @@ const AI_PERS = {
 const AI_PERS_IDS = Object.keys(AI_PERS), AI_PERS0 = { want: .6, low: .2, sk: 1, st: [.6, 1.5], flip: .6 };      // (the old single behaviour)
 /* 2026-11-15 (user: bots rush and run away too well): aggro = tiles a bot notices a foe from (13 once in a fight or hit), flee = chance a hurt bot runs home this life, fdash = chance it dashes while running, kdash = per-second chance of a dodge-dash from melee */
 const AI_LV = { aim: .38, lead: .25, mem: 3, aggro: 9, flee: .5, fdash: .2, kdash: .6, coolR: [.5, 1.35], coolM: [.25, .65], sk: .022, ult: .028 };      // 2026-11-14: easier bots (was aim .21 lead .42 coolR .34-1.0 coolM .14-.46 sk .032 ult .04)
+/* bot sharpness by the player's mastery of the character they play (user 2026-12-11): 브론즈~골드 = AI_LV as it is, 플래티넘~아메시스트 = AI_LV2, 마스터~챔피언 = AI_LV3.
+   Only the bots' numbers change (aim spread, lead on moving targets, how long they remember a hidden foe, how far they notice foes, attack pace, how often they use skills/ult). TEMP numbers. */
+const AI_LV2 = { aim: .29, lead: .4, mem: 4, aggro: 11, flee: .5, fdash: .25, kdash: .65, coolR: [.4, 1.1], coolM: [.2, .52], sk: .03, ult: .036 };
+const AI_LV3 = { aim: .17, lead: .7, mem: 5, aggro: 13, flee: .45, fdash: .3, kdash: .7, coolR: [.28, .8], coolM: [.12, .36], sk: .042, ult: .05 };
+const aiLvFor = i => i >= 18 ? AI_LV3 : i >= 9 ? AI_LV2 : AI_LV;      // mastery step index (0 = 브론즈 I ... 28 = 챔피언)
 function kiteStep(f, reach) {
   const ts = foes(f).filter(e => !e.dead && !e.minion && !B(e, 'ally') && dist(f, e) < reach * 1.2 && visibleTo(e, teamOf(f)));
   if (!ts.length) return null;
@@ -832,6 +845,9 @@ function ai0(f, dt) {
     const d = dist(f, e) + (e.minion ? (tky ? -9 * T : 60) : 0);      // 칠면조 잡기: bots go for the turkey (2026-11-26: much stronger pull; was -250 px)
     if (d < bd) { bd = d; tgt = e; }
   }
+  // 깃발 뺏기 (user 2026-12-12; measured: bots shot whoever was nearest, so a runner who only dashed scored on 44 % of grabs): a bot shoots the enemy who carries its flag first.
+  // The flag drawn over the carrier shows where they are, so bushes do not hide them from bots either.
+  if (isFlagMode(curMode) && FLAGS.length === 2 && FLAGS[f.team].by >= 0 && !B(f, 'blind') && !B(f, 'charm')) { const c = fighters[FLAGS[f.team].by]; if (c && !c.dead && c.form !== 'gone' && c.form !== 'sub' && !B(c, 'ally') && dist(f, c) < FLAG_HUNT * T) { tgt = c; bd = dist(f, c); } }
   if (B(f, 'taunt')) { const s = f.b.taunt.v; if (s && !s.dead && dist(f, s) < 10 * T) { tgt = s; bd = dist(f, s); } }      // taunted bots go for the shield bearer
   if (tgt && !(tgt.minion && tgt.kind === 'turkey') && bd > (L.aggro || 13) * T && !(a.eng > time) && time - f.lastHit > 2) { tgt = null; bd = 1e9; }      // 2026-11-15: a bot that is not in a fight only notices foes within aggro tiles
   if (tgt && tgt.minion && tgt.kind === 'turkey') bd = dist(f, tgt);      // the pull above only picks the turkey; ranges below need the real distance (a negative one made bots stand still)
@@ -986,7 +1002,7 @@ function moveSpeed(f) { const h = f.h; return SPEED * V(f, 'haste', 1) * V(f, 's
 function updateFighter(f, dt) {
   if (f.dead) { if (!modeNow().respawn && !(curMode === 'duo' && f.respawnT > 0)) return; f.respawnT -= dt; if (f.respawnT <= 0) respawn(f); return; }
   const h = f.h;
-  f.inv = Math.max(0, f.inv - dt); f.fireCd -= dt; { const aw = f.awT > 0 ? AW_CHG : 1; f.ucd -= dt * aw; f.scd[0] -= dt * aw; f.scd[1] -= dt * aw; } f.dcd -= dt; f.tapT -= dt;
+  f.inv = Math.max(0, f.inv - dt); f.fireCd -= dt; { const aw = f.awT > 0 ? AW_CHG : 1; f.ucd -= dt * aw * ULT_CHG; f.scd[0] -= dt * aw; f.scd[1] -= dt * aw; } f.dcd -= dt; f.tapT -= dt;
   f.swing = Math.max(0, f.swing - dt); f.spin = Math.max(0, f.spin - dt);
   for (const k of Object.keys(f.b)) { const o = f.b[k]; if (o && o.t > 0) { o.t -= dt; if (o.t <= 0 && o.end) withSrc(o.src, () => o.end(f)); if (f.dead) return; } }       // an end() can kill the fighter (kill() swaps f.b for a fresh {}): do not read the old keys from the new object
   while (f.recent.length && time - f.recent[0][0] > 3) f.recent.shift();
@@ -1082,7 +1098,7 @@ function updateBullets0(dt) {
           if (b.boom) { b.phase = 1; b.hit.clear(); } else { dead = true; b.wall = b.life > 0; if (!b.splash && fxInView(b.x, b.y) && b.life > 0) { const hx = solidAt(b.x, by0), hy = solidAt(bx0, b.y); fxPlay('wspark', Math.round(b.x), Math.round(b.y), +b.ang.toFixed(2), hx && !hy ? 1 : hy && !hx ? 2 : 0, TC(b.team)); } break; }      // (killfx.js: sparks, chips and a tink off the wall)
         }
       }
-      for (const e of foes({ team: b.team, b: {} })) {
+      for (const e of foes({ team: b.team, b: {}, nwr: typeof nwRealm === 'function' ? nwRealm(b.owner) : 0 })) {
         if (e === b.owner || b.hit.has(e)) continue;
         if (segDist(e.x, e.y + BODY, bx0, by0, b.x, b.y) >= 23 + b.r + (o.pad || 0) + (e.gR || 0)) continue;      // (along the path flown this frame: a fast bullet on a slow frame no longer skips through)      // 2026-11-14: body 20 -> 23 (ranged hit more often)      // o.pad: a more forgiving hitbox (군인)
         if (!e.minion) {
@@ -1151,6 +1167,7 @@ function step(dt) {
     if (MODE.id === 'star') { starStep(dt); return; }
     if (MODE.id === 'turkey') { turkeyStep(dt); return; }
     if (MODE.id === 'giant') { giantStep(dt); return; }
+    if (MODE.id === 'siege') { siegeStep(dt); return; }
     if (MODE.id === 'ball' && ballStep(dt)) return;
     if (isFlagMode(MODE.id)) flagStep(dt);
     if (overtime) otT += dt; else timeLeft = Math.max(0, timeLeft - dt);
@@ -1240,7 +1257,7 @@ function flagStep(dt) {
     const c = g.by >= 0 ? fighters[g.by] : null;
     if (g.by >= 0 && (!c || c.dead)) { g.by = -1; g.back = FLAG_BACK; }                     // the carrier fell: the flag stays where they were
     else if (c) {
-      g.x = c.x; g.y = c.y;
+      g.x = c.x; g.y = c.y; c.dcd = Math.max(c.dcd, dashCdOf(c));      // no dash while carrying (tryDash): the dash button shows it, and the dash comes back one cooldown after the flag is gone
       const h = FLAGS[c.team];
       if (Math.hypot(c.x - h.hx, c.y - h.hy) < FLAG_R + 10) {                                // brought home: a point
         score[c.team]++; Object.assign(g, { x: g.hx, y: g.hy, by: -1, home: true, back: 0 });

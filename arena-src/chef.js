@@ -11,7 +11,7 @@ const CHEF = {
   swR: 2.3 * T, swHalf: 1.05, swDmg: 30,      // TEMP swing reach / half angle / damage (x STAT_X)
   soupT: 3, soupDps: 12, soupSlow: .7,      // TEMP soup puddle: seconds, damage per second (x STAT_X), speed factor
   oilT: 3, oilDps: 14,      // TEMP oil puddle (awakened 후라이팬)
-  serveTake: .8, serveBack: 450, serveSlowT: 2,      // 서빙: 80 % of the enemy's current health; after 2 s heals back (taken - 450); slow 15 % for 2 s (TEMP)
+  serveTake: .7,      /* 2026-12-12 skill nerf (was .8) */ serveBack: 450, serveSlowT: 2,      // 서빙: 80 % of the enemy's current health; after 2 s heals back (taken - 450); slow 15 % for 2 s (TEMP)
   ultNear: 3 * T      // TEMP: the ultimate swings when an enemy is this close, otherwise it is thrown
 };
 const CHEF_PRICE = { cr: 1500, g: 15000 };      // TEMP: price after the season
@@ -66,11 +66,11 @@ function chefServe(f, ang, dist) {
 
 /* ---------- 거대 뒤집개 (thrown) ---------- */
 function chefSpatula(f, ang, back) {
-  emit(f, ang, { skill: 1, count: 1, dmg: 90, range: 9 * T, spd: 760, shape: 'spatula', r: 22, pierce: 99, wb: 1, onEnd: b => {
+  emit(f, ang, { skill: 1, count: 1, dmg: 72, range: 9 * T, spd: 760, shape: 'spatula', r: 22, pierce: 99, wb: 1, onEnd: b => {
     if (!back) return;      // 각성: comes back like a boomerang, from where it stopped
     const d = Math.hypot(f.x - b.x, f.y - b.y); if (f.dead || d < 40) return;
     const ra = Math.atan2(f.y - b.y, f.x - b.x);      // (the start offset uses the way back, so it starts exactly where it stopped)
-    emit(f, ra, { skill: 1, count: 1, dmg: 90, range: d, spd: 820, shape: 'spatula', r: 22, pierce: 99, wb: 1, ox: b.x - f.x - Math.cos(ra) * 24, oy: b.y - (f.y + BODY) - Math.sin(ra) * 24 });
+    emit(f, ra, { skill: 1, count: 1, dmg: 72, range: d, spd: 820, shape: 'spatula', r: 22, pierce: 99, wb: 1, ox: b.x - f.x - Math.cos(ra) * 24, oy: b.y - (f.y + BODY) - Math.sin(ra) * 24 });
   } });
 }
 
@@ -88,17 +88,17 @@ hero('chef', { p: ['맛보기 감각', '앞쪽 가까이(2.5칸 안)에 상대�
     emit(f, ang, { onHit: (e, b) => { if (!e.minion) awGain(f, 'ladle', 1); fxPlay('chef', 'ladlehit', Math.round(e.x), Math.round(e.y)); }, onEnd: b => { if (aw) chefSoupAt(f, b.x, b.y - BODY); } });
     return true;
   },
-  ult: ['거대 뒤집개', '상대가 가까이(3칸 안) 있으면 거대한 뒤집개를 휘둘러 1200 피해 + 크게 밀쳐 내고 1초 기절 · 멀면 거대한 뒤집개를 던짐: 1080 피해, 상대를 모두 관통하고 벽을 부수며 날아감', [0, 9 * T], f => {
+  ult: ['거대 뒤집개', '상대가 가까이(3칸 안) 있으면 거대한 뒤집개를 휘둘러 800 피해 + 크게 밀쳐 내고 1초 기절 · 멀면 거대한 뒤집개를 던짐: 720 피해, 상대를 모두 관통하고 벽을 부수며 날아감', [0, 9 * T], f => {
     const a = f.aim, e = nearest(f, CHEF.ultNear, null, 0, false);
-    if (e) { const ang = angTo(f, e); f.aim = ang; f.swing = .3; fxPlay('chef', 'flip', Math.round(f.x), Math.round(f.y), +ang.toFixed(2)); arc(f, ang, 3.2 * T, 1.25, 100, { kb: 900, stun: 1 }); return; }
+    if (e) { const ang = angTo(f, e); f.aim = ang; f.swing = .3; fxPlay('chef', 'flip', Math.round(f.x), Math.round(f.y), +ang.toFixed(2)); arc(f, ang, 3.2 * T, 1.25, 80, { kb: 900, stun: 1 }); return; }      /* 2026-12-12 one-hit trim (was 100; thrown 90 -> 72) */
     fxPlay('chef', 'throw', Math.round(f.x), Math.round(f.y), +a.toFixed(2));
     chefSpatula(f, a, f.awT > 0);
   }],
   skills: [
-    [1, '후라이팬', 'hit', '후라이팬을 들고 앞쪽 넓은 부채꼴로 휘두름 · 480 피해 + 0.75초 기절 + 크게 밀쳐 냄', [0, 2.2 * T], (f, a) => {
+    [1, '후라이팬', 'hit', '후라이팬을 들고 앞쪽 넓은 부채꼴로 휘두름 · 340 피해 + 0.75초 기절 + 크게 밀쳐 냄', [0, 2.2 * T], (f, a) => {
       const aw = f.awT > 0; f.swing = .26;
       fxPlay('chef', 'pan', Math.round(f.x), Math.round(f.y), +a.toFixed(2), aw ? 1 : 0);
-      const hit = aw ? circ(f, f.x, f.y, 2.2 * T, 40, { stun: .75, kb: 700 }) : arc(f, a, 2.2 * T, 1.3, 40, { stun: .75, kb: 700 });
+      const hit = aw ? circ(f, f.x, f.y, 2.2 * T, 34, { stun: .75, kb: 700 }) : arc(f, a, 2.2 * T, 1.3, 34, { stun: .75, kb: 700 });
       if (aw) for (const e of hit) chefPuddle(f, [{ x: e.x, y: e.y, r: 34 }, { x: e.x + 20, y: e.y + 14, r: 22 }], 'oil');      // oil splashes where it hit
     }],
     [2, '간 보기', 'buff', '국자로 맛을 보고 체력 300 회복 · 3초 동안 공격속도와 이동속도 15% 증가', [0, 2 * T], f => {
@@ -107,7 +107,7 @@ hero('chef', { p: ['맛보기 감각', '앞쪽 가까이(2.5칸 안)에 상대�
       if (aw) for (const o of allies(f)) if (o !== f && Math.hypot(o.x - f.x, o.y - f.y) < 3 * T) heal(o, 30);      // TEMP 450 self / 300 allies within 3 tiles
       fxPlay('chef', 'taste', Math.round(f.x), Math.round(f.y), aw ? 3 * T : 0);
     }],
-    [3, '서빙', 'hit', '칠면조를 포물선으로 던짐(벽을 넘어감, 최대 6칸) · 떨어진 곳의 상대는 지금 체력의 80%를 잃고 2초 동안 15% 느려짐 · 2초 뒤 (잃은 체력 - 450)만큼 다시 회복', [0, 6 * T], f => {
+    [3, '서빙', 'hit', '칠면조를 포물선으로 던짐(벽을 넘어감, 최대 6칸) · 떨어진 곳의 상대는 지금 체력의 70%를 잃고 2초 동안 15% 느려짐 · 2초 뒤 (잃은 체력 - 450)만큼 다시 회복', [0, 6 * T], f => {
       const p = aimPt(f, 6 * T), d = Math.hypot(p.x - f.x, p.y - f.y), a = Math.atan2(p.y - f.y, p.x - f.x);
       if (f.awT > 0) for (const s of [-.3, 0, .3]) chefServe(f, a + s, d); else chefServe(f, a, d);
     }],
@@ -118,7 +118,7 @@ hero('chef', { p: ['맛보기 감각', '앞쪽 가까이(2.5칸 안)에 상대�
     }]
   ] });
 HEROES.chef.name = '셰프';
-HEROES.chef.hp = 660 * STAT_X;      // TEMP: a little more than the usual 600
+HEROES.chef.hp = 825 * STAT_X;      // 2026-12-11 health up ~25% (was 660)      // TEMP: a little more than the usual 600
 HEROES.chef.range = 8 * T;      // user 2026-11-28: thrown ladle reaches further (was about 6.7 tiles, 430); TEMP
 if (!ACTIVE_HEROES.includes('chef')) ACTIVE_HEROES.push('chef');
 if (!ROSTER.includes('chef')) ROSTER.push('chef');
