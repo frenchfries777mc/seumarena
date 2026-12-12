@@ -350,7 +350,7 @@ const withSrc = (s, fn) => { const o = SRC; SRC = s; try { return fn(); } finall
 const skName = (d, f) => typeof d.name === 'function' ? d.name(f) : d.name;
 function heal(f, n) { if (f.dead || n <= 0) return; n *= STAT_X; if (f.h.healMul) n *= f.h.healMul(f); const b = f.hp; f.hp = Math.min(f.mhp, f.hp + n); f.healed = (f.healed || 0) + (f.hp - b); if (f.hp - b >= 3 * STAT_X) fx('heal', f.x, f.y - 40, { v: Math.round(f.hp - b) }); }
 function say(f, txt, col) { addText({ x: f.x, y: f.y - 96, txt, life: 1, color: col || '#ffd34d', small: 1 }); }
-function later(t, fn, f) { timers.push({ t, fn, f, src: SRC, auto: f && f.acast ? 1 : 0 }); }      // auto: the skill was aimed by the phone's auto aim, so every later shot of it is aimed again (user 2026-11-23: only the first card of 카드 일렬 발사 went at the target)
+function later(t, fn, f) { timers.push({ t, fn, f, src: SRC, a: f ? f.aim : 0, tx: f ? f.tx : 0, ty: f ? f.ty : 0 }); }      // 2026-12-12 (again, it had been lost): every later shot of a skill flies along the aim it was cast with (user: aimed skills went out with the auto aim)      // auto: the skill was aimed by the phone's auto aim, so every later shot of it is aimed again (user 2026-11-23: only the first card of 카드 일렬 발사 went at the target)
 function seq(f, n, gap, fn) { for (let i = 0; i < n; i++) later(i * gap, () => fn(i), f); }
 
 /* ---------- world helpers ---------- */
@@ -739,7 +739,14 @@ function tryDash(f, dx, dy) {
   return true;
 }
 let KSEQ = 0;
+function dropPresses(f) {       // forget every skill / ult / dash / shot press of this fighter (death and respawn)
+  if (!f || f.minion) return;
+  f.ibuf = null; f.tapT = 0;
+  if (f.netIn) { f.netIn.pf = null; f.netIn.ult = false; f.netIn.dash = false; f.netIn.sk = [false, false]; f.netIn.manual = false; }
+  if (f === player || (typeof driven === 'function' && f === driven())) { pendingFire = null; wantUlt = false; wantDash = false; wantSk = [false, false]; mouseRel = false; if (typeof pvClear === 'function') pvClear(); }
+}
 function kill(e, by) {
+  dropPresses(e);
   e.kSeq = ++KSEQ; e.kHit = !!(by && by !== e && by.h && by.team !== e.team);      // 듀얼 동시 사망: who fell first, and was it an enemy's hit (not fog)
   // 2026-11-12 (user): a death with no enemy killer (safe zone, lava, vents, self) goes to the last enemy who hit them within 5 s
   if ((!by || by === e || !by.h) && e.lastAtk && time - e.lastAtk.t <= 5 && fighters.includes(e.lastAtk.f)) by = e.lastAtk.f;
@@ -775,6 +782,7 @@ function kill(e, by) {
   }
 }
 function respawn(f) {
+  dropPresses(f);      // 2026-12-12 (user): a skill / ult pressed while dead no longer goes off the moment you come back
   const mt = curMode === 'duo' && state === 'play' ? fighters.find(o => o !== f && o.team === f.team && !o.dead && !o.minion) : null;      // 투 레프트: come back beside the partner
   const p = mt ? freeNear(mt.x + Math.cos(mt.aim || 0) * -.9 * T, mt.y + Math.sin(mt.aim || 0) * -.9 * T) : spawnPos(f.team, f.slot);
   if (f.awLt != null && f.awDt != null) f.awLt += time - f.awDt;      // (awaken.js) user 2026-11-25: the awakening gauge survives death; a hit chain's gap clock is paused while dead
@@ -1147,7 +1155,7 @@ function fxStep(dt) {
 function step(dt) {
   time += dt;
   awCur = null; tkCur = null;
-  for (let i = timers.length - 1; i >= 0; i--) { const t = timers[i]; t.t -= dt; if (t.t <= 0) { timers.splice(i, 1); if (!t.f || !t.f.dead) { if (t.auto && t.f.h && !t.f.manAim) t.f.aim = autoAim(t.f); awOwn(t.f, () => withSrc(t.src, t.fn)); } } }
+  for (let i = timers.length - 1; i >= 0; i--) { const t = timers[i]; t.t -= dt; if (t.t <= 0) { timers.splice(i, 1); if (!t.f || !t.f.dead) { const g = t.f; if (g && g.h && t.a != null) { const a0 = g.aim, x0 = g.tx, y0 = g.ty; g.aim = t.a; g.tx = t.tx; g.ty = t.ty; awOwn(g, () => withSrc(t.src, t.fn)); if (g.aim === t.a) { g.aim = a0; g.tx = x0; g.ty = y0; } } else awOwn(t.f, () => withSrc(t.src, t.fn)); } } }
   awStep(dt);      // (awaken.js)
   for (const f of fighters) updateFighter(f, dt);
   updateBullets(dt);

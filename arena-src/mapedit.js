@@ -172,7 +172,7 @@ function meUp(e) {
   if (!ME.ptrs.size) ME.stroke = null;
 }
 /* ---------- save / try / sheet ---------- */
-function meToast(t) { if (typeof leaveNote === 'function') leaveNote(t, 2200); }
+function meToast(t) { if (typeof leaveNote !== 'function') return; leaveNote(t, 2200); const ns = document.querySelectorAll('.leaveNote'), e = ns[ns.length - 1]; if (e) e.style.zIndex = 95; }      // 2026-12-12: the note (z 60) was hidden under the editor (#meCv z 80), so 저장 / 해 보기 / check errors looked like nothing happened (user)
 function meSave() {
   meClean(ME.map); const err = meCheck(ME.map); if (err) { meToast(err); return false; }
   const all = meLoadAll(), i = all.findIndex(m => m.id === ME.map.id);
