@@ -1,5 +1,5 @@
 /* made by site/tools/gen-aw.js from docs/seumarena-guide.md: do not edit by hand */
-const AW_RULE = "캐릭터마다 정해진 조건을 채우면 10초 동안 각성해요. 각성 중에는 스킬과 궁극기가 2배 빨리 차요. 죽으면 각성은 끝나지만 모아 둔 게이지는 남아요.";
+const AW_RULE = "캐릭터마다 정해진 조건을 채우면 12.5초 동안 각성해요. 각성 중에는 스킬과 궁극기가 2배 빨리 차요. 죽으면 각성은 끝나지만 모아 둔 게이지는 남아요.";
 const AW_DATA = {
  "sword": {
   "cond": "천검으로 적 1명 맞히기",
