@@ -605,7 +605,7 @@ const dqOpen = () => { const st = dqState(); return dqList(st.d).some((q, i) => 
 function questUi() {
   const n = document.getElementById('questN'), dot = document.getElementById('questDot'); if (!n) return;
   const st = dqState(), L = dqList(st.d);
-  n.textContent = L.filter((q, i) => st.p[i] >= q.n).length + '/3'; dot.hidden = !(L.some((q, i) => st.p[i] >= q.n && !st.c[i]) || achOpen() || wqOpen() || attOpen());
+  n.textContent = L.filter((q, i) => st.p[i] >= q.n).length + '/3'; dot.hidden = !(L.some((q, i) => st.p[i] >= q.n && !st.c[i]) || achOpen() || wqOpen());      // (the 7-day attendance is hidden since the full-screen quest window, 2026-12-10: it must not light the dot, user 2026-12-13)
   const ad = document.getElementById('achDot'); if (ad) ad.hidden = !achOpen();
   const wd = document.getElementById('wqDot'); if (wd) wd.hidden = !wqOpen();
 }
