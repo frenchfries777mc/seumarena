@@ -457,6 +457,17 @@ function spawnFx0(e){
       burst(x,y,26,{a0:0,a1:6.28,s0:40,s1:260,l0:.4,l1:.9,z0:4,z1:9,colors:['#d8b36a','#c9a05a','#f0d9a0'],grav:-30,drag:2.2,shape:'smoke',add:false}); addP({x:x,y:y,life:.5,color:'#d8b36a',shape:'ring',r0:8,r1:90,lw:5}); break; }
     case 'arrowwarn': {
       for(let i=0;i<3;i++) addP({x:x,y:y,life:.5+i*.15,color:'#7dffb0',shape:'ring',r0:130,r1:30,lw:3}); break; }
+    case 'minepop': {      // 군인 지뢰 (2026-12-13, user: the old trap puff was far too small): red hazard flash, shock rings, metal shards, dirt clods, dust and a dark burnt patch; sized near the stun hit (one stepper)
+      playSfx('explosion', x, y);
+      addP({x:x,y:y,life:.18,color:'#ffffff',shape:'flash',size:90}); addP({x:x,y:y,life:.32,color:'#ff3b3b',shape:'flash',size:130});
+      addP({x:x,y:y,life:.4,color:'#ff5d5d',shape:'ring',r0:8,r1:110,lw:9}); addP({x:x,y:y,life:.6,color:'#ffd0c8',shape:'ring',r0:4,r1:150,lw:3});
+      for(let i=0;i<6;i++){ const a=i*1.047+.3; addP({x:x,y:y,vx:Math.cos(a)*520,vy:Math.sin(a)*520,drag:4,life:.28,size:5,color:'#ff8a7a',shape:'streak'}); }
+      burst(x,y,16,{a0:0,a1:6.28,s0:180,s1:520,l0:.45,l1:.9,z0:2.5,z1:4.5,colors:['#c8ced8','#8a93a3','#e9edf2'],grav:700,drag:.6,shape:'square',add:false});
+      burst(x,y-4,14,{a0:-2.9,a1:-.25,s0:120,s1:380,l0:.6,l1:1.0,z0:3,z1:6,colors:['#6e4b22','#8a6234','#4a3218'],grav:900,drag:.4,shape:'square',add:false});
+      burst(x,y-6,12,{a0:0,a1:6.28,s0:30,s1:140,l0:.9,l1:1.5,z0:10,z1:20,colors:['#8a7f78','#6b625c','#a89c92'],grav:-30,drag:1.6,shape:'smoke',add:false});
+      for(let i=0;i<3;i++) addP({x:x+(Math.random()-.5)*18,y:y+(Math.random()-.5)*10,life:1.8,size:14+Math.random()*6,color:'#3a2c22',shape:'smoke',add:false});
+      shakeFrom(x,y,9,420);
+      break; }
     case 'snare': {
       burst(x,y-4,e.hit?22:10,{a0:-3.0,a1:-0.1,s0:60,s1:e.hit?340:160,l0:.3,l1:.7,z0:2,z1:4,colors:['#a8793c','#d9b27a','#6e4b22'],grav:600,drag:1,shape:'streak'}); addP({x:x,y:y-4,life:.4,color:'#d9b27a',shape:'ring',r0:6,r1:e.hit?70:44,lw:4}); break; }
     case 'firepillar': {

@@ -91,7 +91,7 @@ function netReset() {
   const shut = () => { for (const c of cs) try { c.close(); } catch (e) { quietErr(e); } if (pr) try { pr.destroy(); } catch (e) { quietErr(e); } };
   if (linger) setTimeout(shut, 600); else shut();      // give the last message time to leave before the connections go
   if (NET.hostConn) try { NET.hostConn.close(); } catch (e) { quietErr(e); }
-  Object.assign(NET, { pvMy: '', role: null, peer: null, hostConn: null, members: [], phase: 'idle', rec: false, evs: [], room: -1, me: -1, waitEnd: 0, onRoomGone: null, heard: 0, ps: null, rtt: 0, tOff: null, jit: .02, delay: .1, tok: null, rc: null, gone: [], res: null, draft: null, rkDrop: null, ptRes: {}, pvCode: '', pvN: 0 }); netBadge(false);
+  Object.assign(NET, { pvMy: '', pvMap: -1, role: null, peer: null, hostConn: null, members: [], phase: 'idle', rec: false, evs: [], room: -1, me: -1, waitEnd: 0, onRoomGone: null, heard: 0, ps: null, rtt: 0, tOff: null, jit: .02, delay: .1, tok: null, rc: null, gone: [], res: null, draft: null, rkDrop: null, ptRes: {}, pvCode: '', pvN: 0 }); netBadge(false);
   netOut = null; netSq = 0; inHist = [];
 }
 const newPeer = id => new Peer(id, Object.assign({ debug: 0 }, PEER_SERVER, PEERJS_ICE_CONFIG));
@@ -292,7 +292,7 @@ function hostAccept(c, tok) {
       if (netRanked() && !mem.tok) { try { c.send({ t: 'busy' }); } catch (e) { quietErr(e); } setTimeout(() => { try { c.close(); } catch (e) { quietErr(e); } }, 500); return; }      // ranked: signed-in players only
       NET.members.push(mem); waitApply();
       { const now = performance.now(), g = Math.min(5, waitSec) * 1000; if (NET.waitEnd - now < g) NET.waitEnd = now + g; }
-      if (typeof m.pv === 'string' && /^[A-Z0-9]{5}$/.test(m.pv) && !NET.pvCode) { NET.pvCode = m.pv; NET.pvN = Math.max(1, Math.min(NET.max, m.pvn | 0)); NET.waitEnd = performance.now() + 40000; NET.pvMy = typeof m.pvm === 'string' && m.pvm.length < 3000 ? m.pvm : ''; }      // 비공개 게임: the room is locked to its code (pvm: the host's own map, mapedit.js)
+      if (typeof m.pv === 'string' && /^[A-Z0-9]{5}$/.test(m.pv) && !NET.pvCode) { NET.pvCode = m.pv; NET.pvN = Math.max(1, Math.min(NET.max, m.pvn | 0)); NET.waitEnd = performance.now() + 40000; NET.pvMy = typeof m.pvm === 'string' && m.pvm.length < 3000 ? m.pvm : ''; NET.pvMap = Number.isInteger(m.pvi) && m.pvi >= 0 ? m.pvi : -1; }      // 비공개 게임: the room is locked to its code (pvm: the host's own map, mapedit.js)
       mem.pvt = NET.pvCode ? (m.pvt === 1 ? 1 : 0) : -1;
       if (pt && pn > 1 && !held) { (NET.ptRes || (NET.ptRes = {}))[pt] = { pn, at: performance.now() }; }      // the leader: keep the party's seats      // someone just arrived: leave time for the next one to find the room too
       mem.rtok = Math.random().toString(36).slice(2, 12); c.send({ t: 'welcome', room: NET.room, tok: mem.rtok });
@@ -351,9 +351,10 @@ function hostStart() {
   NET.phase = 'play';
   const humans = (DED ? [] : [{ hero: chosen, lo: loadoutOf(chosen), local: true, cos: myCos(chosen), name: PROF.name, line: myDuelLine(), uid: MYFR.uid, fr: MYFR.fr }]).concat(NET.members.map(m => ({ hero: m.hero, lo: m.lo, remote: m, cos: m.cos, name: m.name, line: m.line, uid: m.uid, fr: m.fr, pt: m.pt })));
   try { const md = modeEntry(NET.mode), tm = md && friendTeams(humans, md.teams | 0, md.per | 0); if (tm) humans.forEach((h, i) => { h.tm = tm[i]; }); } catch (e) { quietErr(e); }
-  if (NET.pvCode && (modeEntry(NET.mode) || {}).teams === 2) humans.forEach(h => { if (h.remote && h.remote.pvt >= 0) h.tm = h.remote.pvt; });      // 비공개 게임: the teams picked in the room
+  if (NET.pvCode && (modeEntry(NET.mode) || {}).teams === 2) { const per = modeEntry(NET.mode).per | 0, k = [0, 0]; humans.forEach(h => { if (h.remote && h.remote.pvt >= 0) { h.tm = h.remote.pvt; if (k[h.tm] >= per && k[1 - h.tm] < per) h.tm = 1 - h.tm; k[h.tm]++; } }); }      // 비공개 게임: the teams picked in the room
   const myI = NET.pvCode && NET.pvMy && typeof meUseCode === 'function' ? meUseCode(NET.pvMy, NET.mode) : -1;      // 비공개 게임 with the host's own map
   if (myI >= 0) { const md = modeOf(NET.mode), had = md.maps.includes(myI), keep = mapChoice; if (!had) md.maps.push(myI); mapChoice = myI; try { startMatchIn(NET.mode, humans); } finally { mapChoice = keep; if (!had) md.maps.splice(md.maps.indexOf(myI), 1); } }
+  else if (NET.pvCode && NET.pvMap >= 0 && MAPS[NET.pvMap] && !MAPS[NET.pvMap].my && modeOf(NET.mode).maps.includes(NET.pvMap)) { const keep = mapChoice; mapChoice = NET.pvMap; try { startMatchIn(NET.mode, humans); } finally { mapChoice = keep; } }      // 비공개 게임 (user 2026-12-13): the map of the game the host picked (pvi)
   else startMatchIn(NET.mode, humans);
   if (!NET.members.length) { const p = NET.peer; NET.peer = null; NET.role = null; NET.phase = 'idle'; try { p.destroy(); } catch (e) { quietErr(e); } return; }      // nobody came: the room closes, the match is offline
   NET.rec = true; NET.evs = []; snapAcc = 0;

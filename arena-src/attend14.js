@@ -1,14 +1,16 @@
-/* ===== 화성의 크리스마스 출석: 14 days in a row (user 2026-12-12, approved mockup https://claude.ai/artifact/Ji77WWwVHsDckyvYi5pSsu).
-   One reward a day; a missed day starts again from day 1 ("연속"); day 14 = 블롭 (its way to get it). Rewards TEMP. State COS.a14 = { n, last }. ===== */
-const A14 = [['g', 300], ['cr', 20], ['box', 0], ['g', 500], ['px', 100], ['cr', 40], ['ebox', 0], ['g', 800], ['box', 0], ['cr', 60], ['g', 1000], ['px', 200], ['ebox', 0], ['hero', 'blob']];      // TEMP amounts
+/* ===== 화성의 크리스마스 출석: 7 days in a row (14 until 2026-12-14) (user 2026-12-12, approved mockup https://claude.ai/artifact/Ji77WWwVHsDckyvYi5pSsu).
+   One reward a day; a missed day keeps the count (user 2026-12-14); day 7 = 블롭 (its way to get it). Rewards TEMP. State COS.a14 = { n, last }. ===== */
+const A14 = [['g', 300], ['cr', 20], ['box', 0], ['g', 500], ['cr', 40], ['ebox', 0], ['hero', 'blob']];      // 2026-12-14 (user): 7 days, day 7 = 블롭 (was 14)      // TEMP amounts
 const a14Day = (d = new Date()) => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
 function a14St() {
   if (!COS.a14 || typeof COS.a14 !== 'object') COS.a14 = { n: 0, last: '' };
   const s = COS.a14, y = new Date(); y.setDate(y.getDate() - 1);
-  if (s.n > 0 && s.n < 14 && s.last !== a14Day() && s.last !== a14Day(y)) { s.n = 0; s.last = ''; }      // a day was missed: back to day 1
+  if (s.n >= A14.length && !(typeof heroHas === 'function' && heroHas('blob')) && typeof heroGive === 'function') { heroGive('blob'); s.n = A14.length; saveCos(); }      // already past day 7 in the old 14-day run: 블롭 now, finished
+  if (s.n > A14.length) s.n = A14.length;
+  // a missed day keeps the count: the next visit gives the next day's reward (user 2026-12-14 "유지되게 해줘"; it used to start again from day 1)
   return s;
 }
-const a14Open = () => { const s = a14St(); return s.n < 14 && s.last !== a14Day(); };
+const a14Open = () => { const s = a14St(); return s.n < A14.length && s.last !== a14Day(); };
 function a14Take() {
   if (!a14Open()) return null; const s = a14St(), r = A14[s.n]; let got;
   if (r[0] === 'hero') { if (typeof heroGive === 'function') heroGive(r[1]); got = { kind: 'hero', hero: r[1] }; }
@@ -25,16 +27,16 @@ function a14Draw() {
     w.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') w.hidden = true; }, true);
   }
   const s = a14St(), open = a14Open(), G = w.querySelector('.a14G'); G.textContent = '';
-  w.querySelector('.a14P').textContent = s.n + ' / 14';
+  w.querySelector('.a14P').textContent = s.n + ' / ' + A14.length;
   A14.forEach((r, i) => {
-    const d = document.createElement('div'), st = i < s.n ? 'got' : open && i === s.n ? 'now' : 'lock'; d.className = 'a14D ' + st + (i === 13 ? ' big' : '');
+    const d = document.createElement('div'), st = i < s.n ? 'got' : open && i === s.n ? 'now' : 'lock'; d.className = 'a14D ' + st + (i === A14.length - 1 ? ' big' : '');
     const em = document.createElement('em'); em.textContent = (i + 1) + '일'; d.append(em);
     if (r[0] === 'hero') { const c = document.createElement('canvas'); c.width = c.height = 240; c.className = 'a14H'; try { const g = c.getContext('2d'), o = ctx; ctx = g; g.translate(120, 168); g.scale(2.1, 2.1); try { drawStick(g, r[1], TEAM[0], 0, 0, 0, 0, null); } finally { ctx = o; } } catch (e) { quietErr(e); } d.append(c); }
     else { const ic = rewardIcon(r[0]); ic.classList.add('a14I'); d.append(ic); if (r[1]) { const b = document.createElement('b'); b.textContent = r[1].toLocaleString('en-US'); d.append(b); } }
     if (st === 'got') { const k = document.createElement('s'); k.textContent = '✓'; d.append(k); }
     G.append(d);
   });
-  const go = w.querySelector('.a14Go'); go.disabled = !open; go.textContent = open ? '받기' : s.n >= 14 ? '완료' : '내일 다시'; go.classList.toggle('dim', !open);
+  const go = w.querySelector('.a14Go'); go.disabled = !open; go.textContent = open ? '보상 받기' : s.n >= A14.length ? '완료' : '내일 다시'; go.classList.toggle('dim', !open);
   return w;
 }
 window.a14Open = () => { const w = a14Draw(); w.hidden = false; };
@@ -43,7 +45,7 @@ window.a14Dot = () => { try { return a14Open(); } catch (e) { return false; } };
 { const cl = chefLockUi; chefLockUi = function (id) {
     if (id !== 'blob') return cl.apply(this, arguments);
     const btn = document.getElementById('weaponLockBtn'), d = document.getElementById('weaponDetail'); if (!btn || !d) return;
-    btn.disabled = true; btn.textContent = '🔒 잠김'; const box = document.createElement('div'); box.className = 'hLockBox'; box.textContent = '화성의 크리스마스 출석을 14일 연속으로 하면 얻을 수 있어요.'; d.prepend(box);
+    btn.disabled = true; btn.textContent = '🔒 잠김'; const box = document.createElement('div'); box.className = 'hLockBox'; box.textContent = '화성의 크리스마스 출석을 7일 하면 얻을 수 있어요.'; d.prepend(box);
   }; }
 { const st = document.createElement('style'); st.textContent = `
 #a14Win{position:fixed;inset:0;z-index:60;background:#000c;display:grid;place-items:center;padding:12px}
@@ -54,7 +56,7 @@ window.a14Dot = () => { try { return a14Open(); } catch (e) { return false; } };
 .a14S header{position:relative;display:flex;align-items:center;gap:14px}.a14S h1{font-size:clamp(16px,3vw,36px);font-weight:900;margin:0}
 .a14X{background:#0006;border:0;color:#fff;border-radius:10px;width:40px;height:40px;font-size:18px;cursor:pointer}
 .a14P{background:#00000055;border-radius:99px;padding:5px 14px;font-weight:800}
-.a14G{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:1fr 1fr;gap:1.2%;margin:1.6% 0}
+.a14G{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:1fr;gap:1.2%;margin:1.6% 0}
 .a14D{position:relative;border-radius:12px;background:#1d2130;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4%;padding:4%;min-height:0}
 .a14D em{position:absolute;top:6%;left:8%;font-style:normal;font-weight:800;font-size:clamp(10px,1.3vw,16px);color:#aab}
 .a14D .a14I{font-size:clamp(22px,4.2vw,52px)}.a14D b{font-size:clamp(11px,1.6vw,21px)}

@@ -157,14 +157,20 @@ MAP_ART.bush = MS_BUSH.fluffy;
 
 /* ---------- painting once, copying every frame ---------- */
 const MA = { main: [], temp: null };      // main: the painting(s) of the map in play (PC: lobby zoom + match zoom; phone: one); temp: the last small map picture
-function maPaint(k, map, th) {
+/* (2026-12-14) The floor of the map in play covers everything, so its pictures (the painting and the kept camera picture) are opaque canvases that start as the
+   colour render() clears the screen with: the same pixels on the screen, but copying an opaque picture is a plain copy, not a blend of every pixel
+   (measured on a slowed phone-size screen: 17 of about 60 ms a frame). Small pictures (lean: lobby, map picker) stay as they were. */
+const MA_BG = '#0c0e13';
+function maPaint(k, map, th, lean) {
   const rows = map.length, cols = map[0].length, P = cols <= 17 ? 320 : 64, w = cols * T + 2 * P, h = rows * T + 2 * P;      // small maps are narrower than a wide screen: paint the scenery around them (map look 2)
-  const kk = Math.min(k, Math.sqrt((mobileMode() ? 5e6 : 12e6) / (w * h)), 4096 / w, 4096 / h);      // big maps: fewer pixels (a little softer), and never wider than graphics chips can hold
+  const kk = Math.min(k, Math.sqrt(12e6 / (w * h)), 4096 / w, 4096 / h);      // big maps: fewer pixels (a little softer), and never wider than graphics chips can hold
   const at = (cc, r) => (cc < 0 || r < 0 || cc >= cols || r >= rows) ? '#' : map[r][cc];
   const I = { th, cols, rows, P, k: kk, at, isW: (cc, r) => at(cc, r) === '#', hasWater: map.some(r => r.includes('w')) };
-  const mk = () => { const cv = document.createElement('canvas'); cv.width = Math.ceil(w * kk); cv.height = Math.ceil(h * kk); const g = cv.getContext('2d'); g.setTransform(kk, 0, 0, kk, P * kk, P * kk); return [cv, g]; };
-  const [fc, fg] = mk(), [wc, wg] = mk(), [bc, bg] = mk();
-  MAP_ART.floor(fg, I); MAP_ART.walls(wg, I); MAP_ART.bush(bg, I);
+  const mk = solid => { const cv = document.createElement('canvas'); cv.width = Math.ceil(w * kk); cv.height = Math.ceil(h * kk); const g = cv.getContext('2d', solid ? { alpha: false } : undefined); if (solid) { g.fillStyle = MA_BG; g.fillRect(0, 0, cv.width, cv.height); } g.setTransform(kk, 0, 0, kk, P * kk, P * kk); return [cv, g]; };
+  let [fc, fg] = mk(); MAP_ART.floor(fg, I);
+  if (!lean) { const [sc, sg] = mk(true); sg.setTransform(1, 0, 0, 1, 0, 0); sg.drawImage(fc, 0, 0); msFree(fc); fc = sc; }      // painted as always, then laid on the background colour once (before the other two layers exist: no more memory at any moment than the three pictures)
+  const [wc, wg] = mk(), [bc, bg] = mk();
+  MAP_ART.walls(wg, I); MAP_ART.bush(bg, I);
   /* per row, the stretches that have walls / bushes in that row or the rows next to it */
   const spans = ch => { const out = []; for (let r = -1; r <= rows; r++) { const xs = []; for (let cc = -1; cc <= cols; cc++) { let on = false; for (let d = -1; d <= 1; d++) if (at(cc, r + d) === ch && (ch === '#' || (r + d >= 0 && r + d < rows && cc >= 0 && cc < cols))) on = true; if (on) { const x0 = cc * T - 44, x1 = cc * T + T + 44; if (xs.length && xs[xs.length - 1][1] >= x0) xs[xs.length - 1][1] = x1; else xs.push([x0, x1]); } } out[r + 1] = xs; } return out; };
   return { map, th, kq: k, k: kk, P, f: fc, w: wc, b: bc, ws: spans('#'), bs: spans('g'), snap: map.map(r => typeof r === 'string' ? r : r.join('')), ver: NET.mapVer, rows };
@@ -200,6 +206,30 @@ function maRubble(e, cc, r) {
   }
   g.restore();
 }
+/* one rectangle (world px) of a layer painted again after tiles in it changed: the same painter, looking only at the tiles around the rectangle (a tile's look depends on
+   the tiles next to it, so two more tiles on every side are given to it), drawn through a pixel-exact clip. The pixels are the ones a full painting of the new map gives. */
+function maRepaint(e, cv, paint, x0, y0, x1, y1) {
+  const k = e.k, P = e.P, rows = MAP.length, cols = MAP[0].length, c0 = Math.floor(x0 / T) - 2, c1 = Math.floor(x1 / T) + 2, r0 = Math.floor(y0 / T) - 2, r1 = Math.floor(y1 / T) + 2;
+  const at = (cc, r) => (cc < 0 || r < 0 || cc >= cols || r >= rows) ? '#' : (cc < c0 || cc > c1 || r < r0 || r > r1) ? '.' : MAP[r][cc];
+  const px0 = Math.max(0, Math.floor((x0 + P) * k)), py0 = Math.max(0, Math.floor((y0 + P) * k)), px1 = Math.min(cv.width, Math.ceil((x1 + P) * k)), py1 = Math.min(cv.height, Math.ceil((y1 + P) * k));
+  if (px1 <= px0 || py1 <= py0) return;
+  const g = cv.getContext('2d'); g.save();
+  try {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(px0, py0, px1 - px0, py1 - py0); g.clip(); g.clearRect(px0, py0, px1 - px0, py1 - py0);
+    g.setTransform(k, 0, 0, k, P * k, P * k);
+    paint.call(MAP_ART, g, { th: e.th, cols, rows, P, k, at, isW: (cc, r) => at(cc, r) === '#', hasWater: MAP.some(r => r.includes('w')) });
+  } finally { g.restore(); }
+}
+/* the kept camera picture of that layer (mvBlit, big maps) gets the same rectangle again, instead of being stretched whole */
+function mvPatch(e, cv, x0, y0, x1, y1) {
+  const V = MV.L.get(cv === e.f ? 'f' : cv === e.w ? 'w' : 'b'); if (!V || V.e !== e || V.rev !== (e.rev | 0)) return;
+  const a = V.a, q0 = Math.max(0, Math.floor(x0 * a - V.ox)), w0 = Math.max(0, Math.floor(y0 * a - V.oy)), q1 = Math.min(V.cv.width, Math.ceil(x1 * a - V.ox)), w1 = Math.min(V.cv.height, Math.ceil(y1 * a - V.oy));
+  if (q1 <= q0 || w1 <= w0) return;
+  const k = e.k, P = e.P, sx = Math.max(0, Math.floor((x0 + P) * k) - 2), sy = Math.max(0, Math.floor((y0 + P) * k) - 2), ex = Math.min(cv.width, Math.ceil((x1 + P) * k) + 2), ey = Math.min(cv.height, Math.ceil((y1 + P) * k) + 2);
+  if (ex <= sx || ey <= sy) return;
+  const g = V.cv.getContext('2d'); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(q0, w0, q1 - q0, w1 - w0); g.clip(); if (cv === e.f) { g.fillStyle = MA_BG; g.fillRect(q0, w0, q1 - q0, w1 - w0); } else g.clearRect(q0, w0, q1 - q0, w1 - w0);
+  g.setTransform(a, 0, 0, a, -V.ox, -V.oy); g.drawImage(cv, sx, sy, ex - sx, ey - sy, sx / k - P, sy / k - P, (ex - sx) / k, (ey - sy) / k); g.restore();
+}
 function maCopy(c, e, cv, x0, y0, x1, y1, m, exact) {
   const k = e.k, P = e.P;
   const sx = Math.max(0, Math.floor((x0 + P) * k)), sy = Math.max(0, Math.floor((y0 + P) * k)), ex = Math.min(cv.width, Math.ceil((x1 + P) * k)), ey = Math.min(cv.height, Math.ceil((y1 + P) * k));
@@ -218,14 +248,16 @@ function mvBlit(c, e, cv, c0, c1, r0, r1, spans, m) {
   const a = m.a, key = cv === e.f ? 'f' : cv === e.w ? 'w' : 'b', CW = c.canvas.width, CH = c.canvas.height;
   if (key === 'f') { MV.ok = Math.abs(a - MV.a) < 1e-4; MV.a = a; MV.fr++; }      // a zoom that is still moving (the last knock-out): stretched straight, as before
   if (!MV.ok) return false;
-  const B = Math.ceil(2.5 * T * a), cw = CW + 2 * B, ch = CH + 2 * B; if (cw * ch > 7e6) return false;
+  let B = Math.ceil(2.5 * T * a); { const s = CW + CH, d = s * s - 4 * (CW * CH - 7e6); B = Math.min(B, d > 0 ? Math.floor((Math.sqrt(d) - s) / 4) : 0); }      // (2026-12-14) a big phone or tablet screen: a narrower border, so the kept picture still fits the same memory. It used to be given up there, and all three layers were stretched again every frame
+  if (B < .75 * T * a) return false;
+  const cw = CW + 2 * B, ch = CH + 2 * B;
   const L = -m.e, U = -m.f, S = 12; let V = MV.L.get(key);
   let build = !(V && V.e === e && V.rev === (e.rev | 0) && V.a === a && V.cv.width === cw && V.cv.height === ch && L - S >= V.ox && U - S >= V.oy && L + CW + S <= V.ox + cw && U + CH + S <= V.oy + ch);
   if (!build && MV.pro !== MV.fr && Math.min(L - V.ox, U - V.oy, V.ox + cw - L - CW, V.oy + ch - U - CH) < B / 3) { build = true; MV.pro = MV.fr; }      // close to the border: one layer a frame, ahead of need
   if (build) {
     if (!V) { V = { cv: document.createElement('canvas') }; MV.L.set(key, V); }
     if (V.cv.width !== cw || V.cv.height !== ch) { V.cv.width = cw; V.cv.height = ch; }
-    const g = V.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cw, ch);
+    const g = V.cv.getContext('2d', key === 'f' ? { alpha: false } : undefined); g.setTransform(1, 0, 0, 1, 0, 0); if (key === 'f') { g.fillStyle = MA_BG; g.fillRect(0, 0, cw, ch); } else g.clearRect(0, 0, cw, ch);
     V.ox = Math.round(L) - B; V.oy = Math.round(U) - B; V.e = e; V.rev = e.rev | 0; V.a = a;
     g.setTransform(a, 0, 0, a, -V.ox, -V.oy);
     const cols = e.snap[0].length;
@@ -259,22 +291,25 @@ function maFind(c) {
   const m = c.getTransform(), k = Math.round(Math.hypot(m.a, m.b) * 1000) / 1000;
   if (c !== ctx) {      // a small map picture (lobby, map picker): painted, used for its three passes, then let go
     if (MA.temp && MA.temp.map === MAP && MA.temp.th === TH && MA.temp.kq === k) return MA.temp;
-    maFree(MA.temp); return MA.temp = maPaint(k, MAP, TH);
+    maFree(MA.temp); return MA.temp = maPaint(k, MAP, TH, true);
   }
   MA.main = MA.main.filter(e => (e.th === TH && e.rows === MAP.length) || (e !== MA.temp && maFree(e)));      // same map (a guest gets a new MAP array whenever walls change, so match by the map's colours)
   let e = MA.main.find(e => Math.abs(e.kq - k) < .002) || MA.main.find(e => e.kq / k > .97 && e.kq / k < 1.03);      // (kq: the size asked for; k: the size painted, smaller on very big maps)      // a tiny zoom change reuses the painting; otherwise it is painted again at the new size (a stretched copy costs more every frame)
   if (e && (e.map !== MAP || e.ver !== NET.mapVer)) {      // the map changed under the painting
     let back = false; for (let r = 0; r < e.rows && !back; r++) for (let cc = 0; cc < e.snap[r].length; cc++) if (MAP[r][cc] === '#' && e.snap[r][cc] !== '#') { back = true; break; }
     if (back) { MA.main.splice(MA.main.indexOf(e), 1); maFree(e); e = null; }      // a new match on the same map: walls are back, paint again
-    else {      // walls knocked down: rubble, no repaint
-      for (let r = 0; r < e.rows; r++) for (let cc = 0; cc < e.snap[r].length; cc++) if (e.snap[r][cc] === '#' && MAP[r][cc] !== '#') maRubble(e, cc, r);
-      let cut = false; for (let r = 0; r < e.rows && !cut; r++) for (let cc = 0; cc < e.snap[r].length; cc++) if (e.snap[r][cc] === 'g' && MAP[r][cc] !== 'g' && MAP[r][cc] !== 'G') { cut = true; break; }
-      if (cut) try {      // bushes blown away: paint only the bush layer again (before, they stayed in the picture)
-        const rows = MAP.length, cols = MAP[0].length, at = (cc, r) => (cc < 0 || r < 0 || cc >= cols || r >= rows) ? '#' : MAP[r][cc];
-        const bg = e.b.getContext('2d'); bg.save(); bg.setTransform(1, 0, 0, 1, 0, 0); bg.clearRect(0, 0, e.b.width, e.b.height); bg.restore();
-        bg.setTransform(e.k, 0, 0, e.k, e.P * e.k, e.P * e.k); MAP_ART.bush(bg, { th: e.th, cols, rows, P: e.P, k: e.k, at, isW: (cc, r) => at(cc, r) === '#', hasWater: MAP.some(r => r.includes('w')) });
+    else {      // walls knocked down / bushes blown away: only those tiles change in the pictures (user 2026-12-13); nothing is painted or stretched again for the whole map
+      const H = MAP_ART.H, cut = [];
+      for (let r = 0; r < e.rows; r++) for (let cc = 0; cc < e.snap[r].length; cc++) {
+        const was = e.snap[r][cc], now = MAP[r][cc];
+        if (was === '#' && now !== '#') { maRubble(e, cc, r); const x = cc * T, y = r * T; mvPatch(e, e.w, x - 2, y - H - 3, x + T + 2, y + T + 2); mvPatch(e, e.f, x - 8, y - 8, x + 2 * T + 2, y + 2 * T + 2); }      // rubble: the wall leaves the wall picture, the floor under it is patched
+        else if (was === 'g' && now !== 'g' && now !== 'G') { const q = cut.find(q => cc >= q[0] - 3 && cc <= q[2] + 3 && r >= q[1] - 3 && r <= q[3] + 3); if (q) { q[0] = Math.min(q[0], cc); q[1] = Math.min(q[1], r); q[2] = Math.max(q[2], cc); q[3] = Math.max(q[3], r); } else cut.push([cc, r, cc, r]); }
+      }
+      for (const [c0, r0, c1, r1] of cut) try {      // bushes next to each other (a bomb): one rectangle
+        const x0 = c0 * T - T - 16, y0 = r0 * T - T - 40, x1 = (c1 + 1) * T + T + 16, y1 = (r1 + 1) * T + T + 16;      // the bushes next to a cut one change shape too (their corners): the whole tiles around it
+        maRepaint(e, e.b, MAP_ART.bush, x0, y0, x1, y1); mvPatch(e, e.b, x0, y0, x1, y1);
       } catch (er) { quietErr(er); }
-      e.map = MAP; e.snap = MAP.map(r => typeof r === 'string' ? r : r.join('')); e.ver = NET.mapVer; e.rev = (e.rev | 0) + 1;      // (rev: the kept camera picture, mvBlit, is made again)
+      e.map = MAP; e.snap = MAP.map(r => typeof r === 'string' ? r : r.join('')); e.ver = NET.mapVer;
     }
   }
   if (!e && MA.pre && MA.pre.th === TH && MA.pre.rows === MAP.length && MA.pre.kq / k > .97 && MA.pre.kq / k < 1.03 && MA.pre.snap.every((r, i) => r === (typeof MAP[i] === 'string' ? MAP[i] : MAP[i].join('')))) {      // painted ahead in the lobby: no pause when the match starts
@@ -293,7 +328,7 @@ function maPrepaint() {
     const list = modeOf(modeChoice).maps; if (!list || !list.length) return;
     let id = mapChoice; if (id < 0 || !list.includes(id)) { if (!list.includes(MA_NEXT)) MA_NEXT = pick(list); id = MA_NEXT; }
     const m = MAPS[id]; if (!m) return;
-    const s = Math.min(W, H) / (10.5 * T) * ((H > W * 1.15 && W <= 600) || (W > H && H <= 520 && touchUi()) ? 1.2 : 1), k = Math.round(DPR * s * 1000) / 1000;      // (the same zoom render() uses in a match)
+    const s = camZoom(), k = Math.round(DPR * s * 1000) / 1000;      // (the same zoom render() uses in a match. 2026-12-14: this line had kept the old phone zoom, 1.2, so on phones the picture painted here was never used and the map was painted again when the match started)
     const key = id + '|' + k; if (key === maPreKey && MA.pre) return;
     if (MA.main.some(e => e.th === m.th && e.rows === m.grid.length && e.kq / k > .97 && e.kq / k < 1.03 && e.snap.join() === m.grid.join())) return;      // (already there)
     maFree(MA.pre); MA.pre = maPaint(k, m.grid, m.th); maPreKey = key;
@@ -323,7 +358,7 @@ function MS_draw(c, c0, c1, r0, r1, pass) {
     }
   } else {
     maBlit(c, e, e.b, c0, c1, r0, r1, e.bs);
-    for (let r = r0; r <= r1; r++) for (let cc = c0; cc <= c1; cc++) if (MAP[r][cc] === 'G' && typeof drawPlantTile === 'function') drawPlantTile(c, cc, r, cc * T, r * T);      // (정원사's bushes: gardener.js)
+    { let pm = null; for (let r = r0; r <= r1; r++) for (let cc = c0; cc <= c1; cc++) if (MAP[r][cc] === 'G' && typeof drawPlantTile === 'function') drawPlantTile(c, cc, r, cc * T, r * T, pm || (pm = c.getTransform())); }      // (정원사's bushes: gardener.js)
     if (tempWalls.size) for (let r = r0; r <= r1; r++) for (let cc = c0; cc <= c1; cc++) if ((MAP[r][cc] === 'g' || MAP[r][cc] === 'G') && tile(cc, r) === '#') maTempWall(c, cc, r);      // a raised wall inside a bush: drawn over the bush, or the bush hides it
   }
   return true;

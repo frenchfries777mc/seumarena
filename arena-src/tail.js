@@ -229,10 +229,11 @@ function renderMapPreview(i, canvas) {
   ROWS = MAP.length; COLS = MAP[0].length; WW = COLS * T; WH = ROWS * T;      // maps come in two sizes: draw with this map's own size, then put the loaded one back
   c.setTransform(canvas.width / WW, 0, 0, canvas.height / WH, 0, 0);
   for (let p = 0; p < 3; p++) drawTiles(c, 0, COLS - 1, 0, ROWS - 1, p);
-  if (!MAPS[i].big) for (let t = 0; t < 2; t++) { c.fillStyle = TC(t); c.globalAlpha = .55; c.beginPath(); c.roundRect((t ? COLS - 2 : 1) * T + 6, 6 * T, T - 12, 5 * T, 16); c.fill(); c.globalAlpha = 1; }
+  if (!MAPS[i].big) for (let t = 0; t < 2; t++) { c.fillStyle = TC(t); c.globalAlpha = .55; c.beginPath(); c.roundRect((t ? COLS - 2 : 1) * T + 6, (ROWS / 2 - 2.5) * T, T - 12, 5 * T, 16); c.fill(); c.globalAlpha = 1; }
   } finally { MAP = sm; TH = st; tempWalls.clear(); for (const [k, v] of tw) tempWalls.set(k, v); [COLS, ROWS, WW, WH] = sz; }      // (put back even if drawing failed)
 }
 let specT = null;
+const camZoom = () => Math.min(W, H) / (10.5 * T) * ((H > W * 1.15 && W <= 600) || (W > H && H <= 520 && touchUi()) ? 1.5 : 1);      // the match zoom; phones (upright or sideways): zoom in so the fighters are bigger (1.2 -> 1.5 = x1.25, user 2026-12-12)
 function render() {
   if (!(render.n = (render.n | 0) + 1 & 15)) fitCanvas(); if (ctx.canvas !== cv) ctx = cv.getContext('2d');      // (window size changed without a resize event / a borrowed drawing target left behind)
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -241,7 +242,7 @@ function render() {
   if (menu && !DED && typeof drawLobbyArt === 'function' && drawLobbyArt(ctx)) return;      // (lobbybg.js: the season picture, no map)
   if (menu || !player) { cam.s = Math.max(W / WW, H / WH); cam.x = WW / 2; cam.y = WH / 2; }
   else {
-    cam.s = Math.min(W, H) / (10.5 * T) * ((H > W * 1.15 && W <= 600) || (W > H && H <= 520 && touchUi()) ? 1.5 : 1);   // phones (upright or sideways): zoom in so the fighters are bigger (1.2 -> 1.5 = x1.25, user 2026-12-12)
+    cam.s = camZoom();
     const hw = W / 2 / cam.s, hh = H / 2 / cam.s;
     let ft = me;      // no respawn (solo): once I am out the camera follows somebody who is still alive
     if ((isLeft(curMode) || (curMode === 'ko3' && !(RD.pause > 0))) && player.dead && state === 'play') {      // 라스트 팀: watch a teammate until the round ends
@@ -259,7 +260,7 @@ function render() {
   const r0 = Math.max(0, Math.floor((cam.y - H / 2 / cam.s) / T) - 1), r1 = Math.min(ROWS - 1, Math.ceil((cam.y + H / 2 / cam.s) / T));
   drawTiles(ctx, c0, c1, r0, r1, 0);
   if (typeof drawHotZone === 'function') drawHotZone(ctx);      // (4팀 핫존: the circle and the corner pads)
-  if ((!isLeft(curMode) || menu) && !(typeof HZ === 'object' && HZ.on) && !(typeof NWV !== 'undefined' && NWV)) for (let t = 0; t < 2; t++) { ctx.fillStyle = TC(t); ctx.globalAlpha = .18; ctx.beginPath(); ctx.roundRect((t ? COLS - 2 : 1) * T + 6, 6 * T, T - 12, 5 * T, 16); ctx.fill(); ctx.globalAlpha = 1; }
+  if ((!isLeft(curMode) || menu) && !(typeof HZ === 'object' && HZ.on) && !(typeof NWV !== 'undefined' && NWV)) for (let t = 0; t < 2; t++) { ctx.fillStyle = TC(t); ctx.globalAlpha = .18; ctx.beginPath(); ctx.roundRect((t ? COLS - 2 : 1) * T + 6, (ROWS / 2 - 2.5) * T, T - 12, 5 * T, 16); ctx.fill(); ctx.globalAlpha = 1; }
   for (const z of zones) {
     if (z.hidden && z.team !== VIEW && !menu) continue;
     if (typeof drawZoneArt === 'function' && drawZoneArt(z, menu)) continue;      // (Stickseum's own zone pictures, from fx.js)
@@ -452,10 +453,10 @@ function setDevice(v) {
   try { if (typeof window.netDeviceChanged === 'function') window.netDeviceChanged(); } catch (e) { quietErr(e); }
 }
 for (const b of document.querySelectorAll('#setDev [data-dev]')) b.addEventListener('click', () => setDevice(b.dataset.dev));
-function pcqFill() { const r = $('setPcq'); if (r) r.hidden = mobileMode(); for (const b of document.querySelectorAll('#setPcq [data-pcq]')) { const on = b.dataset.pcq === PCQ; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
+function pcqFill() { const r = $('setPcq'); if (r) r.hidden = false; for (const b of document.querySelectorAll('#setPcq [data-pcq]')) { const on = b.dataset.pcq === PCQ; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
 for (const b of document.querySelectorAll('#setPcq [data-pcq]')) b.addEventListener('click', () => {
   PCQ = b.dataset.pcq; try { localStorage.setItem('seum_pcq', PCQ); localStorage.removeItem('seum_pcauto'); } catch (e) { quietErr(e); }      // (picking 자동 again starts the measuring over)
-  pcInit(); resize(); pcqFill();
+  pcInit(); if (mobileMode() && !SET.bat) RSCALE = rsStart(); resize(); pcqFill();
 });
 pcqFill();
 devFill();
@@ -491,7 +492,7 @@ function modeApply() {
   if (typeof modeChoice !== 'undefined') modeChoice = modeSel;
   if (mapChoice >= 0 && !modeMaps().includes(mapChoice)) { const i = mapByMode[mapKey(modeCur())]; mapChoice = Number.isInteger(i) && modeMaps().includes(i) ? i : -1; }      // a choice from another list (an older save): the group's remembered map, or random
 }
-try { const s = JSON.parse(localStorage.getItem('seumArena') || '{}'); if (HEROES[s.c]) chosen = s.c; if (s.m >= -1 && s.m < MAPS.length) mapChoice = s.m | 0; if (s.l && typeof s.l === 'object') loadouts = s.l; if (typeof s.g === 'string') modeSel = s.g; if (s.mm && typeof s.mm === 'object') mapByMode = s.mm; } catch (e) { quietErr(e); }
+try { const s = JSON.parse(localStorage.getItem('seumArena') || '{}'); if (HEROES[s.c]) chosen = s.c; if (s.m >= -1 && s.m < MAPS.length) mapChoice = s.m | 0; if (s.l && typeof s.l === 'object') loadouts = s.l; if (typeof s.g === 'string') modeSel = s.g; if (s.mm && typeof s.mm === 'object') mapByMode = s.mm; { const up = i => { const j = MAPS.findIndex(m => m.was === i); return j >= 0 ? j : i; }; mapChoice = up(mapChoice); for (const k in mapByMode) mapByMode[k] = up(mapByMode[k]); } } catch (e) { quietErr(e); }      // (a choice saved before 2026-12-14 points at a 25 x 17 map: its 31 x 21 version)
 /* 듀얼 배틀 picks: slot 1 is always `chosen`, duelMore = slots 2 and 3 (null = empty, the engine fills an empty slot with a random hero) */
 let duelMore = [null, null], DSLOT = 0;
 try { const s = JSON.parse(localStorage.getItem('seumArena') || '{}'); if (Array.isArray(s.dl)) duelMore = [0, 1].map(i => HEROES[s.dl[i]] ? s.dl[i] : null); } catch (e) { quietErr(e); }
@@ -713,7 +714,9 @@ $('weaponPracBtn').addEventListener('click', () => { const id = viewing; if (!id
 $('weaponBrowseBackBtn').addEventListener('click', () => { closeDetail(); showScreen('menuScreen'); });
 $('goCharBtn').addEventListener('click', () => { DSLOT = 0; showScreen('weaponScreen'); openDetail(chosen); });       // one button: the picked character's skills first, the list one tap away
 
-let mapIdx = 0, mapList = [-1];        // mapList: -1 (random) followed by the maps of the picked mode
+let mapIdx = 0, mapList = [-1], mapAsk = null;        // mapList: -1 (random) followed by the maps of the picked mode; mapAsk: the pick goes to someone else ({ cur, done(i or null) }: 비공개 게임, party.js) instead of this screen's own map
+function mapAskOpen(list, cur, done) { mapAsk = { cur, done }; $('mapTitle').textContent = '맵을 선택하세요'; mapList = [-1, ...list]; mapIdx = Math.max(0, mapList.indexOf(cur)); showMap(); showScreen('mapScreen'); }
+function mapAskEnd(i) { const a = mapAsk; mapAsk = null; showScreen('menuScreen'); try { a.done(i); } catch (e) { quietErr(e); } }
 function showMap() {
   const cvp = $('mapCarouselPreview'), c = cvp.getContext('2d'), mi = mapList[mapIdx], ms = mapList.slice(1);
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cvp.width, cvp.height);
@@ -725,18 +728,18 @@ function showMap() {
   } else { const m = MAPS[mi]; renderMapPreview(mi, cvp); $('mapCarouselName').textContent = m.name; $('mapCarouselMeta').textContent = m.desc; }
   const dots = $('mapDots'); dots.textContent = '';
   for (let i = 0; i < mapList.length; i++) { const d = document.createElement('i'); if (i === mapIdx) d.className = 'on'; dots.append(d); }
-  const cur = mi === mapChoice;
+  const cur = mi === (mapAsk ? mapAsk.cur : mapChoice);
   $('mapPickBtn').textContent = cur ? '선택됨' : '이 맵으로 하기'; $('mapPickBtn').disabled = cur;
 }
-$('goMapBtn').addEventListener('click', () => { $('mapTitle').textContent = '맵을 선택하세요'; /* (user 2026-12-12: no list of the modes that share the maps) */ mapList = [-1, ...modeMaps()]; mapIdx = Math.max(0, mapList.indexOf(mapChoice)); showMap(); showScreen('mapScreen'); });
+$('goMapBtn').addEventListener('click', () => { mapAsk = null; $('mapTitle').textContent = '맵을 선택하세요'; /* (user 2026-12-12: no list of the modes that share the maps) */ mapList = [-1, ...modeMaps()]; mapIdx = Math.max(0, mapList.indexOf(mapChoice)); showMap(); showScreen('mapScreen'); });
 $('mapPrevBtn').addEventListener('click', () => { mapIdx = (mapIdx + mapList.length - 1) % mapList.length; showMap(); });
 $('mapNextBtn').addEventListener('click', () => { mapIdx = (mapIdx + 1) % mapList.length; showMap(); });
-$('mapPickBtn').addEventListener('click', () => { mapChoice = mapList[mapIdx]; savePrefs(); setup(false); showScreen('menuScreen'); });
+$('mapPickBtn').addEventListener('click', () => { if (mapAsk) return mapAskEnd(mapList[mapIdx]); mapChoice = mapList[mapIdx]; savePrefs(); setup(false); showScreen('menuScreen'); });
 
 /* mode picker. PC: a row of event cards, tap one to look at it, the button below (or a double click) confirms.
    touch or small screens: big posters, a tap picks the mode right away. Each card: mode art, headcount, two rules, the mode's current map */
 const MODE_DARK = { turkey: '#5a2410', team: '#7a1f2a', solo: '#7a5a10', last: '#7a5a10', flag: '#0f5a4b', flag5: '#173f7a', duel: '#47307a', rank: '#5a4210', gw: '#0f4a44', hot4: '#7a3510', ball: '#1f5a26', duo: '#55207a', star: '#6a5208', ko3: '#6e1c33' };
-const MODE_ART = { team: 0, solo: 7, last: 7, flag: 4, duel: 1, rank: 1, gw: 0, hot4: MAPS.findIndex(m => m.hot), ball: MAPS.findIndex(m => m.ball), duo: 8, star: 9, ko3: 11 };      // map drawn behind the figures while the mode's map is random
+const MODE_ART = { team: MAPS31[0], solo: 7, last: 7, flag: 4, duel: MAPS31[1], rank: MAPS31[1], gw: MAPS31[0], hot4: MAPS.findIndex(m => m.hot), ball: MAPS.findIndex(m => m.ball), duo: 8, star: 9, ko3: 11 };      // map drawn behind the figures while the mode's map is random
 const MODE_TOP = { turkey: 3, rank: 2, gw: 1 };
 const MODE_FFA = ['#4d9dff', '#ff5d5d', '#ffd34d', '#3ddbb4', '#b48cff', '#ff9a3d'];
 const RULE_ICO = {
@@ -907,13 +910,13 @@ $('modePickBtn').addEventListener('click', modePick);
 $('modeBackBtn').addEventListener('click', () => showScreen('menuScreen'));
 $('karma').addEventListener('click', () => { showScreen('karmaScreen'); renderKarma(); });
 $('karmaBackBtn').addEventListener('click', () => showScreen('menuScreen'));
-$('quest').addEventListener('click', () => { showScreen('questScreen'); questTab(attOpen() || dqOpen() ? 'd' : wqOpen() ? 'w' : achOpen() ? 'a' : 'd'); });
+$('quest').addEventListener('click', () => { showScreen('questScreen'); questTab(dqOpen() ? 'd' : wqOpen() ? 'w' : achOpen() ? 'a' : 'd'); });
 $('qTabD').addEventListener('click', () => questTab('d')); $('qTabW').addEventListener('click', () => questTab('w')); $('qTabA').addEventListener('click', () => questTab('a'));
 for (const id of ['acctId', 'acctIcon']) $(id).addEventListener('click', () => { showScreen('profScreen'); renderProfile(); });
 $('profBackBtn').addEventListener('click', () => showScreen('menuScreen'));
 for (const b of document.querySelectorAll('#profScreen .pfTabs button')) b.addEventListener('click', () => { for (const x of document.querySelectorAll('#profScreen .pfTabs button')) x.setAttribute('aria-selected', String(x === b)); for (const p of document.querySelectorAll('#profScreen .pfTab')) p.hidden = p.id !== b.dataset.pt; });
 $('questBackBtn').addEventListener('click', () => showScreen('menuScreen'));
-$('mapBackBtn').addEventListener('click', () => showScreen('menuScreen'));
+$('mapBackBtn').addEventListener('click', () => { if (mapAsk) return mapAskEnd(null); showScreen('menuScreen'); });
 
 function enterPlay() {
   { const c = document.getElementById('diceBannerContainer'); if (c) c.textContent = ''; }
@@ -1133,8 +1136,11 @@ readSafe(); touchUiSync();
 const RS_STEPS = [2, 1.5, 1.25, 1, .8, .65];
 /* user 2026-11-25: the picture must never get worse by itself. The automatic steps down (sharpness, light effects) are off: they lowered the graphics and every step repainted the whole map mid-match
    (measured: 4 repaints in the first 26 s of a phone match, 120-300 ms frozen each, ~60 MB of new canvas each time). Every phone starts at the normal sharpness again. 배터리 절약 (the player's own choice) still lowers it. */
-function rsStart() { return 2; }      // 2026-12-12: was 1.5; phones are 3x screens, 1.5 was blown up 2x and looked blurry (user). 2 measured same frame time as 1.5 at 4x CPU throttle; 3 was ~50% slower
-RSCALE = rsStart(); mobLite = false; try { localStorage.removeItem('seum_rs'); } catch (e) { quietErr(e); }
+/* 2026-12-13 (user): phones draw at device sharpness (up to 3x), fixed. No automatic lowering ever (user: "자동 낮춤 하지마").
+   화질 낮음 (player's own pick) = 1.25; 배터리 절약 still lowers it. */
+function mrsTop() { return Math.min(3, Math.max(1, window.devicePixelRatio || 1)); }
+function rsStart() { return PCQ === 'low' ? 1.25 : mrsTop(); }
+RSCALE = rsStart(); mobLite = false; try { localStorage.removeItem('seum_rs'); localStorage.removeItem('seum_mrs'); } catch (e) { quietErr(e); }
 let mcapAt = 0;      // (배터리 절약 caps the frame rate)
 let last = performance.now(), stillAt = 0, stillW = '';
 function frame(now) {
@@ -1358,7 +1364,7 @@ function sgVaultBodies() {
 function sgVaultHit(m, dmg, by) {
   const v = SG.v[m.sgT]; if (!v || v.hp <= 0 || state !== 'play' || !SG.on) return 0;
   const d = Math.max(1, dmg * SG_X.hitMul); v.hp = Math.max(0, v.hp - d); v.hitT = time;
-  if (!(time - (v.txtT || -9) < .25)) { v.txtT = time; addText({ x: v.x + (Math.random() - .5) * 30, y: v.y - 70, txt: String(Math.round(d)), life: .6, color: '#ffe0b0', small: 1 }); }
+  v.acc = (v.acc || 0) + d; if (!(time - (v.txtT || -9) < .25)) { v.txtT = time; addText({ x: v.x + (Math.random() - .5) * 30, y: v.y - 70, txt: String(Math.round(v.acc)), life: .7, color: '#ffffff' }); v.acc = 0; }      // (white, like hits on a fighter; the sum since the last number)
   if (v.hp <= 0) { burst(v.x, v.y, '#ffd34d', 40, 420); addText({ x: v.x, y: v.y - 110, txt: '금고 파괴!', life: 2, color: '#ffd34d' }); }
   return d;
 }
@@ -1395,6 +1401,7 @@ function sgBoom(x, y) {
   if (typeof rings !== 'undefined') rings.push({ x, y, r: SG_X.r * T, life: .5, max: .5, color: '#ffb347' });
   shakeFrom(x, y, 14, 900); sfx(60, .6, 'sawtooth', .12, .4);
 }
+{ const gs = guestStep; guestStep = function (dt) { gs.apply(this, arguments); if (curMode === 'siege' && SG.on && dt > 0) { for (const p of SG.pc) if (p.f > 0) p.f = Math.max(0, p.f - dt); } }; }      // the guest's fragments fall smoothly between snapshots
 function siegeStep(dt) {
   if (!SG.on) return;
   SG.next -= dt; if (SG.next <= 0) { SG.next = SG_X.gap; if (SG.pc.length + SG.w.length < SG_X.maxOnMap) sgDrop(); }
@@ -1433,7 +1440,7 @@ function siegeStep(dt) {
     if (Array.isArray(s.fr)) SG.frag = [clamp(s.fr[0] | 0, 0, SG_X.need), clamp(s.fr[1] | 0, 0, SG_X.need)];
     if (Array.isArray(s.p)) {
       const was = SG.pc || [];
-      SG.pc = s.p.filter(Array.isArray).slice(0, 40).map(a => ({ id: a[0] | 0, x: +a[1] || 0, y: +a[2] || 0, f: Math.max(0, +a[3] || 0) }));
+      SG.pc = s.p.filter(Array.isArray).slice(0, 40).map(a => { const o = was.find(q => q.id === (a[0] | 0)), f = Math.max(0, +a[3] || 0); return { id: a[0] | 0, x: +a[1] || 0, y: +a[2] || 0, f: o ? Math.min(o.f, f) : f }; });      // f: the guest counts the fall down itself every frame (guestStep below); a snapshot never pushes it back up (2026-12-13, user: the falling fragments stuttered)
       if (player && !player.dead) for (const q of was) if (q.f <= 0 && !SG.pc.some(n => n.id === q.id) && Math.hypot(player.x - q.x, player.y - q.y) < SG_X.pick + 40) player.sgF = (player.sgF | 0) + 1;      // 2026-12-12 (user: 포탄 조각 gave no 별 조각 in a server room): the count lived only on the host / server; a guest now counts the fragments that vanish under its own feet
     }
     SG.w = Array.isArray(s.w) ? s.w.filter(Array.isArray).slice(0, 40).map(a => ({ id: a[0] | 0, x: +a[1] || 0, y: +a[2] || 0, t: Math.max(0, +a[3] || 0) })) : [];
@@ -1464,7 +1471,7 @@ function siegeStep(dt) {
         } }
       let near = false; for (const e of foes(f)) if (!e.minion && !e.dead && Math.hypot(e.x - f.x, e.y - f.y) < 5 * T && visibleTo(e, teamOf(f))) { near = true; break; }
       if (!near) {
-        let best = null, bd = 1e9; for (const p of SG.pc) { const d = Math.hypot(p.x - f.x, p.y - f.y); if (d < bd) { bd = d; best = p; } }
+        let best = null, bd = 1e9; for (const p of SG.pc.concat(SG.w)) { const d = Math.hypot(p.x - f.x, p.y - f.y); if (d < bd) { bd = d; best = p; } }      // also the warned landing spots (user 2026-12-13: bots read the warning)
         if (best && bd < 18 * T) { f.hold = false; f.aim = Math.atan2(best.y - f.y, best.x - f.x); f.tx = best.x; f.ty = best.y; return pathTo(f, best.x, best.y); }
       }
       if (!near) { const v = SG.v[1 - teamOf(f)]; if (v && v.hp > 0 && Math.hypot(v.x - f.x, v.y - f.y) > 4 * T) { f.hold = false; f.aim = Math.atan2(v.y - f.y, v.x - f.x); f.tx = v.x; f.ty = v.y; return pathTo(f, v.x, v.y); } }      // nothing to pick up: go hit the enemy vault (then the usual AI attacks it)
@@ -1473,6 +1480,15 @@ function siegeStep(dt) {
   }; }
 { const dm = drawMinion; drawMinion = function (m) { if (m && m.kind === 'sgVault') return; return dm.apply(this, arguments); }; }
 /* ---- art (world space). Flat fills, like the map art ---- */
+/* a vault's health bars (over the vault and in the HUD; user 2026-12-13: goes down smoothly, with the part just lost in white):
+   bk = the coloured part, eases to the real health · wk = the white part: stays .4 s after the last hit (1.2 s at most under steady fire), then drains to bk */
+function sgBarStep(v, k) {
+  const now = performance.now() / 1000, dt = Math.min(.1, Math.max(0, now - (v.bT || now))); v.bT = now;
+  if (v.bk == null || k > v.bS) { v.bk = v.wk = v.bS = k; return; }      // a new vault: at once
+  if (k < v.bS) { if (v.wk <= v.bk + 1e-4) v.wS = now; v.bS = k; v.wH = Math.min(now + .4, v.wS + 1.2); }
+  if (v.bk > k) v.bk = Math.max(k, v.bk - Math.max(.05, (v.bk - k) * 8) * dt);
+  if (v.wk < v.bk) v.wk = v.bk; else if (v.wk > v.bk && now >= v.wH) v.wk = Math.max(v.bk, v.wk - Math.max(.1, (v.wk - v.bk) * 5) * dt);
+}
 function sgDrawVault(c, v) {
   const col = TC(v.team), k = v.hp / SG_X.hp, hit = time - v.hitT < .15, x = v.x, y = v.y;
   c.save(); c.translate(x, y);
@@ -1493,7 +1509,8 @@ function sgDrawVault(c, v) {
   if (k < .75) { c.strokeStyle = '#1d2027'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-28, -30); c.lineTo(-18, -16); c.lineTo(-24, -6); if (k < .45) { c.moveTo(30, -26); c.lineTo(18, -10); c.lineTo(26, 6); } if (k < .2) { c.moveTo(-6, 26); c.lineTo(4, 12); c.lineTo(-2, 0); } c.stroke(); }
   c.restore();
   const w = 84, yb = y - 58;      // its health bar and name
-  c.fillStyle = 'rgba(10,12,18,.8)'; c.fillRect(x - w / 2 - 2, yb - 2, w + 4, 11); c.fillStyle = col; c.fillRect(x - w / 2, yb, w * clamp(k, 0, 1), 7);
+  sgBarStep(v, clamp(k, 0, 1));      // (user 2026-12-13: the bar goes down smoothly, the part just lost stays white for a moment)
+  c.fillStyle = 'rgba(10,12,18,.8)'; c.fillRect(x - w / 2 - 2, yb - 2, w + 4, 11); if (v.wk > v.bk) { c.fillStyle = '#fff'; c.fillRect(x - w / 2, yb, w * v.wk, 7); } c.fillStyle = col; c.fillRect(x - w / 2, yb, w * v.bk, 7);
   c.font = "800 13px 'IBM Plex Sans KR',sans-serif"; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText('금고 ' + Math.ceil(v.hp).toLocaleString(), x, yb - 6);
 }
 function sgDrawCannon(c, cn) {
@@ -1554,7 +1571,7 @@ function sgDrawBalls(c) {      // over everything: the balls in the air, with th
     c.fillStyle = '#ff8a2a'; c.beginPath(); c.arc(gx + (b.team === 0 ? -14 : 14), gy - hgt + 4, 4 + Math.random() * 3, 0, 7); c.fill();      // a trail spark
   }
 }
-{ const db = drawBall; drawBall = function (c) { try { sgDrawWorld(c); } catch (e) { quietErr(e); } return db.apply(this, arguments); }; }
+{ const db = drawBall; drawBall = function (c) { try { if (!(typeof NWV !== 'undefined' && NWV)) sgDrawWorld(c); } catch (e) { quietErr(e); } return db.apply(this, arguments); }; }      // 2026-12-14 (user): vault, cannons and shells are not drawn inside 흑기사's night world
 /* the map is far bigger than the screen (user 2026-12-12: 포탄 조각이 안 보여요): fragments and landing spots off the screen get a gold arrow at the screen's edge, pointing at them */
 function sgDrawEdge(c) {
   if (curMode !== 'siege' || !SG.on || state !== 'play' || !player) return;
@@ -1575,23 +1592,25 @@ function sgDrawEdge(c) {
   }
   c.restore();
 }
-{ const dr = drawRoseFx; drawRoseFx = function () { const r = dr.apply(this, arguments); try { sgDrawBalls(ctx); } catch (e) { quietErr(e); } try { sgDrawEdge(ctx); } catch (e) { quietErr(e); } return r; }; }
+{ const dr = drawRoseFx; drawRoseFx = function () { const r = dr.apply(this, arguments); if (!(typeof NWV !== 'undefined' && NWV)) { try { sgDrawBalls(ctx); } catch (e) { quietErr(e); } try { sgDrawEdge(ctx); } catch (e) { quietErr(e); } } return r; }; }
 /* HUD: both vaults' health and fragments, under the clock (the score boxes are hidden in this mode) */
 function sgHudUpd() {
   let el = document.getElementById('sgHud'); const on = curMode === 'siege' && SG.on && state === 'play';
   hud.classList.toggle('sg', on);
-  if (!el) { if (!on) return; el = document.createElement('div'); el.id = 'sgHud'; el.innerHTML = '<div class="sgSide" data-t="me"><b>우리 금고</b><span class="sgBar"><i></i></span><em></em><span class="sgFr"></span></div><div class="sgSide" data-t="op"><b>상대 금고</b><span class="sgBar"><i></i></span><em></em><span class="sgFr"></span></div>'; hud.append(el); }
+  if (!el) { if (!on) return; el = document.createElement('div'); el.id = 'sgHud'; el.innerHTML = '<div class="sgSide" data-t="me"><b>우리 금고</b><span class="sgBar"><u></u><i></i></span><em></em><span class="sgFr"></span></div><div class="sgSide" data-t="op"><b>상대 금고</b><span class="sgBar"><u></u><i></i></span><em></em><span class="sgFr"></span></div>'; hud.append(el); }
   el.hidden = !on; if (!on) return;
   const me = VIEW === 1 ? 1 : 0;
   [me, 1 - me].forEach((t, i) => {
     const side = el.children[i], v = SG.v[t], p = v ? clamp(v.hp / SG_X.hp, 0, 1) : 0, bar = side.querySelector('.sgBar i');
-    bar.style.width = (p * 100).toFixed(1) + '%'; bar.style.background = TC(t);
+    if (v) sgBarStep(v, p); const bw = ((v ? v.bk : 0) * 100).toFixed(1) + '%', lw = ((v ? v.wk : 0) * 100).toFixed(1) + '%', lag = side.querySelector('.sgBar u');
+    if (bar.style.width !== bw) bar.style.width = bw; if (lag.style.width !== lw) lag.style.width = lw;      // (written only while a bar is moving)
+    bar.style.background = TC(t);
     const hp = Math.ceil(v ? v.hp : 0).toLocaleString(); const em = side.querySelector('em'); if (em.textContent !== hp) em.textContent = hp;
     const n = SG.frag[t] | 0, s = '포탄 ' + '●'.repeat(n) + '○'.repeat(Math.max(0, SG_X.need - n)); const fr = side.querySelector('.sgFr'); if (fr.textContent !== s) fr.textContent = s;
   });
 }
 { const st = document.createElement('style'); st.textContent = '#hud.sg .score{display:none!important}#sgHud{margin:6px auto 0;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font:800 13px "IBM Plex Sans KR",sans-serif;color:#fff}'
-    + '#sgHud .sgSide{display:flex;align-items:center;gap:8px;background:rgba(13,14,22,.85);border-radius:12px;padding:6px 12px}#sgHud .sgSide b{color:#ffcf6b;white-space:nowrap}#sgHud .sgBar{display:block;width:min(150px,22vw);height:12px;border-radius:999px;background:#262a36;overflow:hidden}#sgHud .sgBar i{display:block;height:100%;border-radius:999px}'
+    + '#sgHud .sgSide{display:flex;align-items:center;gap:8px;background:rgba(13,14,22,.85);border-radius:12px;padding:6px 12px}#sgHud .sgSide b{color:#ffcf6b;white-space:nowrap}#sgHud .sgBar{display:block;position:relative;contain:strict;width:min(150px,22vw);height:12px;border-radius:999px;background:#262a36;overflow:hidden}#sgHud .sgBar i{display:block;position:relative;height:100%;border-radius:999px}#sgHud .sgBar u{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:999px;background:#fff}'
     + '#sgHud em{font-style:normal;min-width:48px;text-align:right}#sgHud .sgFr{color:#ffd34d;letter-spacing:.06em;white-space:nowrap}'
     + '@media (max-height:440px){#sgHud{margin-top:3px;font-size:11px;gap:6px}#sgHud .sgSide{padding:3px 8px;gap:5px}#sgHud .sgBar{height:8px;width:min(90px,16vw)}}';
   document.head.append(st); }
@@ -1872,6 +1891,16 @@ body.mob .ptcRow{padding:4px 6px 6px}body.mob #ptcIn{padding:5px 8px;font-size:1
   ptcDraw();
 })();
 
+/* 2026-12-13 (user 적용): map look upgrade from mockups/visual-2: brighter colour, floor tile pattern, wall outlines + ground shadow, bush leaves, darker foot shadow */
+;(function(){ try{
+const st=document.createElement('style');st.textContent='#game{filter:saturate(1.3) contrast(1.06) brightness(1.04)}';document.head.appendChild(st);
+const A=MAP_ART, f0=A.floor, w0=A.walls, b0=A.bush; A.H=42;
+A.floor=function(g,I){f0.call(this,g,I); for(let r=0;r<I.rows;r++)for(let c=0;c<I.cols;c++){const t=I.at(c,r); if(t==='#'||t==='w')continue; const x=c*T,y=r*T; g.fillStyle=(c+r)%2?'rgba(255,255,255,.07)':'rgba(0,0,0,.035)'; g.fillRect(x,y,T,T); g.fillStyle='rgba(0,0,0,.06)'; g.fillRect(x,y+T-2,T,2); g.fillRect(x+T-2,y,2,T);} 
+  for(let r=0;r<I.rows;r++)for(let c=0;c<I.cols;c++) if(I.at(c,r)==='#'){ g.fillStyle='rgba(10,10,30,.32)'; g.fillRect(c*T+10,r*T+T-4,T,18);} };
+A.bush=function(g,I){ b0.call(this,g,I); let s=7; const R=()=>(s=s*16807%2147483647)/2147483647; for(let r=0;r<I.rows;r++)for(let c=0;c<I.cols;c++) if(I.at(c,r)==='g'){ const x=c*T,y=r*T; s=Math.floor(msH(c,r,977)*2147483645)+1;      /* each bush's leaves come from its own tile (2026-12-13), so one bush can be painted again alone (mapart.js maRepaint) and the others keep theirs */
+  for(let k=0;k<5;k++){ g.fillStyle=k%2?'rgba(20,90,40,.5)':'rgba(150,240,140,.75)'; g.beginPath(); g.ellipse(x+8+R()*(T-16),y-10+R()*(T-10),7,3.4,-.6+R()*.4,0,7); g.fill(); } } };
+const df=drawFighter; drawFighter=function(f){ if(f&&!f.dead){ ctx.fillStyle='rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(f.x,f.y+24,24,8,0,0,7); ctx.fill(); } return df.apply(this,arguments); };
+}catch(e){quietErr(e)} })();
 window.__arena = { get minions() { return minions; }, get RD() { return RD; }, get zones() { return zones; }, get strikes() { return strikes; }, modeLineup, modeDay, modeOpen, modeDayTick, get modeChoice() { return modeChoice; }, sqList, sqState, sqTake, sqOpen, swList, swState, PASS, GAME_VER, passXp, passAdd, passTake, renderPass, passLimited, modes: MODE_LIST, ACHS, achMatch, achScan, achSt, renderAch, questTab, setAchRates(r) { achRates = r; }, dqList, dqMatch, dqState, renderQuests, wqList, wqState, attSt, attTake, dealIds, cosPrice, TITLES, renderProfile, renderCos, rewardFx, matchMvp, endGame, goldUi, matchPay, masteryOf, levelOf, KARMA_ROAD, MASTERY, giveReward, COSMETICS, skinPrice, get COS() { return COS; }, get state() { return state; }, get score() { return score; }, get player() { return player; }, get fighters() { return fighters; }, step, MAPS, ROSTER, HEROES, useSkill, useUlt, render,
   setChar(id) { chosen = id; }, setMode(m) { modeChoice = m; }, awStart() { awStart(player); }, awOf: () => player && ({ T: player.awT, G: player.awG }), setMap(i) { mapChoice = i; }, tileAt: (x, y) => tile(Math.floor(x / T), Math.floor(y / T)), auto(v) { AUTO = v; }, nearest, angTo, get NET() { return NET; }, get VIEW() { return VIEW; }, get PV() { return { sk: PV.sk, ult: PV.ult, dash: PV.dash }; }, get bullets() { return bullets; }, BALL, offline() { netReset(); startMatch(null); } };
 })();
