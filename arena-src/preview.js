@@ -82,11 +82,12 @@ function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.3); ctx.fill()
 function arrowHead(x, y, a, s) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * .6, -s * .8); ctx.lineTo(-s * .6, s * .8); ctx.closePath(); ctx.fillStyle = ctx.strokeStyle; ctx.fill(); ctx.restore(); }
 
 /* draws one picture for the fighter f, aimed at (tx, ty) / angle a. col is the base colour 'r,g,b' */
+let SPEC_LW = 2;      // drawBasicGuide draws a wide dark pass first (2026-12-12: the white guide vanished on the snow map)
 function drawSpec(f, s, a, tx, ty, col, ready, move) {
   if (!s || s.t === 'none') return;
   const x = f.x, y = f.y + BODY, al = ready ? 1 : .45;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.fillStyle = 'rgba(' + col + ',' + (.2 * al) + ')'; ctx.strokeStyle = 'rgba(' + col + ',' + (.75 * al) + ')'; ctx.lineWidth = 2;
+  ctx.fillStyle = 'rgba(' + col + ',' + (.2 * al) + ')'; ctx.strokeStyle = 'rgba(' + col + ',' + (.75 * al) + ')'; ctx.lineWidth = SPEC_LW;
   if (!ready) ctx.setLineDash([6, 6]);
   const ang = s.back ? a + PI : a;
   switch (s.t) {
@@ -181,6 +182,7 @@ function drawBasicGuide(f) {
   if (f.dead || f.form) return;
   if (touchMode) { if (!stickA || Math.hypot(stickA.dx, stickA.dy) <= .3) return; }      // phone: only while dragging
   else if (!mouse.down) return;      // PC: only while the button is held (release fires)
+  SPEC_LW = 6; drawSpec(f, basicSpec(f), f.aim, 0, 0, '18,22,40', true, null); SPEC_LW = 2;      // dark under-pass so the white guide reads on bright floors (snow)
   drawSpec(f, basicSpec(f), f.aim, 0, 0, '255,255,255', true, null);
 }
 

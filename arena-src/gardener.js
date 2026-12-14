@@ -183,21 +183,44 @@ function drawSeedShot(b) {
   ctx.restore(); return true;
 }
 /* a planted bush tile: lighter than the map's own bushes, with flowers, grows in when it appears */
-function drawPlantTile(c, cc, r, x, y) {
-  const k = cc + ',' + r, now = performance.now();
-  let s = GD.seen.get(k); if (s === undefined || now - s.last > 400) { s = { at: s && now - s.last <= 400 ? s.at : now, last: now }; GD.seen.set(k, s); } else s.last = now;
-  if (GD.seen.size > 600) for (const [kk, v] of GD.seen) if (now - v.last > 2000) GD.seen.delete(kk);
-  const g = Math.min(1, .25 + (now - s.at) / 350 * .75), sd = (cc * 7 + r * 13) % 5;
-  c.save(); c.translate(x + T / 2, y + T / 2 - 3); c.scale(g, g); c.translate(-(x + T / 2), -(y + T / 2 - 3));
+/* user 2026-12-13 ("풀이 자랄 때도 그냥 덤불사진으로 바꾸면"): a planted bush is a ready-made picture pasted each frame (it was ~25 shapes drawn per tile, per frame).
+   GD_N looks (the old drawing, with the flowers of tiles 0..GD_N-1), made once at the screen's scale and copied pixel for pixel, rounded like the map picture so it never
+   swims against it. Growing in, or while the camera zooms, the same picture is drawn scaled. Other contexts (turned / skewed) still draw the shapes. */
+const GD_N = 10, GD_PAD = 20, GDS = { s: 0, cv: [], ps: 0, pt: 0 };
+function gdPlantArt(c, a, b, x, y) {      // (a, b: the tile the look is taken from)
+  const sd = (a * 7 + b * 13) % 5;
   c.fillStyle = '#2f9a4e'; c.beginPath(); c.roundRect(x - 3, y - 9, T + 6, T + 6, 18); c.fill();
   c.fillStyle = '#4cc46a'; c.beginPath(); c.arc(x + 18 + sd * 2, y + 12, 15, 0, 6.3); c.arc(x + 46 - sd, y + 26 + sd, 13, 0, 6.3); c.arc(x + 22, y + 42 - sd, 12, 0, 6.3); c.fill();
   for (let i = 0; i < 3; i++) {
-    const fx0 = x + 10 + ((cc * 31 + r * 17 + i * 23) % 44), fy = y + 4 + ((cc * 13 + r * 29 + i * 37) % 44);
+    const fx0 = x + 10 + ((a * 31 + b * 17 + i * 23) % 44), fy = y + 4 + ((a * 13 + b * 29 + i * 37) % 44);
     c.fillStyle = i % 2 ? '#fff3b0' : '#ffd34d'; for (let p = 0; p < 5; p++) { c.beginPath(); c.arc(fx0 + Math.cos(p * 1.26) * 3, fy + Math.sin(p * 1.26) * 3, 2.3, 0, 7); c.fill(); }
     c.fillStyle = '#c9781e'; c.beginPath(); c.arc(fx0, fy, 1.8, 0, 7); c.fill();
   }
   gdLeaf(c, x + 6, y - 6, 12, -2.2, '#7be05a'); gdLeaf(c, x + T - 4, y + 2, 11, -.6, '#6fd64a');
-  c.restore();
+}
+function gdSprite(vi) {
+  let cv = GDS.cv[vi]; if (cv) return cv;
+  cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil((T + 2 * GD_PAD) * GDS.s);
+  const g = cv.getContext('2d'); g.setTransform(GDS.s, 0, 0, GDS.s, GD_PAD * GDS.s, GD_PAD * GDS.s); gdPlantArt(g, vi, 0, 0, 0);
+  return GDS.cv[vi] = cv;
+}
+function drawPlantTile(c, cc, r, x, y, m) {
+  const k = cc + ',' + r, now = performance.now();
+  let s = GD.seen.get(k); if (s === undefined || now - s.last > 400) { s = { at: s && now - s.last <= 400 ? s.at : now, last: now }; GD.seen.set(k, s); } else s.last = now;
+  if (GD.seen.size > 600) for (const [kk, v] of GD.seen) if (now - v.last > 2000) GD.seen.delete(kk);
+  const g = Math.min(1, .25 + (now - s.at) / 350 * .75), vi = (cc * 7 + r * 13) % GD_N;
+  if (!m) m = c.getTransform();
+  const sc = m.a;
+  if (m.b || m.c || Math.abs(m.a - m.d) > 1e-6 || !(sc > .3 && sc < 6)) {      // not a plain zoom: the shapes, as before
+    c.save(); c.translate(x + T / 2, y + T / 2 - 3); c.scale(g, g); c.translate(-(x + T / 2), -(y + T / 2 - 3)); gdPlantArt(c, vi, 0, x, y); c.restore(); return;
+  }
+  if (Math.abs(sc - GDS.s) > 1e-3) {      // another scale: new pictures once it has stayed for a moment (a moving zoom scales the ones there are)
+    if (Math.abs(sc - GDS.ps) > 1e-3) { GDS.ps = sc; GDS.pt = now; }
+    if (!GDS.s || now - GDS.pt > 150) { for (const q of GDS.cv) if (q) q.width = q.height = 0; GDS.cv = []; GDS.s = sc; }
+  }
+  const cv = gdSprite(vi);
+  if (g >= 1 && Math.abs(sc - GDS.s) <= 1e-3) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(cv, Math.round(m.e) + Math.round((x - GD_PAD) * sc), Math.round(m.f) + Math.round((y - GD_PAD) * sc)); c.setTransform(m); }
+  else { const w = cv.width / GDS.s * g, cx = x + T / 2, cy = y + T / 2 - 3; c.drawImage(cv, cx - (cx - x + GD_PAD) * g, cy - (cy - y + GD_PAD) * g, w, w); }
 }
 function gdVinePath(c, pts, grow) {
   const seg = []; let L = 0;

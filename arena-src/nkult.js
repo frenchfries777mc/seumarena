@@ -75,6 +75,27 @@ function nwTick() {
     c.fill(); c.fillStyle = '#fff4c8'; c.beginPath(); c.arc(0, 0, r * .25, 0, 6.3); c.fill(); c.restore(); return true;
   }; }
 if (typeof SHAPE_WID === 'object') SHAPE_WID.nwstar = 'pistol';
-for (const n of ['drawHotZone', 'drawRopes', 'drawFleet', 'drawWallMarks', 'drawRoseFx', 'drawGardenTop', 'drawChefTop', 'drawBall']) {      // nothing from the outside world inside the night world
+for (const n of ['drawHotZone', 'drawRopes', 'drawFleet', 'drawWallMarks', 'drawRoseFx', 'drawGardenTop', 'drawChefTop', 'drawBall', 'drawFlags']) {      // nothing from the outside world inside the night world
   try { const f0 = eval(n); if (typeof f0 === 'function') eval(n + ' = function () { return NWV ? undefined : f0.apply(this, arguments); }'); } catch (e) {}
 }
+/* online (2026-12-14): the night world lives on the server; guests learn who is inside from the snapshot (nw = [fighter a, fighter b, seconds left])
+   so a guest inside sees only the night sky and the other one, and a guest outside does not see the pair */
+{ const sf0 = snapFighter; snapFighter = function (f) { const s = sf0.apply(this, arguments), n = f && f.st && f.st.nw; if (n && n.t > time && n.id) s.nw = [fighters.indexOf(n.id.a), fighters.indexOf(n.id.b), Math.round((n.t - time) * 10) / 10]; return s; }; }
+{ const as0 = applySnap; applySnap = function (m) {
+    const r = as0.apply(this, arguments);
+    try {
+      if (NET.role === 'guest' && m && Array.isArray(m.f)) {
+        const keep = {}; NW_LIST.length = 0;
+        m.f.forEach((d, i) => {
+          const f = fighters[i]; if (!f) return; f.st = f.st || {};
+          if (d && Array.isArray(d.nw) && fighters[d.nw[0]] && fighters[d.nw[1]]) {
+            const k = d.nw[0] + '_' + d.nw[1]; let id = keep[k];
+            if (!id) { id = keep[k] = { a: fighters[d.nw[0]], b: fighters[d.nw[1]], t: time + (+d.nw[2] || 0), net: 1 }; NW_LIST.push(id); }
+            f.st.nw = { id, t: id.t };
+          } else if (f.st.nw) f.st.nw = null;
+        });
+      }
+    } catch (e) { quietErr(e); }
+    return r;
+  }; }
+{ const ne0 = nwEnd; nwEnd = function (id) { if (id && id.net) { const i = NW_LIST.indexOf(id); if (i >= 0) NW_LIST.splice(i, 1); return; } return ne0.apply(this, arguments); }; }      // a guest's copy: the server decides the reward

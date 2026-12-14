@@ -46,11 +46,11 @@ function meCheck(m) {
   if (m.sp.length < need) return '시작 자리를 ' + need + '개 놓아 주세요';
   const walk = (c, r) => r >= 0 && r < ME_H && c >= 0 && c < ME_W && (m.rows[r][c] === '.' || m.rows[r][c] === 'g');
   let open = 0; for (let r = 1; r < ME_H - 1; r++) for (let c = 1; c < ME_W - 1; c++) if (walk(c, r)) open++;
-  if (open < (ME_W - 2) * (ME_H - 2) * .45) return '맵이 너무 막혀 있어요';
+  if (open < (ME_W - 2) * (ME_H - 2) * .25) return '맵이 너무 막혀 있어요';      // 2026-12-12: was 45 % (user: 갈 수 있는 공간 적다고 막힘); 25 % still leaves room to fight
   const seen = new Uint8Array(ME_W * ME_H), q = [m.sp[0]]; seen[m.sp[0][0] + m.sp[0][1] * ME_W] = 1; let reach = 0;
   while (q.length) { const [c, r] = q.pop(); reach++; for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nc = c + dc, nr = r + dr; if (walk(nc, nr) && !seen[nc + nr * ME_W]) { seen[nc + nr * ME_W] = 1; q.push([nc, nr]); } } }
   for (const [c, r] of m.sp.slice(0, need)) if (!seen[c + r * ME_W] || !seen[ME_W - 1 - c + r * ME_W]) return '시작 자리끼리 길이 이어져야 해요';
-  if (reach < open * .8) return '갈 수 없는 곳이 너무 많아요';
+      // (2026-12-12: the 'reach 80 % of open floor' rule is gone: closed-off pockets are only decoration; start spots must still connect, above)
   return '';
 }
 /* ---------- drawing (the mockup's own code) ---------- */
