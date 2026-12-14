@@ -5,7 +5,7 @@
      - each hero's CONDITION  -> AW_COND below. Every row is a TEMP placeholder (damage dealt) so that the frame can be seen at all.
      - each hero's BOOST      -> AW_BOOST below. Every row is EMPTY on purpose: for now an awakened hero only LOOKS awakened.
    engine.js hooks: damage() -> awGain, kill() -> awGain 'ko', step() -> awStep, respawn() clears. tail.js: drawFighter0 -> awCol / awDraw, frame() -> awHud. */
-const AWAKE_SEC = 10;      // user 2026-11-25: 5 s + 3 s; 2026-11-29: +2 s (TEMP). One place to change.
+const AWAKE_SEC = 12.5;      // user 2026-11-25: 5 s + 3 s; 2026-11-29: +2 s (TEMP). One place to change.
 const AW_CHG = 2;      // user 2026-11-29: while awakened, skill + ult cooldowns tick 2x (TEMP)
 const AW_GOLDS = ['#ffd34d', '#ffb020', '#fff2b0', '#ffc21a'];
 function awGold(c) { if (typeof c !== 'string') return c; let h = 0; for (let i = 0; i < c.length; i++) h = (h * 31 + c.charCodeAt(i)) | 0; return AW_GOLDS[Math.abs(h) % 4]; }      // every effect colour made by an awakened fighter turns gold (user 2026-11-25)
@@ -769,3 +769,14 @@ AW_BOOST.shade = {
     if (foes(f).some(e => !e.minion && !e.dead && B(e, 'stun') && dist(f, e) < 110)) awRingWall(f);
   }
 };
+/* 2026-12-13 (user): while awakened, hitting AND being hit heal you. AW_LS = share of damage dealt that comes back as hp, AW_LT = share of damage taken (TEMP, checked by bot sims) */
+const AW_LS = .15, AW_LT = .1;
+{ const dmA = damage; damage = function (e, dmg, by, o) {
+    const r = dmA.apply(this, arguments);
+    if (r > 0 && e && !e.minion) {
+      const ow = by && (by.minion ? by.by : by);
+      if (ow && ow !== e && !ow.minion && ow.awT > 0 && !ow.dead && ow.team !== e.team) ow.hp = Math.min(ow.mhp, ow.hp + r * AW_LS);
+      if (e.awT > 0 && !e.dead && by && by !== e) e.hp = Math.min(e.mhp, e.hp + r * AW_LT);
+    }
+    return r;
+  }; }

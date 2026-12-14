@@ -29,7 +29,7 @@ const HEROES = [
   ["brute","부르트","전군 출격",["지원 사격","수호","성벽 보강","구르기","튼튼한 성벽"]],["bounty","현상금 사냥꾼","밧줄",["재장전","기억력","소 몰기","마지막 한 발"]],["blob","블롭","",[]],["icy","아이시","",[]],["nightknight","흑기사","처형",["밤의 갈망","달빛 내린 곳","어둠의 은신처","날카로움"]]
 ].map(([id, name, ult, skills]) => ({ id, name, ult, skills, img: 'img/' + id + '.png' }));
 /* how to get the characters that are not open from the start (the game's lock box text, tail.js / attend14.js) */
-const HERO_GET = { chef: '크리스탈 1000개로 얻어요 (칠면조 이벤트가 끝난 뒤)', brute: '카르마 로드 1,000 카르마 보상', bounty: '골드 10,000으로 얻어요', nightknight: '크리스탈 1000개로 얻어요 (Knight of Night 시즌이 끝난 뒤)', icy: 'Christmas on Mars 시즌 뽑기에서 0.75% 확률', blob: '화성의 크리스마스 14일 출석, 14일째 보상' };
+const HERO_GET = { chef: '크리스탈 1000개로 얻어요 (칠면조 이벤트가 끝난 뒤)', brute: '카르마 로드 1,000 카르마 보상', bounty: '골드 10,000으로 얻어요', nightknight: '크리스탈 1000개로 얻어요 (Knight of Night 시즌이 끝난 뒤)', icy: 'Christmas on Mars 시즌 뽑기에서 0.75% 확률', blob: '화성의 크리스마스 7일 출석, 7일째 보상' };
 /* heroes.js (made from the game by tools/gen-tips.js) has the current skills and guide; the list above is the fallback */
 if (typeof HERO_DATA !== 'undefined') for (const h of HEROES) { const d = HERO_DATA.find(x => x.id === h.id); if (d) Object.assign(h, { ult: d.ult.name, skills: d.skills.map(s => s.name), data: d }); }
 
