@@ -24,7 +24,8 @@ for g in D['MODE_GROUPS']: A(f"- {g['name']}: {', '.join(g['ids'])} 중 {g['n']}
 MNm={m['id']:m['name'] for m in SHOWN}
 A(f"\n항상 위에 보이는 모드: {', '.join(MNm[k] for k in D['MODE_TOP'] if k in MNm)} · 연장전 최대 {D['OT_MAX']}초 · 팀 아웃 승리 점수 {D['WIN_SCORE']} · 결투 캐릭터 수 {D['DUEL_N']}\n")
 A('## 맵\n'); A('| 번호 | 이름 | 크기(가로×세로 타일) |'); A('|---|---|---|')
-for m in [m for m in D['MAPS_INFO'] if m.get('name')!='빈 맵'] if isinstance(D['MAPS_INFO'],list) else []: A(f"| {m['i']} | {m['name']} | {m['w']}×{m['h']} |")
+USED=set(i for m in SHOWN for i in (m.get('maps') or []))
+for m in [m for m in D['MAPS_INFO'] if m.get('name')!='빈 맵' and m['i'] in USED] if isinstance(D['MAPS_INFO'],list) else []: A(f"| {m['i']} | {m['name']} | {m['w']}×{m['h']} |")
 # karma
 A('\n## 카르마 로드\n\n판마다 얻는 카르마:\n'); A('| 모드 | 결과별 카르마 | 처치당 (최대) |'); A('|---|---|---|')
 MN={m['id']:m['name'] for m in D['MODES']}
