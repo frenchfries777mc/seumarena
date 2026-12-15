@@ -18220,10 +18220,10 @@ function frame(now) {
   if (SET.bat && now - mcapAt < 30) { requestAnimationFrame(frame); return; }
   mcapAt = now;
   lastFrameAt = performance.now();
-  const dt = Math.min(SET.bat ? .05 : .033, (now - last) / 1000); last = now;
+  const dt = Math.min(.1, (now - last) / 1000), dn = Math.max(1, Math.ceil(dt / .034)), ds = dt / dn; last = now;      // (user 2026-12-14) below 30 frames a second the match used to run in slow motion (a frame counted 33 ms at most). Now the real time of a frame, up to 0.1 s, is played in dn steps of 34 ms at most, so the game keeps real time down to 10 frames a second
   const still = state === 'menu' && !DED && mobileMode();      // mobile: the match behind the lobby stands still (drawn again once a second), so the lobby costs a phone almost nothing
-  if (NET.role === 'guest' && state === 'play') { if (dt > 0) guestStep(dt); }
-  else if (state !== 'over' && dt > 0 && !(performance.now() < hitStopUntil) && !still) { try { if (dt > .034) { step(dt / 2); if (state !== 'over') step(dt / 2); } else step(dt); } catch (e) { quietErr(e); } }      // one failing step must not stop the whole game loop (the screen would freeze for good)
+  if (NET.role === 'guest' && state === 'play') { if (dt > 0) for (let i = 0; i < dn && NET.role === 'guest' && state === 'play'; i++) guestStep(ds); }
+  else if (state !== 'over' && dt > 0 && !(performance.now() < hitStopUntil) && !still) { try { for (let i = 0; i < dn && state !== 'over'; i++) step(ds); } catch (e) { quietErr(e); } }      // one failing step must not stop the whole game loop (the screen would freeze for good)
   netTick(dt);
   if (DED) { requestAnimationFrame(frame); return; }      // a dedicated host (net.js) only runs the match: nothing is drawn
   if (state === 'play') { awHud(); updateHud(); }
