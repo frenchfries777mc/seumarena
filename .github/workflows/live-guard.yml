@@ -1,0 +1,21 @@
+name: live-guard
+
+# SeumArena 의 판 실시간 알림(arena-src/live.js)이 빌드 목록과 만들어진 index.html·seumarena.html 에서 빠지면 실패한다.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 판 실시간 알림이 빌드에 들어 있는지
+        run: node tools/check-live.js
