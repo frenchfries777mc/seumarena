@@ -2,12 +2,13 @@
 hero('samurai', { p: ['검무', '두 손의 검으로 번갈아 4연타(220 ×3 + 넷째 타 X자 500) · 같은 적을 끊기지 않고 때리면 타마다 피해 3%씩, 최대 15% · 연타 중(1초 안에 공격했으면) 받는 피해 15% 감소'],
   /* 2026-11-15 rework (user): 쌍검 연타 사무라이. basic = alternating 4-hit combo, gaps 0.18s, 0.35s breath after the 4th (real seconds: ATK_CD_MUL is divided out) */
   cdf(f) { return (samIdx(f) === 3 ? .53 : .18) / ATK_CD_MUL; },
+  pb: 1, combo: [22, 50, 3],      // pb: the passive text's numbers are basic attack damage (shown x DMG_BASIC) · combo: the attack line shows these hits, not h.dmg
   dmgf(f) { return (samIdx(f) === 3 ? 50 : 22) * (1 + .03 * Math.min(5, samStreak(f))); },
   mo(f) { return samIdx(f) === 3 ? { kb: 140 } : null; },
   onSwing(f, hits, ang) { const i = samIdx(f); f.st.lh = f.st.lh === 1 ? 0 : 1; f.st.hand = i === 3 ? 2 : f.st.lh;      // hands always alternate swing to swing (also when the combo dropped and starts over)
     f.st.cb = i + 1; f.st.la = time; },
   onDeal(f, e, d, o) { if (e.minion) return; if (f.st.tg === e && time - (f.st.lt || -9) < 1) f.st.sk = (f.st.sk || 0) + 1; else f.st.sk = 0; f.st.tg = e; f.st.lt = time; },
-  onHurt(f, d, by) { if (!B(f, 'parry') && time - (f.st.la || -9) < 1) return d * .85; if (B(f, 'parry') && by && by !== f && !by.dead && dist(f, by) < 2.4 * T) { unbuff(f, 'parry'); say(f, '흘려 베기', '#dfe9ff'); f.aim = angTo(f, by); seq(f, 4, .08, i => { f.swing = .14; f.st.hand = i === 3 ? 2 : i % 2 ? 0 : 1; arc(f, angTo(f, by), f.h.range * 1.15, f.awT > 0 ? Math.PI : .9, i === 3 ? 50 : 22, i === 3 ? { kb: 200 } : {}); }); return 0; } },
+  onHurt(f, d, by) { if (!B(f, 'parry') && time - (f.st.la || -9) < 1) return d * .85; if (B(f, 'parry') && by && by !== f && !by.dead && dist(f, by) < 2.4 * T) { unbuff(f, 'parry'); say(f, '흘려 베기', '#dfe9ff'); f.aim = angTo(f, by); withSrc(f.st.parSrc || null, () => seq(f, 4, .08, i => { f.swing = .14; f.st.hand = i === 3 ? 2 : i % 2 ? 0 : 1; arc(f, angTo(f, by), f.h.range * 1.15, f.awT > 0 ? Math.PI : .9, i === 3 ? 50 : 22, i === 3 ? { kb: 200 } : {}); })); return 0; } },      // parSrc: the skill's own source (it used to take the attacker's)
   ult: ['쌍검 난무', '가장 가까운 적(4칸 안)에게 붙어 1.5초 동안 12번 베기 (11번 45 + 마지막 X자 405, 합 900, 마지막에 밀쳐냄) · 그동안 기본 공격은 나가지 않음 · 그동안 상대는 30% 느려지고, 멀어지면 순간이동으로 따라붙음 · 무적 아님, 기절하면 끊김', [0, 4 * T], f => {
     const e = nearest(f, 4 * T, null, 0, true); if (!e) return false;
     blinkTo(f, e.x - Math.cos(angTo(f, e)) * 46, e.y - Math.sin(angTo(f, e)) * 46); fxAt(f, 'samult');
@@ -18,7 +19,7 @@ hero('samurai', { p: ['검무', '두 손의 검으로 번갈아 4연타(220 ×3 
     [1, '십자 베기', 'move', '앞으로 2칸 파고들며 두 검으로 X자 베기 · 540 피해 + 1초 동안 30% 둔화', [60, 2 * T], (f, a) => { f.st.hand = 2; lunge(f, a, 2 * T, .15, { end: g => { g.swing = .2; addSwing(g, g.aim); arc(g, g.aim, g.h.range * 1.25, 1.1, 54, { slow: [.7, 1] }); fx('samcut', g.x + Math.cos(g.aim) * 50, g.y + BODY + Math.sin(g.aim) * 50, { ang: 0, gy: g.y + 16 }); } }); }],
     [2, '거합', 'move', '조준 방향으로 순식간에 베고 지나가며 경로 위의 적에게 300 피해 · 2명 이상 베면 쿨타임 절반', [60, px(430)], (f, a, i) => { const r = blink(f, a, px(430)); f.st.lh = f.st.lh === 1 ? 0 : 1; f.st.hand = f.st.lh; f.swing = .22; fxLine('iai', r.x0, r.y0 + BODY, f.x, f.y + BODY, { wid: 'samurai', cos: f.cos, gy: f.y + 16 }); const n = pathHit(f, r.x0, r.y0, f.x, f.y, 34, 30).length; if (n >= 2) later(0, () => { f.scd[i] *= .5; }); }],
     [3, '검 던지기', 'hit', '한 자루를 던져(적을 뚫고 감) 맞은 적마다 400 피해 · 0.35초 뒤 검이 날아간 곳으로 순간이동해 다시 쥠', [0, 5 * T], (f, a) => { emit(f, a, { skill: 1, dmg: 40, range: 5 * T, r: 10, spd: 1400, pierce: 99, shape: 'katana' }); later(.35, () => { if (!f.dead) blink(f, a, 5 * T); }, f); }],
-    [4, '흘려 베기', 'buff', '0.4초 동안 자세 · 그 사이 가까이(2.4칸)에서 오는 공격 한 번을 흘리고 곧바로 4연타 반격 (220 ×3 + 500) · 멀리서 쏜 공격은 그냥 맞음', [0, 110], f => { buff(f, 'parry', .4); }]
+    [4, '흘려 베기', 'buff', '0.4초 동안 자세 · 그 사이 가까이(2.4칸)에서 오는 공격 한 번을 흘리고 곧바로 4연타 반격 (220 ×3 + 500) · 멀리서 쏜 공격은 그냥 맞음', [0, 110], f => { f.st.parSrc = SRC; buff(f, 'parry', .4); }]
   ] });
 let samHand = 1;      // which hand the 사무라이 being drawn swings: 1 right (odd hits) · 0 left (even hits) · 2 both (4th, X) — set in tail.js drawFighter0
 function samIdx(f) { return time - (f.st.la || -9) > .8 ? 0 : (f.st.cb || 0) % 4; }      // which hit of the 4-hit combo comes next (combo drops after 0.8s)
@@ -40,7 +41,7 @@ hero('harald', { p: ['강인한 맷집', '방패와 도끼로 앞에서 버티�
 
 
 
-hero('shade', { p: ['네온 강타', '공격은 범위 안의 적 모두에게 피해 · 기본 공격을 2번 연속으로 하면 다음 공격은 강타: 추가 피해 +43, 상대 0.4초 기절'],
+hero('shade', { p: ['네온 강타', '공격은 범위 안의 적 모두에게 피해 · 기본 공격을 2번 연속으로 하면 다음 공격은 강타: 추가 피해 +42, 상대 0.4초 기절'], pb: 1,      // 42: 5 x STAT_X x xm .85 = 42.5
   cdf: f => .95 * (B(f, 'rage') ? .67 : 1),
   mo(f) { f.st.n = (f.st.n || 0) + 1; return f.st.n % 3 === 0 ? { stun: .4, fn: e => damage(e, 5, f, { raw: 1, extra: 1 }) } : null; },
   ult: ['네온 점멸', '조준 방향으로 길게 점멸하며, 점멸 경로에 있던 모든 상대를 내 앞으로 끌어오고 1.2초 동안 기절시킴', [100, px(620)], (f, a) => { const r = blink(f, a, px(620)); fxLine('shblink', r.x0, r.y0 + BODY, f.x, f.y + BODY, { wid: 'shade', cos: f.cos, gy: f.y + 16, col: CONCEPT_COLOR[conceptOfSkin(skinOf(f.cos, 'shade'))] }); const p = fwd(f, 50, a); pathHit(f, r.x0, r.y0, f.x, f.y, 44, 0, { stun: 1.2, fn: e => { if (!e.minion) blinkTo(e, p.x + rnd(-14, 14), p.y + rnd(-14, 14)); } }); }],
@@ -87,6 +88,7 @@ function portalPair(f, ax, ay, bx, by, t) {
 const landAt = (x, y) => blockedAt(x, y) ? freeNear(x, y) : { x, y };
 hero('portalgun', { p: ['차원 반사', '포탈건 탄환은 벽에 닿으면 최대 3번까지 튕기고, 튕길 때마다 피해가 30% 증가 (최대 495) · 튕긴 탄환이 상대에게 맞으면 대쉬 쿨타임 0.7초 감소'],
   range: 9 * T,
+  pb: 1,
   pre(f, o) { o.bmul = 1.3; o.bcap = 30; o.onHit = (e, b) => { if (b.nb > 0) f.dcd = Math.max(0, f.dcd - .7); }; return o; },
   ult: ['포탈 연결', '내 자리와 조준한 곳에 보라색 포탈 한 쌍을 8초 동안 엶 · 한쪽에 닿으면 반대쪽으로 순간이동 (나만 사용 가능, 나올 때 근처 적에게 198 피해와 약한 넉백, 새로 열면 기존 포탈은 사라짐)', [0, 9 * T], f => {
     const p = aimPt(f, 9 * T), q = landAt(p.x, p.y); f.st.ptT = time + .9; portalPair(f, f.x, f.y, q.x, q.y, 8); }],

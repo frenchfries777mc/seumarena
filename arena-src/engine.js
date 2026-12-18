@@ -275,12 +275,12 @@ const cam = { x: WW / 2, y: WH / 2, s: 1 };
 const keys = {}, mouse = { x: 0, y: 0, down: false };
 let touchMode = false, mouseRel = false, stickM = null, stickA = null, pendingFire = null, wantUlt = false, wantDash = false, wantSk = [false, false];
 
-/* device: 'mobile' or 'pc', picked on the first start (tail.js) and changed in the settings; net.js reads the same key. Until it is picked, a phone or tablet
-   (coarse pointer) counts as mobile. Mobile is tuned for speed first (2026-11-13, user): the canvas is drawn at a lower pixel ratio (RSCALE: 1.25; it used to be lowered by itself while a phone
+/* device: 'mobile' or 'pc', worked out from the device itself (user 2026-12-15: "컴퓨터 모바일 고르지 말고 자동으로 선택되게 해"; it used to be picked on the first start and in the settings,
+   and an old pick in localStorage 'seum_device' is no longer read). A touch screen as the main way in (phone, tablet) = mobile; a mouse or trackpad = pc, also on a laptop that has a touch screen
+   too (touching it still brings up the sticks: touchUi in tail.js). Mobile is tuned for speed first (2026-11-13, user): the canvas is drawn at a lower pixel ratio (RSCALE: 1.25; it used to be lowered by itself while a phone
    can not keep up), no blurred glows (shadowBlur is ignored on the game canvas), far fewer particles (social.js) and a still lobby background (tail.js); pc stays as it was */
-let DEVICE = ''; try { const v = localStorage.getItem('seum_device'); if (v === 'mobile' || v === 'pc') DEVICE = v; } catch (e) { quietErr(e); }
-const devMq = matchMedia('(pointer:coarse)'), deviceGuess = () => devMq.matches ? 'mobile' : 'pc';
-const mobileMode = () => (DEVICE || deviceGuess()) === 'mobile';
+const devMq = matchMedia('(pointer:coarse)'), devFine = matchMedia('(any-pointer:fine)'), deviceGuess = () => devMq.matches || (navigator.maxTouchPoints > 0 && !devFine.matches) ? 'mobile' : 'pc';      // (second test: a touch device whose browser names no main pointer at all)
+const mobileMode = () => deviceGuess() === 'mobile';
 let RSCALE = 1.25;
 /* pc quality (2026-11-13, user: tune a computer too, by how strong it is): PCQ 'auto' | 'high' | 'low' in localStorage seum_pcq (settings row 화질).
    auto starts from what the machine looks like (few cores or little memory: 1.5 instead of 2)
@@ -527,10 +527,13 @@ function damage(e, dmg, by, o) {
   if (e.st && e.st.awCv && e.st.awCv.t > time && !o.cvr && by && by !== e && by.team !== e.team) { const g = e.st.awCv.by; if (g && !g.dead && g !== e) { const r = damage(g, dmg, by, Object.assign({}, o, { cvr: 1 })); g.st.awAbs = (g.st.awAbs || 0) + r; return 0; } }      // (awaken.js) 방패병 아군 엄호 B: the shield bearer takes the hit instead and stores it
   if (!o.px) { dmg *= STAT_X; const ow = by && (by.minion ? by.by : by); if (ow && ow.h && ow.h.xm) dmg *= ow.h.xm; if (ow && ow.h && ow.h.type !== 'melee') dmg *= DMG_RANGED; if (ow && ow.h0 && BAL_DMG[ow.h0.id]) dmg *= BAL_DMG[ow.h0.id]; if (by && by !== e) dmg *= srcDmgMul(o.src || SRC || (o.basic ? '기본 공격' : '')); }   // o.px: already in scaled units (re-entry from onDmg / onDeal) · h.xm = per-hero damage multiplier (balance knob, kits2.js DMG_MUL)
   if (by && !by.minion && !o.raw) dmg *= V(by, 'dmg', 1);
+  if (by && by.tr >= 0) dmg *= trAtk(by, e, o);
+  if (by && by.tr >= 0 && by.team !== e.team && !by.minion) { const k = trk(by); if (k && k.fx === 'slimeAtk' && typeof bgFoes === 'function') { const n = bgFoes(by).length; if (n) { dmg *= 1 + n * k.a[0] / 100; by.st.trT = time; } } }      // 블롭 끈끈한 결속      // 특성 that raises the owner's basic attack
   { const ow = by && (by.minion ? by.by : by); if (ow && B(ow, 'taunt') && ow.b.taunt.v !== e) dmg *= .5; }      // 방패병 도발 표식: a marked fighter deals half to anyone but the shield bearer (herbshield.js)
   if (e.minion) { if (e.onDmg) return e.onDmg(e, dmg, by, o); e.hp -= dmg; if (e.hp <= 0) { e.dead = true; burst(e.x, e.y + BODY, '#cfd3dc', 10, 200); } return dmg; }
   if (e.inv > 0 || B(e, 'inv')) return 0;
   if (e.h.onHurt) { const r = e.h.onHurt(e, dmg, by, o); if (r === 0) return 0; if (r > 0) dmg = r; }
+  { const k = e.tr >= 0 ? trk(e) : null; if (k && k.fx === 'lowDr' && e.hp <= e.mhp * k.a[0] / 100) dmg *= 1 - k.a[1] / 100; }      // 특성 굳센 갑옷 type
   dmg *= V(e, 'dr', 1) * (B(e, 'expose') ? 1.1 : 1);
   if (e.st && e.st.awMk > time) dmg *= 1.25;      // (awaken.js) 제임스 자동 조준: marked enemy takes +25 % (TEMP)
   if (e.h.resist && o.el) dmg *= .7;
@@ -542,7 +545,7 @@ function damage(e, dmg, by, o) {
   ultCharge(by, e, o);
   { const ow = by && (by.minion ? by.by : by); if (ow && ow !== e && ow.h && ow.team !== e.team) { e.lastAtk = { f: ow, t: time }; (e.hitBy || (e.hitBy = new Map())).set(ow, time); } }
   e.lastDmg = { src: o.src || SRC || (o.basic ? '기본 공격' : '패시브'), t: time };
-  if (by && by !== e) { by.dealt = (by.dealt || 0) + dmg; if (!by.minion && by.h.onDeal) by.h.onDeal(by, e, dmg, o); }
+  if (by && by !== e) { by.dealt = (by.dealt || 0) + dmg; if (!by.minion && by.h.onDeal) by.h.onDeal(by, e, dmg, o); if (!by.minion && by.tr >= 0 && by.team !== e.team) trDeal(by, e, dmg, o); }
   if (by && by !== e && !e.minion && by.team !== e.team) { awGain(by, 'dmg', dmg); if (!o.quiet) awGain(by, 'hit', 1); if (o.basic) awGain(by, 'basic', 1); }      // (awaken.js) the awakening gauge
   if (o.quiet) { e.acc += dmg; if (e.acc >= 8 * STAT_X) { addText({ x: e.x + rnd(-10, 10), y: e.y - 70, txt: String(Math.round(e.acc)), life: .6, color: '#ffb347' }); e.acc = 0; } }
   else {
@@ -579,7 +582,14 @@ function circ(by, x, y, r, dmg, o) {
   }
   return out;
 }
-function boom(by, x, y, r, dmg, o) { if (o && o.col) { fx('skillring', x, y, { color: o.col, r }); burst(x, y, o.col, 12, 260); } else fx(r >= 70 ? 'explosion' : 'bombexplode', x, y, { gy: y + 30 }); const hit = circ(by, x, y, r, dmg, Object.assign({ kb: 160 }, o)); if (by && by.h0 && by.h0.id === 'grenade' && hit.length) awGain(by, 'bomb', hit.length); return hit; }      // (awaken.js) 폭발광: enemies caught by a bomb blast
+function boom(by, x, y, r, dmg, o) { trSelfJump(by, x, y, r); return boom0(by, x, y, r, dmg, o); }
+function trSelfJump(f, x, y, r) {      // 폭발광 특성 폭발 점프 (user 2026-12-17): his own bomb landing on him launches him like the old skill
+  if (!f || f.dead || f.minion || !f.h0 || f.h0.id !== 'grenade' || f.h !== f.h0 || f.dash) return; const k = trk(f); if (!k || k.fx !== 'selfJump' || Math.hypot(f.x - x, f.y - y) > r) return;
+  if (time - (f.st.trJ || -9) < .6) return; f.st.trJ = time; f.st.trT = time; const aw = f.awT > 0, a = f.aim;
+  later(0, () => { const hit = foes(f).some(e => !e.dead && Math.hypot(e.x - x, e.y - y) < r);
+    lunge(f, a, 4 * T, .45, { fly: 2, skill: 0, end: g => { if (aw) { circ(g, g.x, g.y, 140, 0, { kb: 520, stun: .4 }); if (typeof awRing === 'function') { awRing(g, g.x, g.y, 140, '#ff7a1a'); awFire(g, g.x, g.y, 100, 3, 6); } } else if (hit) circ(g, g.x, g.y, 90, 0, { kb: 420, stun: .4 }); } }); }, f);
+}
+function boom0(by, x, y, r, dmg, o) { if (o && o.col) { fx('skillring', x, y, { color: o.col, r }); burst(x, y, o.col, 12, 260); } else fx(r >= 70 ? 'explosion' : 'bombexplode', x, y, { gy: y + 30 }); const hit = circ(by, x, y, r, dmg, Object.assign({ kb: 160 }, o)); if (by && by.h0 && by.h0.id === 'grenade' && hit.length) awGain(by, 'bomb', hit.length); return hit; }      // (awaken.js) 폭발광: enemies caught by a bomb blast
 function pathHit(f, x0, y0, x1, y1, w, dmg, o) {       // everybody close to the segment
   o = o || {}; const out = [], dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1;
   for (const e of foes(f)) {
@@ -622,7 +632,7 @@ function leapLand(f, d) {       // a leap that ends inside a wall keeps going to
 function lunge(f, ang, d, dur, o) { f.dash = Object.assign({ t: dur, dx: Math.cos(ang), dy: Math.sin(ang), v: d / dur, hit: new Set(), skill: 1, src: SRC }, o); }
 
 /* ---------- fighters ---------- */
-function makeFighter(team, slot, id, isPlayer, lo0, cos, nick) {
+function makeFighter(team, slot, id, isPlayer, lo0, cos, nick, tr0) {
   const h = HEROES[id], p = spawnPos(team, slot);
   const f = { team, slot, h, h0: h, isPlayer, x: p.x, y: p.y, tx: p.x, ty: p.y, vx: 0, vy: 0, kx: 0, ky: 0, mv: [0, 0], aim: team === 0 ? 0 : Math.PI,
     hp: h.hp * HP_SCALE * (BAL_HP[h.id] || 1), mhp: h.hp * HP_SCALE * (BAL_HP[h.id] || 1), dead: false, respawnT: 0, inv: 1.5, lastHit: -9, lastFire: -9, lastMove: 0, fireCd: 0, ucd: 6, dcd: 0, scd: [0, 0], sk: [null, null],
@@ -632,6 +642,7 @@ function makeFighter(team, slot, id, isPlayer, lo0, cos, nick) {
   const lo = lo0 ? loadoutValid(h, lo0[0], lo0[1]) : isPlayer ? loadoutOf(id) : botLoadout(h);
   f.human = !!isPlayer; f.cos = cos ? cleanCos(cos, id) : botCos(id); f.nick = nick || null; if (f.nick) I18N.keep(f.nick);
   f.sk = lo.map(n => h.skills.find(s => s.n === n)); f.sk0 = f.sk;
+  f.tr = tr0 != null ? (TRAITS[id] && tr0 >= 0 && tr0 < TRAITS[id].length ? tr0 : -1) : isPlayer ? traitOf(id) : -1;      // 특성 in use (-1 none); a remote player's comes in the hello
   if (h.spawn) h.spawn(f);
   return f;
 }
@@ -639,6 +650,94 @@ function loadoutValid(h, a, b) {
   const ea = h.skills.find(s => s.n === a), eb = h.skills.find(s => s.n === b);
   if (!ea || !eb || a === b || eb.only1) { const d = h.skills.filter(s => !s.only1); return [h.skills[0].n, (d.find(s => s.n !== h.skills[0].n) || h.skills[0]).n]; }
   return [a, b];
+}
+/* ---------- 특성 (user 2026-12-17, mockup https://claude.ai/artifact/ACodQovDr9kbe9ZHEdLHCm): one of two small effects per character, opened by mastery tier (MASTERY index: 3 = 실버 I, 6 = 골드 I). Only 제임스, 궁수 and 기사 have them so far; the others are decided one by one with the user.
+   k: kind (atk/move/def/push) = the badge glyph · lit: seconds the in-match badge glows after it worked · hp: glows while hp is under this share. Effects (data above, one kind each): trAtk/damage() (마무리 사격, 코앞 사격, 기습, 굳센 갑옷 types), trDeal (on a basic hit), trDash, trKill, trTick (every frame), pre() in kits1.js (제임스 숨 고르기). Picked per character: traitPick (saved with the prefs), sent to the host in the hello (net.js) */
+const TR_TXT = {      // texts per effect kind: each # is filled from the entry's numbers (a), in order
+  hitHaste: '기본 공격을 맞히면 #초 동안 이동속도 #% 증가', killHaste: '상대를 쓰러뜨리면 #초 동안 이동속도 #% 증가', dashHaste: '대쉬한 뒤 #초 동안 이동속도 #% 증가',
+  lowDr: '체력이 #% 이하일 때 받는 피해 #% 감소', finisher: '체력이 #% 이하인 상대에게 주는 기본 공격 피해 #% 증가', opener: '#초 동안 맞히지 않은 상대를 처음 맞히는 기본 공격 피해 #% 증가',
+  hitDashCd: '기본 공격을 맞히면 대쉬 쿨타임 #초 감소', killHeal: '상대를 쓰러뜨리면 체력 #% 회복', killSkill: '상대를 쓰러뜨리면 스킬 쿨타임 #초 감소', killUlt: '상대를 쓰러뜨리면 궁극기 쿨타임 #초 감소',
+  hitSlow: '기본 공격을 맞히면 #초 동안 상대 이동속도 #% 감소', knock: '#칸 안에 있는 상대를 기본 공격으로 맞히면 살짝 밀쳐 냄', regen: '#초 동안 피해를 받지 않으면 초당 체력 #% 회복',
+  lowHaste: '체력이 #% 이하일 때 이동속도 #% 증가', killDash: '상대를 쓰러뜨리면 #칸 안의 가장 가까운 상대에게 곧바로 돌진', slimeAtk: '점액화된 상대가 하나 늘어날 때마다 주는 피해가 #%씩 커짐',
+  ultHeal: '내 궁극기의 고드름이 나에게 떨어지면 하나마다 체력 #% 회복', morphKill: '변장한 채로 상대를 쓰러뜨리면 변장 시간 #초 늘어남', selfJump: '내가 쏜 폭탄이 내 자리에 떨어지면 그 폭발을 타고 조준 방향으로 높이 뛰어오름 (벽도 넘음)', dashDr: '대쉬한 뒤 #초 동안 받는 피해 #% 감소', near: '#칸 안에 있는 상대에게 주는 기본 공격 피해 #% 증가'
+};
+const trFill = (t, a) => { let i = 0; return t.replace(/#/g, () => a[i++]); };
+const TR_HP = { lowDr: 1, lowHaste: 1 };      // these glow while the hp is under a[0] %
+const TR_LIT = { hitHaste: 0, killHaste: 0, dashHaste: 0, dashDr: 0, hitSlow: 0, regen: .4 };      // seconds the badge glows (0 = the first number)
+function trE(n, k, fx, a, d) { return { n, k, fx, a, d: d || trFill(TR_TXT[fx], a), need: 0, lit: fx in TR_LIT ? (TR_LIT[fx] || a[0]) : 1, hp: TR_HP[fx] ? a[0] / 100 : undefined }; }
+const TRAITS = {      // every number is TEMP: [seconds or % …] in the order the text shows them
+  pistol: [trE('마무리 사격', 'atk', 'finisher', [30, 15]), trE('숨 고르기', 'atk', 'idle', [3, 25], '3초 동안 쏘지 않으면 다음 첫 기본 공격 피해 25% 증가, 탄환 40% 커짐')],
+  bow: [trE('바람 타기', 'move', 'hitHaste', [1, 12]), trE('거리 벌리기', 'push', 'knock', [3])],
+  sword: [trE('추격', 'move', 'killHaste', [3, 20]), trE('굳센 갑옷', 'def', 'lowDr', [40, 10])],
+  shuriken: [trE('기습', 'atk', 'opener', [4, 15]), trE('그림자 걸음', 'def', 'dashDr', [1, 15])],
+  shotgun: [trE('코앞 사격', 'atk', 'near', [3, 12]), trE('흙먼지', 'push', 'hitSlow', [1, 10])],
+  rifle: [trE('전술 재장전', 'atk', 'killSkill', [2]), trE('방탄 조끼', 'def', 'lowDr', [40, 10])],
+  smg: [trE('빠른 손', 'move', 'hitHaste', [1, 8]), trE('침착함', 'def', 'regen', [4, 2])],
+  gloves: [trE('카운터 펀치', 'atk', 'opener', [4, 15]), trE('가벼운 스텝', 'move', 'dashHaste', [1, 15])],
+  grenade: [trE('폭발 점프', 'move', 'selfJump', [], '내가 쏜 폭탄이 내 자리에 떨어지면 그 폭발을 타고 조준 방향으로 높이 뛰어오름 (벽도 넘음)')      /* user 2026-12-17: replaced 뒷불 정리 (random pick); the old 폭발 점프 skill is gone */, trE('폭풍의 눈', 'atk', 'killUlt', [3])],
+  bazooka: [trE('버티기', 'def', 'lowDr', [40, 10]), trE('반동 이용', 'push', 'knock', [3])],
+  wizard: [trE('마나 순환', 'atk', 'killSkill', [2]), trE('서리 마법', 'push', 'hitSlow', [1, 10])],
+  magiccard: [trE('손놀림', 'move', 'hitHaste', [1, 10]), trE('마지막 카드', 'atk', 'finisher', [30, 12])],
+  samurai: [trE('일섬', 'atk', 'opener', [4, 18]), trE('납도 걸음', 'move', 'dashHaste', [1, 15])],
+  harald: [trE('약탈', 'def', 'killHeal', [6]), trE('도끼 밀치기', 'push', 'knock', [2])],
+  shade: [trE('번쩍', 'move', 'dashHaste', [1, 15]), trE('잔광', 'move', 'hitDashCd', [.2])],
+  tionis: [trE('앙코르', 'atk', 'killSkill', [2]), trE('커튼콜', 'atk', 'morphKill', [1])      /* user 2026-12-17: replaced 무대 뒤 (random pick) */],
+  portalgun: [trE('시공 틈', 'push', 'hitSlow', [1, 10]), trE('차원 걸음', 'move', 'dashHaste', [1, 15])],
+  gardener: [trE('새싹', 'def', 'regen', [4, 2]), trE('가시 덩굴', 'push', 'hitSlow', [1, 10])],
+  chef: [trE('간 보기', 'atk', 'finisher', [30, 12]), trE('든든한 한 끼', 'def', 'killHeal', [6])],
+  herbal: [trE('약초 향', 'def', 'regen', [3, 2]), trE('도망 약', 'move', 'lowHaste', [40, 15])],
+  shieldman: [trE('굳건함', 'def', 'lowDr', [40, 12]), trE('방패 밀치기', 'push', 'knock', [2])],
+  brute: [trE('질주', 'move', 'dashHaste', [1, 20]), trE('불굴', 'def', 'lowDr', [40, 12])],
+  bounty: [trE('추적', 'atk', 'opener', [4, 15]), trE('두둑한 수당', 'def', 'killHeal', [5])],
+  nightknight: [trE('밤 그림자', 'move', 'dashHaste', [1, 15]), trE('밤의 추격', 'move', 'killDash', [6])      /* user 2026-12-17: replaced 달빛 일격 (random pick) */],
+  blob: [trE('끈적한 몸', 'push', 'hitSlow', [1, 10]), trE('끈끈한 결속', 'atk', 'slimeAtk', [12])      /* user 2026-12-17: replaced 말랑한 몸 (random pick) */],
+  icy: [trE('서리 갑옷', 'def', 'lowDr', [40, 10]), trE('얼음 샘', 'def', 'ultHeal', [8])      /* user 2026-12-17: replaced 눈보라 (random pick); 8 % TEMP */]
+};
+for (const id in TRAITS) TRAITS[id].forEach((t, i) => { t.need = i ? 6 : 3; });      // the first opens at 실버 I (mastery index 3), the second at 골드 I (6)
+const trk = f => f && f.tr >= 0 && f.h0 && TRAITS[f.h0.id] ? TRAITS[f.h0.id][f.tr] : null;      // the 특성 in use
+function trBuff(f, k, t, v) { const o = f.b[k]; if (o && o.t > 0 && (k === 'haste' ? o.v >= v : o.v <= v)) return; buff(f, k, t, v); }      // never cuts a better buff that is already running
+function trProc(f, gap) { if (time - (f.st.trP || -9) < gap) return false; f.st.trP = time; return true; }      // a shotgun's many pellets count once
+function trAtk(by, e, o) {      // damage() multiplier for the owner's basic attack: 마무리 사격 type, 코앞 사격, 기습 type
+  const k = trk(by); if (!k || by.minion || by.team === e.team || !e.mhp) return 1;
+  if ((o.src || SRC || (o.basic ? '기본 공격' : '')) !== '기본 공격') return 1; const a = k.a; let m = 1;
+  if (k.fx === 'finisher' && e.hp <= e.mhp * a[0] / 100) m = 1 + a[1] / 100;
+  else if (k.fx === 'near' && dist(by, e) <= a[0] * T) m = 1 + a[1] / 100;
+  else if (k.fx === 'opener') { const t = e.hitBy && e.hitBy.get(by); if (t == null || time - t > a[0]) m = 1 + a[1] / 100; }
+  if (m !== 1) by.st.trT = time; return m;
+}
+function trDeal(f, e, d, o) {      // called from damage() for every hit an owner with a 특성 lands
+  const k = trk(f); if (!k || !(o.basic || SRC === '기본 공격') || e.dead || e.minion) return; const a = k.a;
+  if (k.fx === 'hitHaste') { if (trProc(f, .2)) { trBuff(f, 'haste', a[0], 1 + a[1] / 100); f.st.trT = time; } }
+  else if (k.fx === 'hitDashCd') { if (trProc(f, .2)) { f.dcd = Math.max(0, f.dcd - a[0]); f.st.trT = time; } }
+  else if (k.fx === 'hitSlow') { buff(e, 'slow', a[0], 1 - a[1] / 100); f.st.trT = time; }
+  else if (k.fx === 'knock') { if (dist(f, e) < a[0] * T && trProc(f, .25)) { knock(e, f.x, f.y, 160); f.st.trT = time; } }
+}
+function trDash(f) {      // right after a dash starts
+  const k = trk(f); if (!k) return;
+  if (k.fx === 'dashHaste') { trBuff(f, 'haste', k.a[0], 1 + k.a[1] / 100); f.st.trT = time; } else if (k.fx === 'dashDr') { trBuff(f, 'dr', k.a[0], 1 - k.a[1] / 100); f.st.trT = time; }
+}
+function trKill(f, e) {      // the owner knocked someone out
+  const k = trk(f); if (!k || f.dead) return; const a = k.a;
+  if (k.fx === 'killHaste') trBuff(f, 'haste', a[0], 1 + a[1] / 100);
+  else if (k.fx === 'killHeal') heal(f, f.mhp * a[0] / 100 / STAT_X);
+  else if (k.fx === 'killSkill') { f.scd[0] = Math.max(0, f.scd[0] - a[0]); f.scd[1] = Math.max(0, f.scd[1] - a[0]); }
+  else if (k.fx === 'killUlt') f.ucd = Math.max(0, f.ucd - a[0]);
+  else if (k.fx === 'killDash') { if (f.dash) return; let b = null, bd = a[0] * T; for (const g of fighters) if (g !== e && !g.dead && !g.minion && g.team !== f.team && !B(g, 'stealth')) { const d = dist(f, g); if (d < bd) { bd = d; b = g; } } if (!b) return; const ang = angTo(f, b); lunge(f, ang, Math.max(0, bd - 40), .22, { skill: 0 }); }      // 흑기사 밤의 추격
+  else if (k.fx === 'morphKill') { if (!f.st.morph || !f.b.morph || !(f.b.morph.t > 0)) return; f.b.morph.t += a[0]; }      // 티오니스 커튼콜
+  else return; f.st.trT = time;
+}
+function trTick(f, dt) {      // every frame: 침착함 type (heal when left alone), 도망 약
+  const k = trk(f); if (!k) return;
+  if (k.fx === 'regen') { if (time - f.lastHit >= k.a[0] && f.hp < f.mhp) { f.hp = Math.min(f.mhp, f.hp + f.mhp * k.a[1] / 100 * dt); f.st.trT = time; } }
+  else if (k.fx === 'lowHaste' && f.hp <= f.mhp * k.a[0] / 100) trBuff(f, 'haste', .25, 1 + k.a[1] / 100);
+}
+let traitPick = {};
+const traitOpen = (id, i) => { try { return masteryOf(id).i >= TRAITS[id][i].need; } catch (e) { return false; } };
+function traitOf(id) {      // the one in use: the picked one when it is open, else the first open one, else -1
+  const t = TRAITS[id]; if (!t) return -1; const p = traitPick[id];
+  if (p >= 0 && p < t.length && traitOpen(id, p)) return p;
+  for (let i = 0; i < t.length; i++) if (traitOpen(id, i)) return i;
+  return -1;
 }
 function loadoutOf(id) { const h = HEROES[id], l = loadouts[id], d = loadoutValid(h, h.skills[0].n, (h.skills[1] || h.skills[0]).n); if (!l) return d; const lo = loadoutValid(h, l[0], l[1]); return typeof skOpen !== 'function' || lo.every(n => skOpen(id, n)) ? lo : d; }      // a locked skill (social.js skOpen) falls back to the first two
 function botLoadout(h) { const p = mix(h.skills.slice()); let a = p[0], b = p.find(s => s !== a && !s.only1); if (!b) { b = a; a = p.find(s => s !== b) || a; } return loadoutValid(h, a.n, b.n); }
@@ -665,7 +764,7 @@ function setup(withPlayer, humans) {
   const used = new Set(humans.map(h => h.hero)), pool = mix(ROSTER.filter(k => !used.has(k)));
   for (let team = 0; team < nt; team++) for (let i = 0; i < per; i++) {
     const hm = grid[team][i];
-    const f = makeFighter(team, per === 1 ? 1 : i, hm ? hm.hero : pool.pop(), !!(hm && hm.local), hm && hm.lo, hm && hm.cos, hm && hm.name);
+    const f = makeFighter(team, per === 1 ? 1 : i, hm ? hm.hero : pool.pop(), !!(hm && hm.local), hm && hm.lo, hm && hm.cos, hm && hm.name, hm && hm.tr);
     if (hm) { f.human = true; if (hm.local) player = f; if (hm.remote) { f.remote = hm.remote; f.netIn = null; hm.remote.f = f; hm.remote.fi = fighters.length; } }
     fighters.push(f);
   }
@@ -747,7 +846,7 @@ function dashCdOf(f) { return f.h.dashCd ? f.h.dashCd(f) : 1.5; }
 function tryDash(f, dx, dy) {
   if (f.dcd > 0 || !canAct(f) || B(f, 'root') || f.form === 'sub' || (!dx && !dy)) return false;
   if (carrying(f)) return false;      // 깃발 뺏기 (user 2026-12-12: dash spam alone still scored easily, after the half dash of 12-11): no dash at all while carrying the flag (flagStep keeps the button on cooldown)
-  f.dash = { t: .16, dx, dy, v: DASH_D / .16 }; f.dcd = dashCdOf(f); f.lastDash = time;
+  f.dash = { t: .16, dx, dy, v: DASH_D / .16 }; f.dcd = dashCdOf(f); f.lastDash = time; if (f.tr >= 0) trDash(f);
   awGain(f, 'dash', 1);      // (awaken.js) 네온's condition
   fxAt(f, 'dash', { dir: 1, rot: +Math.atan2(dy, dx).toFixed(2), color: TC(f.team) });
   if (f.isPlayer) sfx(400, .1, 'triangle', .05, 2);
@@ -766,6 +865,7 @@ function kill(e, by) {
   // 2026-11-12 (user): a death with no enemy killer (safe zone, lava, vents, self) goes to the last enemy who hit them within 5 s
   if ((!by || by === e || !by.h) && e.lastAtk && time - e.lastAtk.t <= 5 && fighters.includes(e.lastAtk.f)) by = e.lastAtk.f;
   e.lastAtk = null;
+  if (by && by !== e && by.h && !by.minion && by.tr >= 0 && by.team !== e.team && !by.dead) trKill(by, e);      // 특성 on a knock-out
   if (e.hitBy) { for (const [ow, t] of e.hitBy) if (ow !== by && time - t <= 3 && fighters.includes(ow) && by && by !== e && by.h && ow.team === by.team) ow.ast = (ow.ast || 0) + 1; e.hitBy = null; }      // user 2026-11-26: assist = enemy who hit within 3 s before the death (not the killer), once per death
   if (by && by !== e && by.awT > 0) { const ab = awBoost(by); if (ab && ab.kill) ab.kill(by, e); }      // (awaken.js) a kill made while awakened
   if (e.h.onDeath) e.h.onDeath(e);
@@ -1032,6 +1132,7 @@ function updateFighter(f, dt) {
   for (const k of Object.keys(f.b)) { const o = f.b[k]; if (o && o.t > 0) { o.t -= dt; if (o.t <= 0 && o.end) withSrc(o.src, () => o.end(f)); if (f.dead) return; } }       // an end() can kill the fighter (kill() swaps f.b for a fresh {}): do not read the old keys from the new object
   while (f.recent.length && time - f.recent[0][0] > 3) f.recent.shift();
   if (h.tick) h.tick(f, dt);
+  if (f.tr >= 0) trTick(f, dt);
   poisonTick(f, dt);
   if (f.dead) return;
   for (let i = f.dots.length - 1; i >= 0; i--) { const d = f.dots[i]; d.t -= dt; d.tick -= dt; if (d.tick <= 0) { d.tick += .5; withSrc(d.src, () => damage(f, d.dps * .5, d.by, { quiet: 1, el: 1, raw: 1 })); if (f.dead) return; } if (d.t <= 0) f.dots.splice(i, 1); }
