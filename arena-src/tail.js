@@ -130,8 +130,11 @@ function drawBars(f) {
   if (curMode === 'star' && f.star) { const sy = y - 30, tx = String(f.star); starIcon(ctx, f.x - 9, sy, 9); ctx.font = '800 15px Rajdhani, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 4; ctx.strokeStyle = '#0c0e13'; ctx.fillStyle = '#ffd34d'; ctx.strokeText(tx, f.x + 2, sy + 5); ctx.fillText(tx, f.x + 2, sy + 5); ctx.textAlign = 'center'; }      // 리워드 헌터: what this fighter is worth
   if (f.h && f.h.id === 'bounty' && typeof bhB === 'function' && bhB(f) > 0) { const n = bhB(f), sy = y - 30, cx = f.x - 14 + (curMode === 'star' && f.star ? 34 : 0), tx = n + '/' + BH.maxB; ctx.fillStyle = '#ffd34d'; ctx.beginPath(); ctx.arc(cx, sy, 8, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#7a4a00'; ctx.font = '800 12px Rajdhani, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('$', cx, sy + 4); ctx.font = '800 15px Rajdhani, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 4; ctx.strokeStyle = '#0c0e13'; ctx.fillStyle = n >= BH.maxB ? '#ff8a3d' : '#ffd34d'; ctx.strokeText(tx, cx + 11, sy + 5); ctx.fillText(tx, cx + 11, sy + 5); ctx.textAlign = 'center'; }      // 현상금 사냥꾼: bounty stacks over the head (user 2026-12-11 "현상금 스택 좀 나타내")
   ctx.fillStyle = '#0c0e13'; ctx.beginPath(); ctx.roundRect(x - 2, y - 2, w + 4, 11, 4); ctx.fill();
+  if (f.h0.id === 'icy' && st.ib) icBars(f, x, y, w, st.morph ? '#7ef0a8' : (B(f, 'infect') || st.pn) ? '#8dff7c' : col);      // 아이시: one slot per snowball (icy.js)
+  else {
   hpGhost(f, x, y, w);      // (fx.js: white trail of the hp just lost)
   ctx.fillStyle = st.morph ? '#7ef0a8' : (B(f, 'infect') || st.pn) ? '#8dff7c' : col; ctx.beginPath(); ctx.roundRect(x, y, Math.max(0, w * f.hp / f.mhp), 7, 3); ctx.fill();
+  }
   if (f.shield > 0) { ctx.fillStyle = '#7ef0a8'; ctx.fillRect(x, y - 4, w * Math.min(1, f.shield / (50 * SX)), 2); }
   let s = '';
   if (B(f, 'stun')) s = '기절'; else if (B(f, 'charm')) s = '조종'; else if (B(f, 'root')) s = '속박'; else if (B(f, 'mute')) s = '봉인'; else if (B(f, 'blind')) s = '실명'; else if (st.pn) s = '독 ' + st.pn; else if (B(f, 'infect')) s = '감염'; else if (B(f, 'slow')) s = '둔화';
@@ -325,10 +328,10 @@ function render() {
   }
 }
 /* touch layout: on when the device has a coarse pointer or a touch has been seen */
-const STICK_R = 54, coarseMq = matchMedia('(pointer:coarse)');
+const STICK_R = 54;
 let safeIn = { l: 0, r: 0, b: 0 };
 function readSafe() { const p = $('safeProbe'); if (!p) return; const cs = getComputedStyle(p); safeIn = { l: parseFloat(cs.paddingLeft) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0 }; }
-const touchUi = () => touchMode || coarseMq.matches || DEVICE === 'mobile';
+const touchUi = () => touchMode || mobileMode();
 const stickHome = atk => ({ x: atk ? W - 96 - Math.max(0, safeIn.r - 8) : 96 + Math.max(0, safeIn.l - 8), y: H - 96 - safeIn.b });
 function touchUiSync() { document.body.classList.toggle('touchUi', touchUi()); }
 addEventListener('resize', () => { readSafe(); touchUiSync(); });
@@ -389,6 +392,12 @@ function addFeed(owner, victim, src) {
   while (feed.children.length > 3) feed.firstChild.remove();
   setTimeout(() => d.remove(), 3500);
 }
+function trHud() {      // the 특성 badge next to the awakening bar
+  const el = $('trBadge'), f = player, id = f && f.h0 && f.h0.id, ti = f ? (f.tr != null ? f.tr : traitOf(chosen)) : -1, k = id && TRAITS[id] && ti >= 0 ? TRAITS[id][ti] : null;
+  if (!k) { if (!el.hidden) el.hidden = true; return; }
+  if (el._k !== k) { el._k = k; el.innerHTML = trHex(k.k); el.title = k.n; }
+  el.hidden = false; el.classList.toggle('on', k.hp ? !f.dead && f.hp <= f.mhp * k.hp : f.st && time - (f.st.trT || -99) < (k.lit || 1));
+}
 function showPlayUi(on) { if (!on) { const a = $('awBar'); if (a) { a.hidden = true; a._k = null; } } hud.hidden = feed.hidden = ultBtn.hidden = dashBtn.hidden = skBtn[0].hidden = skBtn[1].hidden = soundBtn.hidden = $('emoteBtn').hidden = $('chatBtn').hidden = $('setBtn').hidden = $('chatFeed').hidden = !on; if (!on) { setOpen(false); notice.hidden = true; emoteWheel(false); chatOpen(false); pvClear(); } }
 function tapBtnUi(b, fn) { b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); }); }
 
@@ -445,14 +454,13 @@ $('setLobbyBtn').addEventListener('click', () => setOpen(true));
 tapBtnUi($('setBtn'), () => setOpen(true));
 addEventListener('keydown', e => { if (setEl.hidden) return; if (e.code === 'Escape') { if (!$('credWin').hidden) $('credWin').hidden = true; else setOpen(false); } e.stopPropagation(); }, true);   // the game does not see keys while the window is open
 
-/* ---------- device (모바일 / 컴퓨터): picked once on the first start, changed in the settings (engine.js DEVICE; net.js reads the same key) ---------- */
-function devFill() { const cur = DEVICE || deviceGuess(); for (const b of document.querySelectorAll('[data-dev]')) { const on = b.dataset.dev === cur; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } document.body.classList.toggle('mob', cur === 'mobile'); if (typeof pcqFill === 'function') pcqFill(); }
-function setDevice(v) {
-  DEVICE = v; try { localStorage.setItem('seum_device', v); } catch (e) { quietErr(e); }
-  RSCALE = rsStart(); resize(); touchUiSync(); devFill(); lastHud = '';
+/* ---------- device (모바일 / 컴퓨터): worked out by engine.js mobileMode, no longer picked (user 2026-12-15). devApply runs again when the device's pointer changes while the game is open ---------- */
+function devFill() { document.body.classList.toggle('mob', mobileMode()); if (typeof pcqFill === 'function') pcqFill(); }
+function devApply() {
+  RSCALE = rsStart(); if (typeof batApply === 'function' && SET.bat) batApply(); resize(); touchUiSync(); devFill(); lastHud = '';
   try { if (typeof window.netDeviceChanged === 'function') window.netDeviceChanged(); } catch (e) { quietErr(e); }
 }
-for (const b of document.querySelectorAll('#setDev [data-dev]')) b.addEventListener('click', () => setDevice(b.dataset.dev));
+for (const q of [devMq, devFine]) { try { if (q.addEventListener) q.addEventListener('change', devApply); else q.addListener(devApply); } catch (e) { quietErr(e); } }
 function pcqFill() { const r = $('setPcq'); if (r) r.hidden = false; for (const b of document.querySelectorAll('#setPcq [data-pcq]')) { const on = b.dataset.pcq === PCQ; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
 for (const b of document.querySelectorAll('#setPcq [data-pcq]')) b.addEventListener('click', () => {
   PCQ = b.dataset.pcq; try { localStorage.setItem('seum_pcq', PCQ); localStorage.removeItem('seum_pcauto'); } catch (e) { quietErr(e); }      // (picking 자동 again starts the measuring over)
@@ -460,11 +468,6 @@ for (const b of document.querySelectorAll('#setPcq [data-pcq]')) b.addEventListe
 });
 pcqFill();
 devFill();
-if (!DEVICE && $('devPick')) {
-  const dp = $('devPick'); dp.hidden = false;
-  for (const b of dp.querySelectorAll('[data-dev]')) b.addEventListener('click', () => { setDevice(b.dataset.dev); dp.hidden = true; });
-  dp.addEventListener('keydown', e => e.stopPropagation(), true);
-}
 
 /* ---------- lobby ---------- */
 /* game modes: the engine's MODES registry ({id,name,size,maps,ready}) when it exists; until then the same four, with only the current rules playable */
@@ -492,7 +495,7 @@ function modeApply() {
   if (typeof modeChoice !== 'undefined') modeChoice = modeSel;
   if (mapChoice >= 0 && !modeMaps().includes(mapChoice)) { const i = mapByMode[mapKey(modeCur())]; mapChoice = Number.isInteger(i) && modeMaps().includes(i) ? i : -1; }      // a choice from another list (an older save): the group's remembered map, or random
 }
-try { const s = JSON.parse(localStorage.getItem('seumArena') || '{}'); if (HEROES[s.c]) chosen = s.c; if (s.m >= -1 && s.m < MAPS.length) mapChoice = s.m | 0; if (s.l && typeof s.l === 'object') loadouts = s.l; if (typeof s.g === 'string') modeSel = s.g; if (s.mm && typeof s.mm === 'object') mapByMode = s.mm; { const up = i => { const j = MAPS.findIndex(m => m.was === i); return j >= 0 ? j : i; }; mapChoice = up(mapChoice); for (const k in mapByMode) mapByMode[k] = up(mapByMode[k]); } } catch (e) { quietErr(e); }      // (a choice saved before 2026-12-14 points at a 25 x 17 map: its 31 x 21 version)
+try { const s = JSON.parse(localStorage.getItem('seumArena') || '{}'); if (HEROES[s.c]) chosen = s.c; if (s.m >= -1 && s.m < MAPS.length) mapChoice = s.m | 0; if (s.l && typeof s.l === 'object') loadouts = s.l; if (s.tp && typeof s.tp === 'object') traitPick = s.tp; if (typeof s.g === 'string') modeSel = s.g; if (s.mm && typeof s.mm === 'object') mapByMode = s.mm; { const up = i => { const j = MAPS.findIndex(m => m.was === i); return j >= 0 ? j : i; }; mapChoice = up(mapChoice); for (const k in mapByMode) mapByMode[k] = up(mapByMode[k]); } } catch (e) { quietErr(e); }      // (a choice saved before 2026-12-14 points at a 25 x 17 map: its 31 x 21 version)
 /* 듀얼 배틀 picks: slot 1 is always `chosen`, duelMore = slots 2 and 3 (null = empty, the engine fills an empty slot with a random hero) */
 let duelMore = [null, null], DSLOT = 0;
 try { const s = JSON.parse(localStorage.getItem('seumArena') || '{}'); if (Array.isArray(s.dl)) duelMore = [0, 1].map(i => HEROES[s.dl[i]] ? s.dl[i] : null); } catch (e) { quietErr(e); }
@@ -513,13 +516,14 @@ function renderDuelLine() {
     box.append(b);
   });
 }
-const savePrefs = () => { mapByMode[mapKey(modeCur())] = mapChoice; try { localStorage.setItem('seumArena', JSON.stringify({ c: chosen, m: mapChoice, l: loadouts, g: modeSel, mm: mapByMode, dl: duelMore })); } catch (e) { quietErr(e); } if (typeof cloudMark === 'function') cloudMark(); };
+const savePrefs = () => { mapByMode[mapKey(modeCur())] = mapChoice; try { localStorage.setItem('seumArena', JSON.stringify({ c: chosen, m: mapChoice, l: loadouts, tp: traitPick, g: modeSel, mm: mapByMode, dl: duelMore })); } catch (e) { quietErr(e); } if (typeof cloudMark === 'function') cloudMark(); };
 const KIND_LABEL = { melee: '근접', shot: '원거리', flame: '방사', cone: '흡입' }, SK_LABEL = { hit: '공격', move: '이동', buff: '강화' };
 /* skill / passive / ult texts are written in melee units; ranged heroes really deal DMG_RANGED more (engine.js damage), so their damage numbers are scaled when shown */
 function dmgDesc(h, t, km) {      // km: the source multiplier (engine.js DMG_SKILL for a skill's text, DMG_ULT for the ultimate's)
   const m = (h && h.type !== 'melee' && typeof DMG_RANGED === 'number' ? DMG_RANGED : 1) * (h && typeof BAL_DMG === 'object' && BAL_DMG[h.id] || 1) * (km || 1); if (m === 1 || !t) return t;      // BAL_DMG: 2026-11-26 balance pass (TEMP)
   const r = v => String(Math.round(+v * m));
   return t.replace(/(최소\s*)(\d+)(\s*~\s*최대\s*)(\d+)/g, (a, p, x, s, y) => p + r(x) + s + r(y))
+    .replace(/(\d{2,})(\s*×\s*\d+\s*\+[^\d()]*)(\d{2,})(?=\))/g, (a, x, s, y) => r(x) + s + r(y))      // "220 ×3 + 넷째 타 X자 500)" (사무라이 검무)
     .replace(/(피해가[^()]*\(최대\s*)(\d{2,})(?=\))/g, (a, p, x) => p + r(x))
     .replace(/(^|[^\d.])(\d{2,})(?![\d.%배초칸])(?=\s*피해)(?!\s*피해를\s*막)/g, (a, p, x) => p + r(x))      // (no lookbehind: older Safari cannot parse it)
     .replace(/((?:피해|데미지)\s*\+?)(\d{2,})(?![\d.%배초칸])/g, (a, p, x) => p + r(x));
@@ -527,7 +531,7 @@ function dmgDesc(h, t, km) {      // km: the source multiplier (engine.js DMG_SK
 function attackText(h) {
   const SX = (typeof STAT_X === 'number' ? STAT_X : 1) * (h.xm || 1) * (h.type !== 'melee' && typeof DMG_RANGED === 'number' ? DMG_RANGED : 1) * (typeof DMG_BASIC === 'number' ? DMG_BASIC : 1) * (typeof BAL_DMG === 'object' && BAL_DMG[h.id] || 1), rd = v => Math.round(v), cd0 = (() => { try { return h.cdf ? h.cdf({ h, b: {}, st: {} }) : h.cd; } catch (e) { return h.cd; } })(), cd = Math.round(cd0 * (typeof ATK_CD_MUL === 'number' ? ATK_CD_MUL : 1) * 100) / 100;      // shown as the game really deals it: BAL_DMG and the x ATK_CD_MUL cooldown included (2026-12-11)      // h.xm: this character's own damage multiplier
   const tiles = (h.range / T).toFixed(1) + '칸';
-  if (h.type === 'melee') return '데미지 ' + rd(h.dmg * SX) + ' · 쿨타임 ' + cd + '초 · 근접 사거리 ' + tiles + (h.w.thrust ? ' · 앞으로 찌르기' : ' · 넓게 휘두르기') + (h.w.kbMult ? ' · 크게 밀쳐 냄' : '');
+  if (h.type === 'melee') return '데미지 ' + (h.combo ? rd(h.combo[0] * SX) + ' ×' + h.combo[2] + ' + ' + rd(h.combo[1] * SX) : rd(h.dmg * SX)) + ' · 쿨타임 ' + cd + '초 · 근접 사거리 ' + tiles + (h.w.thrust ? ' · 앞으로 찌르기' : ' · 넓게 휘두르기') + (h.w.kbMult ? ' · 크게 밀쳐 냄' : '');
   if (h.type === 'flame') return '누르고 있는 동안 화염 방사 · 초당 ' + rd(FLAME_DIRECT_DPS * SX) + ' 피해 · 사거리 ' + tiles + ' · 쏜 시간이 합쳐서 9초가 되면 2초간 과열';
   if (h.type === 'cone') return '데미지 ' + rd(h.dmg * SX) + ' · 쿨타임 ' + cd + '초 · 사거리 ' + tiles;
   return '데미지 ' + (h.id === 'bow' ? rd(10 * SX) + '~' + rd(36 * SX) : rd(h.dmg * SX)) + (h.count > 1 ? ' × ' + h.count + '발' : '') + (h.burst > 1 ? ' · ' + h.burst + '연발' : '') + ' · 쿨타임 ' + cd + '초 · 사거리 ' + tiles + (h.splash ? ' · 폭발 범위 피해' : '') + (h.pierce ? ' · 한 명 관통' : '');
@@ -631,24 +635,77 @@ function drawIcon(canvas, id) {
   drawStick(c, id, '#cfd3dc', .3, 0, 0, 0, null);
 }
 let viewing = null;
+/* ---- the character window (user 2026-12-17, mockup https://claude.ai/artifact/ACodQovDr9kbe9ZHEdLHCm) ---- */
+let cwId = null;      // the character shown on the left (the viewed one, or the picked one while the list is open)
+const TR_GLYPH = {
+  atk: '<circle cx="24" cy="24" r="7.5" fill="none" stroke="#fff" stroke-width="3"/><path d="M24 11v7M24 30v7M11 24h7M30 24h7" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
+  move: '<path d="M14 15l9 9-9 9M25 15l9 9-9 9" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  def: '<path d="M24 12l10 3.5v8c0 6.5-4.3 10.8-10 13-5.7-2.2-10-6.5-10-13v-8z" fill="#fff"/>',
+  push: '<path d="M13 24h14M22 16l8 8-8 8" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M35 14v20" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>',
+  lock: '<rect x="16" y="23" width="16" height="12" rx="2.5" fill="#8890a4"/><path d="M19 23v-3.5a5 5 0 0 1 10 0V23" fill="none" stroke="#8890a4" stroke-width="3"/>'
+};
+const trHex = (k, lock) => '<svg class="hex" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2 43 13v22L24 46 5 35V13z" fill="' + (lock ? '#232733' : '#8a5cf0') + '"/><path d="M24 2 43 13 24 24 5 13z" fill="' + (lock ? '#2b303d' : '#a583ff') + '"/>' + TR_GLYPH[lock ? 'lock' : k] + '</svg>';
+const TR_KIND = { atk: '공격', move: '이동', def: '방어', push: '제어' };
+const cwEl = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+function cwLogo(ri) { const c = document.createElement('canvas'); drawMasteryLogo(c, ri); return c; }
+function cwIcon(id) {
+  const c = document.createElement('canvas'); c.className = 'pc'; c.width = c.height = 228; const x = c.getContext('2d'), lk = typeof heroLocked === 'function' && heroLocked(id);
+  x.translate(98, 204); x.scale(2.9, 2.9); drawStick(x, id, '#3fe0c5', .3, 0, 0, 0, lk ? null : myCos(id)); return c;      // mint like the lobby figure (user 2026-12-18: 민트색이어야 함)
+}
+function cwDraw(cv, id) {      // the big figure: it fills the left stage
+  const r = cv.parentNode.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1), w = Math.round(r.width * d), hh = Math.round(r.height * d); if (w < 4 || hh < 4) return;
+  if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; }
+  const c = cv.getContext('2d'), u = Math.min(hh / 88, w / 104), t = performance.now();
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, hh);
+  c.translate(w * .43 - (id === 'shade' ? 16 * u / 1.8 : 0), hh - 6 * u); c.scale(u, u);
+  const br = Math.sin(t / 620); c.scale(1 - .012 * br, 1 + .02 * br);
+  drawStick(c, id, '#3fe0c5', .3, 0, 0, t / 1000, myCos(id));
+}
+function cwLeft(id) {      // name, weapon line, mastery plate
+  cwId = id; const h = HEROES[id]; $('weaponPortraitName').textContent = h.name; $('cwScreenMc') && 0;
+  const sub = $('cwSub'); sub.textContent = ''; sub.append(h.wname + ' · ' + KIND_LABEL[h.type]);
+  for (const x of attackText(h).split(' · ')) if (!/^(데미지|쿨타임|사거리|근접 사거리)/.test(x)) sub.append(cwEl('i', '', x));
+  const m = masteryOf(id), st = achSt(), mas = $('cwMas'); mas.textContent = ''; $('cwL').style.setProperty('--mc', m.col); mas.style.setProperty('--mc', m.col);
+  const mt = cwEl('div', 'mt'), mr = cwEl('div', 'mr'), bar = cwEl('span'), fl = cwEl('i'); fl.style.width = Math.round(m.into / m.need * 100) + '%'; bar.append(fl);
+  mr.append(cwEl('b', '', m.name), bar, cwEl('small', '', m.top ? m.mp.toLocaleString('en-US') : m.into + ' / ' + m.need));
+  mt.append(mr, cwEl('p', '', (st.hg[id] | 0) + '판 · ' + (st.hn[id] | 0) + '승 · ' + (st.hk[id] | 0).toLocaleString('en-US') + '킬 · 최고 ' + (st.hb[id] | 0) + '킬'));
+  mas.append(cwLogo(m.i), mt);
+}
+function cwList() { const id = isDuelMode(modeSel) ? (duelIds()[DSLOT] || chosen) : chosen; cwLeft(id); const b = $('weaponLockBtn'); b.textContent = '확인'; b.disabled = false; $('weaponBackListBtn').textContent = '자세히 보기'; }
+function cwTraits(id) {      // the 특성 cards of one character (none for characters that have none yet)
+  const box = $('cwTraits'); if (!box) return; box.textContent = ''; const t = TRAITS[id]; if (!t) { box.hidden = true; return; } box.hidden = false;
+  const open = t.filter((x, i) => traitOpen(id, i)).length, use = traitOf(id);
+  box.append(cwEl('div', 'cwHead tr', open > 1 ? '특성 · 둘 중 하나를 골라 쓰세요' : open === 1 ? '특성 · 1개 열림' : '특성 · 마스터리가 오르면 열려요'));
+  const g = cwEl('div'); g.id = 'cwTraitsBox';
+  t.forEach((x, i) => {
+    const lock = !traitOpen(id, i), c = cwEl('div', 'cwTr' + (lock ? ' lock' : use === i ? ' on' : '')); c.innerHTML = trHex(x.k, lock);
+    const tt = cwEl('div', 'tt'); tt.append(cwEl('b', '', x.n), cwEl('i', '', TR_KIND[x.k]), cwEl('p', '', x.d)); c.append(tt);
+    if (lock) { const nd = cwEl('div', 'need'), mm = MASTERY[x.need]; nd.style.setProperty('--mc', mm.col); nd.append(cwLogo(x.need), cwEl('b', '', mm.name)); c.append(nd); }
+    else { const b = cwEl('button', '', use === i ? '사용 중' : '고르기'); b.type = 'button'; b.id = 'tr-' + id + '-' + i; b.addEventListener('click', () => { traitPick[id] = i; savePrefs(); cwTraits(id); markMastery(); }); c.append(b); }
+    g.append(c);
+  });
+  box.append(g);
+}
 function buildChars() {
   const grid = $('weaponGrid');
   for (const id of ROSTER) {
     const h = HEROES[id], b = document.createElement('button');
     b.type = 'button'; b.className = 'wpnCard'; b.dataset.wid = id; b.id = 'char-' + id;
-    const cvs = document.createElement('canvas'); drawIcon(cvs, id);
-    const n = document.createElement('div'); n.className = 'wn'; n.textContent = h.name;
-    const k = document.createElement('div'); k.className = 'wk'; k.textContent = h.wname + ' · ' + KIND_LABEL[h.type];
-    const m = document.createElement('div'), mb = document.createElement('span'), mf = document.createElement('i'); m.className = 'wm'; mb.className = 'wmBar'; mb.append(mf); m.append(document.createElement('b'), mb);
-    b.append(cvs, n, k, m);
+    const ml = cwEl('canvas', 'ml'), n = cwEl('div', 'wn', h.name), k = cwEl('div', 'wk', h.wname + ' · ' + KIND_LABEL[h.type]), wb = cwEl('span', 'wb'); wb.append(cwEl('i'));
+    b.append(cwIcon(id), ml, n, k, wb);
     if (typeof heroLocked === 'function' && heroLocked(id)) { b.classList.add('heroLock'); const lk = document.createElement('div'); lk.className = 'hLock'; lk.textContent = '🔒 ' + (id === 'chef' && typeof tkOn === 'function' && tkOn() ? '시즌 뽑기' : '잠김'); b.append(lk); }      // (셰프: chef.js / season.js)
     b.addEventListener('click', () => openDetail(id));
     grid.append(b);
   }
   markSel(); markMastery();
 }
-/* every card of the list: mastery rank with its bar */
-function markMastery() { for (const el of $('weaponGrid').children) { const m = masteryOf(el.dataset.wid); el.style.setProperty('--mc', m.col); el.querySelector('.wm b').textContent = m.name; el.querySelector('.wmBar i').style.width = Math.round(m.into / m.need * 100) + '%'; } }
+/* every card of the list: the mastery colour, its logo and bar, and the badge of the 특성 in use */
+function markMastery() {
+  for (const el of $('weaponGrid').children) {
+    const id = el.dataset.wid, m = masteryOf(id); el.style.setProperty('--mc', m.col); el.querySelector('.wb i').style.width = Math.round(m.into / m.need * 100) + '%'; drawMasteryLogo(el.querySelector('canvas.ml'), m.i);
+    const old = el.querySelector('svg.hex'); if (old) old.remove(); const t = traitOf(id); if (t >= 0) el.insertAdjacentHTML('beforeend', trHex(TRAITS[id][t].k));
+  }
+}
 function markSel() { for (const el of $('weaponGrid').children) el.classList.toggle('sel', el.dataset.wid === chosen); }
 function renderLoadout(id) {
   const h = HEROES[id], box = $('weaponLoadout'), lo = loadoutOf(id); box.textContent = '';
@@ -682,35 +739,38 @@ function renderLoadout(id) {
 }
 function openDetail(id) {
   viewing = id; const h = HEROES[id];
-  $('weaponScreen').classList.add('wDetail');
-  $('weaponPortraitName').textContent = h.name;
+  $('weaponScreen').classList.add('wDetail'); cwLeft(id); $('weaponBackListBtn').textContent = '← 목록으로';
   const d = $('weaponDetail'); d.textContent = '';
-  const line = (label, text) => { const p = document.createElement('p'), s = document.createElement('strong'); s.textContent = label; p.append(s, text); return p; };
-  d.append(line('무기', h.wname + ' · ' + attackText(h)), line('패시브', h.p[0] + ' · ' + dmgDesc(h, h.p[1])), line('궁극기', h.ult.name + ' · ' + dmgDesc(h, h.ult.d, DMG_ULT) + ' (쿨타임 ' + Math.round(ULT_CD / ULT_CHG) + '초)'), line('체력', Math.round(h.hp * HP_SCALE * (typeof BAL_HP === 'object' && BAL_HP[h.id] || 1)) + ' · 대쉬 쿨타임 ' + (h.dashCd ? h.dashCd({ st: {}, b: {} }) : 1.5) + '초'));
-  { /* mastery of this character: rank, bar, points */
-    const m = masteryOf(id), row = document.createElement('div'), nm = document.createElement('b'), bar = document.createElement('span'), fl = document.createElement('i'), num = document.createElement('small');
-    row.className = 'mRow'; row.style.setProperty('--mc', m.col); nm.textContent = m.name; fl.style.width = Math.round(m.into / m.need * 100) + '%'; bar.className = 'mBar'; bar.append(fl); num.textContent = m.top ? m.mp.toLocaleString('en-US') : m.into + ' / ' + m.need;
-    row.append(nm, bar, num); d.prepend(row);
-    const st = achSt(), rec = line('기록', (st.hg[id] | 0) + '판 · ' + (st.hn[id] | 0) + '승 · ' + (st.hk[id] | 0).toLocaleString('en-US') + '킬 · 최고 ' + (st.hb[id] | 0) + '킬'); rec.className = 'mRec'; row.after(rec);      // this character's own numbers (social.js achMatch counts them)
+  { /* the numbers as small tiles */
+    const at = attackText(h).split(' · '), hp = Math.round(h.hp * HP_SCALE * (typeof BAL_HP === 'object' && BAL_HP[h.id] || 1)), dash = h.dashCd ? h.dashCd({ st: {}, b: {} }) : 1.5, num = s => s.replace(/^[^0-9]*/, ''), stats = cwEl('div', 'cwStats');
+    const chip = (lab, val, unit) => { const c = cwEl('div'), b = cwEl('b', '', val); if (unit) b.append(cwEl('u', '', unit)); c.append(cwEl('small', '', lab), b); return c; };
+    try {
+      const k = /연발$/.test(at[1]) ? 2 : 1, dm = num(at[0]).match(/^([0-9~]+)(.*)$/);
+      stats.append(chip('체력', hp.toLocaleString('en-US')), chip('피해', dm[1], (dm[2] || '').trim() || (k === 2 ? at[1] : '')), chip('공격 간격', num(at[k]).replace('초', ''), '초'), chip('사거리', num(at[k + 1]).replace('칸', ''), '칸'), chip('대쉬', String(dash), '초'));
+    } catch (e) { quietErr(e); stats.textContent = ''; const p = cwEl('p', '', attackText(h)); stats.append(p); }
+    const two = cwEl('div', 'cwTwo'), tile = (lab, side, name, desc) => { const t = cwEl('div', 'cwTile'), s = cwEl('small', '', lab); if (side) s.append(cwEl('u', '', side)); t.append(s, cwEl('b', '', name), cwEl('p', '', desc)); return t; };
+    two.append(tile('패시브', '', h.p[0], dmgDesc(h, h.p[1], h.pb ? DMG_BASIC : 1)), tile('궁극기', '쿨타임 ' + Math.round(ULT_CD / ULT_CHG) + '초', h.ult.name, dmgDesc(h, h.ult.d, DMG_ULT)));
+    const tr = cwEl('div'); tr.id = 'cwTraits'; d.append(stats, two, tr); cwTraits(id);
   }
   renderLoadout(id);
   renderDuelLine();
   $('weaponLockBtn').textContent = id === (isDuelMode(modeSel) ? duelIds()[DSLOT] : chosen) ? '확인' : '이 캐릭터로 정하기'; $('weaponLockBtn').disabled = false;
   if (typeof heroLocked === 'function' && heroLocked(id)) chefLockUi(id);
-  $('weaponScreen').scrollTop = 0;
+  $('cwBody').scrollTop = 0;
 }
-function closeDetail() { viewing = null; $('weaponScreen').classList.remove('wDetail'); }
+function closeDetail() { viewing = null; $('weaponScreen').classList.remove('wDetail'); cwList(); $('cwBody').scrollTop = 0; }
 $('weaponSearch').addEventListener('input', e => {
   const q = e.target.value.trim().toLowerCase();
   for (const el of $('weaponGrid').children) { const h = HEROES[el.dataset.wid]; el.style.display = (!q || (h.name + ' ' + h.wname + ' ' + h.id).toLowerCase().includes(q)) ? '' : 'none'; }
 });
 $('weaponLockBtn').addEventListener('click', () => {
+  if (!viewing) { showScreen('menuScreen'); return; }      // the list is open: the picked character stays, back to the lobby
   if (typeof heroLocked === 'function' && heroLocked(viewing)) return;
   if (isDuelMode(modeSel)) { duelPut(DSLOT, viewing); savePrefs(); markSel(); const k = duelIds().indexOf(null); if (k >= 0) { DSLOT = k; closeDetail(); renderDuelLine(); return; } }
   else chosen = viewing;
   savePrefs(); markSel(); closeDetail(); showScreen('menuScreen'); });
-$('weaponBackListBtn').addEventListener('click', closeDetail);
-$('weaponPracBtn').addEventListener('click', () => { const id = viewing; if (!id || state !== 'menu' || NET.role) return; closeDetail(); if (!prStart(id)) openDetail(id); });      // (practice.js) locked heroes too
+$('weaponBackListBtn').addEventListener('click', () => { if (viewing) closeDetail(); else openDetail(cwId); });
+$('weaponPracBtn').addEventListener('click', () => { const id = viewing || cwId; if (!id || state !== 'menu' || NET.role) return; closeDetail(); if (!prStart(id)) openDetail(id); });      // (practice.js) locked heroes too
 $('weaponBrowseBackBtn').addEventListener('click', () => { closeDetail(); showScreen('menuScreen'); });
 $('goCharBtn').addEventListener('click', () => { DSLOT = 0; showScreen('weaponScreen'); openDetail(chosen); });       // one button: the picked character's skills first, the list one tap away
 
@@ -1095,7 +1155,8 @@ cv.addEventListener('pointerdown', e => {
     if (!document.body.classList.contains('touchUi')) touchUiSync();
     if (!atk) { if (!stickM || stickM.id !== e.pointerId) { stickM = s; if (grab) setStick(s, e); } } else if (!stickA || stickA.id !== e.pointerId) stickA = s;      // a new thumb always takes the stick: a stick whose release never came (system gesture, app switch) can no longer lock the player in one direction (user 2026-11-25)      // the attack stick does not aim until the thumb actually moves, so an off-centre tap stays an auto-aim shot
   } else {
-    touchMode = false; mouse.x = e.clientX; mouse.y = e.clientY;
+    if (touchMode) { touchMode = false; touchUiSync(); }      // (a mouse click after a touch, on a laptop with a touch screen: the touch buttons go away together with the sticks)
+    mouse.x = e.clientX; mouse.y = e.clientY;
     if (e.button === 0) { mouse.down = true; mouseRel = false; } else if (e.button === 2) { if (mouse.down) { mouse.down = false; mouseRel = false; } else if (pvAny()) pvCancelAll(); else wantUlt = true; }      // right click while aiming a basic attack cancels it
   }
 });
@@ -1153,11 +1214,11 @@ function frame(now) {
   else if (state !== 'over' && dt > 0 && !(performance.now() < hitStopUntil) && !still) { try { for (let i = 0; i < dn && state !== 'over'; i++) step(ds); } catch (e) { quietErr(e); } }      // one failing step must not stop the whole game loop (the screen would freeze for good)
   netTick(dt);
   if (DED) { requestAnimationFrame(frame); return; }      // a dedicated host (net.js) only runs the match: nothing is drawn
-  if (state === 'play') { awHud(); updateHud(); }
+  if (state === 'play') { awHud(); updateHud(); trHud(); } else if (!$('trBadge').hidden) $('trBadge').hidden = true;
   if (!still || now - stillAt > 1000 || stillW !== cv.width + 'x' + cv.height) { try { render(); } catch (e) { quietErr(e); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } stillAt = now; stillW = cv.width + 'x' + cv.height; }
   if (!lobby.hidden) {
     if ($('menuScreen').classList.contains('active')) { drawPortrait($('lobbyCharCanvas'), chosen, true); if (!still && !$('lobbyDuel').hidden) for (const c of $('lobbyDuel').querySelectorAll('canvas')) drawPortrait(c, c.dataset.id, true); }
-    else if (viewing) drawPortrait($('weaponPortraitCanvas'), viewing, true);
+    else if (cwId && $('weaponScreen').classList.contains('active')) cwDraw($('weaponPortraitCanvas'), cwId);
   }
   requestAnimationFrame(frame);
 }

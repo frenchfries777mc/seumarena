@@ -7,6 +7,18 @@ WEAPON_PERSONA_NAME.icy = '아이시';
 WEAPONS.icy = { id: 'icy', name: '눈덩이', kind: 'gun', dmg: 16, cd: 1.4, bulletSpeed: 900, life: 1, shape: 'icysnow', desc: '눈덩이 5개' };      // TEMP: 200 dmg per ball, .9 s, ~7 tiles (중장거리)
 const IC = { seg: 3, spd: [1.32, 1.05, .8], dmgX: [.9, 1.05, 1.25], fill: 5, slowT: 1, slow: .67, regen: 1, roll: 100 / 3125, rollAw: 10 / 3125, awPer: 6,      /* 75 shown = 6 units (x12.5) */
   wind: 2.6 * T, windT: 1.25, windAw: 1.25, icDiv: 8, icDivAw: 7, icR: 46, icDmg: 16, ultN: 15, ultArea: 4 * T, ultRange: 10 * T, icHit: 2, icHitAw: 3 };      // TEMP: 겨울바람 radius 2.6 tiles, icicle radius 46 px, icicle dmg 200
+function icBars(f, x, y, w, col) {      // the health bar over the head in three slots, bottom ball on the left, top ball (the one hit first) on the right (user 2026-12-17): each slot is that ball's own health, with its own white trail
+  const seg = f.mhp / IC.seg, gap = 3, sw = (w - gap * 2) / 3, now = performance.now(), b = f.st.ib;
+  const g = f._igh || (f._igh = [1, 1, 1]), t = f._igt || (f._igt = [0, 0, 0]), lv = f._igl || (f._igl = [1, 1, 1]), dt = Math.min(.05, (now - (f._igd || now)) / 1000); f._igd = now;
+  for (let i = 0; i < 3; i++) {
+    const bx = x + i * (sw + gap), v = Math.max(0, Math.min(1, (b[i] || 0) / seg));
+    if (lv[i] !== v) { lv[i] = v; t[i] = now; }
+    if (g[i] <= v || f.dead) g[i] = v; else if (now - t[i] > 380) g[i] = Math.max(v, g[i] - .9 * dt * 3);
+    ctx.fillStyle = '#1d2433'; ctx.beginPath(); ctx.roundRect(bx, y, sw, 7, 3); ctx.fill();
+    if (g[i] > v) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.roundRect(bx, y, Math.max(0, sw * g[i]), 7, 3); ctx.fill(); }
+    if (v > 0) { ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(bx, y, Math.max(0, sw * v), 7, 3); ctx.fill(); }
+  }
+}
 const icN = f => (f.st.ib ? f.st.ib.length : 3);
 const icX = (f, a) => a[Math.max(0, Math.min(2, icN(f) - 1))];
 function icFrost(f, e, k) {      // add k frost on e (by f)
@@ -48,7 +60,7 @@ hero('icy', { p: ['눈사람', '눈덩이 3개로 된 몸 (눈덩이마다 체�
     const aw = f.awT > 0, p = aimPt(f, IC.ultRange);
     fx('skillring', p.x, p.y, { color: '#9fe0ff', r: IC.ultArea });
     for (let i = 0; i < IC.ultN; i++) { const a = rnd(0, 6.283), d = IC.ultArea * Math.sqrt(Math.random()), x = clamp(p.x + Math.cos(a) * d, T * .5, WW - T * .5), y = clamp(p.y + Math.sin(a) * d, T * .5, WH - T * .5);
-      strike(f, x, y, IC.icR, .5 + i * .06 + rnd(0, .2), s => { const hit = circ(f, s.x, s.y, IC.icR, IC.icDmg, { quiet: 1 }) || []; for (const e of hit) icFrost(f, e, aw ? IC.icHitAw : IC.icHit); burst(s.x, s.y, '#dff4ff', 6, 140); }, '#9fe0ff'); }
+      strike(f, x, y, IC.icR, .5 + i * .06 + rnd(0, .2), s => { const hit = circ(f, s.x, s.y, IC.icR, IC.icDmg, { quiet: 1 }) || []; for (const e of hit) icFrost(f, e, aw ? IC.icHitAw : IC.icHit); { const k = trk(f); if (k && k.fx === 'ultHeal' && !f.dead && Math.hypot(f.x - s.x, f.y - s.y) <= IC.icR + 20) { heal(f, f.mhp * k.a[0] / 100 / STAT_X); f.st.trT = time; burst(f.x, f.y, "#8dff7c", 8, 120); } }      /* 특성 얼음 샘 */ burst(s.x, s.y, '#dff4ff', 6, 140); }, '#9fe0ff'); }
   }],
   skills: [
     [1, '연발', 'buff', '다음 일반 공격의 눈덩이 5개가 부채꼴이 아니라 일직선으로 일정한 간격을 두고 날아감 (빙결 효과는 같음)', [0, 6 * T], f => { f.st.icLine = 1; f.fireCd = 0; say(f, '연발', '#dff4ff'); }],
