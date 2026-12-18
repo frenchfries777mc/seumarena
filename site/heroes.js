@@ -1,4 +1,4 @@
-/* made by tools/gen-tips.js from the game (2026-12-15). Do not edit by hand: change the game or tools/tips-text.js and run it again. */
+/* made by tools/gen-tips.js from the game (2026-12-18). Do not edit by hand: change the game or tools/tips-text.js and run it again. */
 const HERO_DATA = [
  {
   "id": "sword",
@@ -214,7 +214,7 @@ const HERO_DATA = [
   "cd": 0.95,
   "passive": {
    "name": "네온 강타",
-   "d": "공격은 범위 안의 적 모두에게 피해 · 기본 공격을 2번 연속으로 하면 다음 공격은 강타: 추가 피해 +43, 상대 0.4초 기절"
+   "d": "공격은 범위 안의 적 모두에게 피해 · 기본 공격을 2번 연속으로 하면 다음 공격은 강타: 추가 피해 +42, 상대 0.4초 기절"
   },
   "ult": {
    "name": "네온 점멸",
@@ -571,17 +571,13 @@ const HERO_DATA = [
   "cd": 2,
   "passive": {
    "name": "폭발광",
-   "d": "폭발 점프로 피해를 주면 착지 때 근처 상대를 밀치고 0.4초 기절"
+   "d": "폭발 점프(특성)로 피해를 주면 착지 때 근처 상대를 밀치고 0.4초 기절"
   },
   "ult": {
    "name": "집속탄",
    "d": "소형 수류탄 5개를 부채꼴로 투척"
   },
   "skills": [
-   {
-    "name": "폭발 점프",
-    "d": "폭발로 조준 방향으로 높이 뛰어올라(벽도 뛰어넘음) 주변에 336 피해"
-   },
    {
     "name": "폭격",
     "d": "내 앞과 뒤로 폭탄을 2개씩 바로 발사"
@@ -607,10 +603,10 @@ const HERO_DATA = [
   ],
   "vs": "폭탄은 날아가는 시간이 있어요. 계속 방향을 바꾸며 움직이면 잘 안 맞아요.",
   "combo": [
-   "폭발 점프",
-   "끈끈이 폭탄"
+   "끈끈이 폭탄",
+   "강력한 폭탄"
   ],
-  "why": "점프로 들어가 기절시키고, 끈끈이 폭탄을 붙여 크게 터뜨려요."
+  "why": "끈끈이 폭탄을 붙여 묶어 두고, 강력한 폭탄으로 크게 터뜨려요."
  },
  {
   "id": "shotgun",

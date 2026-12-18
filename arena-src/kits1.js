@@ -46,8 +46,10 @@ function akimboFx(f) {      // 양손 권총: pale-blue frost breath at both muz
     addPart({ x: f.x - s * 9 * sd, y: f.y + BODY, vx: -s * sd * rnd(90, 140) - c * 30, vy: c * sd * rnd(90, 140) - s * 30 + rnd(20, 60), life: .7, max: .7, color: '#d9a640', r: 1.8 }); }
 }
 hero('pistol', { p: ['붉은 탄환', '5번째 발사마다 탄환이 붉게 변하고 피해와 크기가 1.25배'],
-  pre(f, o) { if (f.st.big) { f.st.big = 0; return Object.assign(o, { dmg: 66, r: 12, pierce: 99, wb: 1, spd: f.h.bspd * 1.5, range: 11 * T, shape: 'redshot' }); }
+  pre(f, o) { const gap = f.tr === 1 ? time - (f.st.lastShot != null ? f.st.lastShot : -99) : 0; f.st.lastShot = time;      // 제임스 특성 숨 고르기 (user 2026-12-17): 3 s without a shot -> the next basic shot x1.25 damage, bullet x1.4
+    if (f.st.big) { f.st.big = 0; return Object.assign(o, { dmg: 66, r: 12, pierce: 99, wb: 1, spd: f.h.bspd * 1.5, range: 11 * T, shape: 'redshot' }); }
     f.st.n = (f.st.n || 0) + 1; if (f.st.n % 5 === 0) { o.dmg = f.h.dmg * 1.25; o.r = 7; o.shape = 'redshot'; } if (B(f, 'auto')) { o.homing = true; o.turn = 2.5; }
+    if (gap >= 3) { o.dmg = (o.dmg != null ? o.dmg : f.h.dmg) * 1.25; o.r = (o.r || 5) * 1.4; f.st.trT = time; }
     if (B(f, 'akimbo')) { o.dmg = (o.dmg != null ? o.dmg : f.h.dmg) * .7; o.pair = 1; akimboFx(f); }      // 양손 권총: two bullets side by side, x0.7 each (TEMP)
     return o; },
   tick(f) { if (B(f, 'auto')) { const e = nearest(f, f.h.range, null, 0); if (e) f.aim = angTo(f, e); } },
@@ -61,6 +63,7 @@ hero('pistol', { p: ['붉은 탄환', '5번째 발사마다 탄환이 붉게 변
   ] });
 
 hero('bow', { p: ['원거리 사격', '화살이 멀리 날아갈수록 피해가 커짐 (가까울수록 작고 멀수록 큼, 최소 125 ~ 최대 450)'],
+  pb: 1,
   pre(f, o) { o.dmgAt = (b, e) => clamp(10 + 26 * Math.hypot(e.x - b.x0, e.y - b.y0) / (f.h.range * .85), 10, 36); return o; },
   ult: ['불화살', '불화살 3발 동시 발사, 맞으면 지속 피해', [100, 9 * T], (f, a) => emit(f, a, { skill: 1, count: 3, fan: .3, dmg: 30, burn: [4, 3], el: 1, shape: 'arrow' })],
   skills: [
@@ -140,10 +143,9 @@ hero('gloves', { p: ['맷집', '피격마다 받는 피해가 1%씩 줄고, 10%�
     [5, '훅 돌진', 'move', '조준 방향으로 3칸 파고들며 훅 · 부딪힌 상대에게 188 피해 + 밀쳐냄', [0, 3 * T], (f, a) => lunge(f, a, 3 * T, .25, { dmg: 15, onHit: e => knock(e, f.x, f.y, 520) })]
   ] });
 
-hero('grenade', { p: ['폭발광', '폭발 점프로 피해를 주면 착지 때 근처 상대를 밀치고 0.4초 기절'],
+hero('grenade', { p: ['폭발광', '폭발 점프(특성)로 피해를 주면 착지 때 근처 상대를 밀치고 0.4초 기절'],
   ult: ['집속탄', '소형 수류탄 5개를 부채꼴로 투척', [100, 6 * T], (f, a) => emit(f, a, f.awT > 0 ? { skill: 1, count: 7, fan: 1.4, dmg: 30, splash: 60, shape: 'bomb', onBoom: (x, y) => awFirework(x, y) } : { skill: 1, count: 5, fan: 1, dmg: 30, splash: 60, shape: 'bomb' })],
   skills: [
-    [1, '폭발 점프', 'move', '폭발로 조준 방향으로 높이 뛰어올라(벽도 뛰어넘음) 주변에 336 피해', [0, 110], (f, a) => { const hit = boom(f, f.x, f.y, 100, 56).length; lunge(f, a, 4 * T, .45, { fly: 2, end: g => { if (hit) circ(g, g.x, g.y, 90, 0, { kb: 420, stun: .4 }); } }); }],
     [2, '폭격', 'hit', '내 앞과 뒤로 폭탄을 2개씩 바로 발사', [0, 5 * T], (f, a) => { for (const s of [0, Math.PI]) emit(f, a + s, { count: 2, fan: .35, full: 1 }); }],
     [3, '끈끈이 폭탄', 'hit', '조준 방향으로 끈끈한 폭탄을 쏨 · 맞은 상대에게 달라붙어(90 피해) 1.5초 뒤 그 상대 자리에서 크게 터짐 (주변 420 피해, 넉백) · 붙은 동안 상대 위에 빨간 고리가 깜빡임', [0, 6 * T], (f, a) => emit(f, a, { skill: 1, dmg: 15, spd: 620, range: 6 * T, r: 9, shape: 'potion', onHit: e => { seq(f, 3, .5, () => { if (!e.dead) ring(e.x, e.y, 46, '#ff5d5d', .25); }); later(1.5, () => { const x = e.x, y = e.y; boom(f, x, y, 90, 70, { kb: 300 }); }); } })],
     [4, '강력한 폭탄', 'hit', '조준한 곳으로 큰 폭탄을 던짐 (일반 공격처럼 날아가 떨어진 곳에서 터짐, 336 피해) · 터지면 근처 벽과 덤불이 경기가 끝날 때까지 사라짐 (테두리 벽은 그대로)', [100, 7 * T], (f, a) => { const p = aimPt(f, 7 * T); emit(f, Math.atan2(p.y - f.y, p.x - f.x), { skill: 1, shape: 'bomb', wp: true, r: 9, dmg: 56, splash: f.awT > 0 ? 200 : 100, range: Math.max(T, Math.hypot(p.x - f.x, p.y - f.y)), onBoom: (x, y) => { const R = f.awT > 0 ? 200 : 100; let bz = 0; for (let r = Math.floor((y - R) / T); r <= Math.floor((y + R) / T); r++) for (let c = Math.floor((x - R) / T); c <= Math.floor((x + R) / T); c++) { if (c <= 0 || r <= 0 || c >= COLS - 1 || r >= ROWS - 1 || Math.hypot((c + .5) * T - x, (r + .5) * T - y) > R) continue; const t = MAP[r][c]; if (t === 'G' && typeof GD !== 'undefined') { const e = GD.plants.get(c + ',' + r); if (e) e.until = time; } else if (t === 'g') { MAP[r][c] = '.'; bz = 1; burst((c + .5) * T, (r + .5) * T, '#4f8a3a', 10, 200); } } if (bz) NET.mapVer++;      // the blast burns away bushes too (the map's own for the rest of the match, planted ones wither)
@@ -151,7 +153,7 @@ hero('grenade', { p: ['폭발광', '폭발 점프로 피해를 주면 착지 때
     [5, '화염병', 'hit', '조준한 곳에 화염병을 던짐 · 3초 동안 불길이 남아 안에 있는 상대는 초당 120 피해', [100, 7 * T], f => { const p = aimPt(f, 7 * T); strike(f, p.x, p.y, 90, .4, () => { burst(p.x, p.y, '#ff7a2a', 14, 220); zone({ by: f, x: p.x, y: p.y, r: 90, t: 3, col: '#ff7a2a', op: .3, fn: (z, dt) => { z.acc += dt; if (z.acc >= .5) { z.acc -= .5; circ(f, z.x, z.y, z.r, 10, { quiet: 1 }); } } }); }, '#ff7a2a'); }]
   ] });
 
-hero('bazooka', { p: ['화력 집중', '일반 공격 로켓이 3번 맞을 때마다 3번째로 맞은 자리에 3초 동안 화염 (닿으면 초당 21 피해)'], spd: () => .92,
+hero('bazooka', { p: ['화력 집중', '일반 공격 로켓이 3번 맞을 때마다 3번째로 맞은 자리에 3초 동안 화염 (닿으면 초당 21 피해)'], pb: 1, spd: () => .92,
   onDeal(f, e, d, o) { if (!(o.basic || SRC === '기본 공격') || o.quiet || e.minion || f.st.bzT === time) return; f.st.bzT = time; f.st.bzN = (f.st.bzN || 0) + 1; if (f.st.bzN >= 3) { f.st.bzN = 0; fire3(f, e.x, e.y, 70, 3, 3); } },
   pre(f, o) { if (f.st.homing) { f.st.homing = 0; o.homing = true; o.turn = 6; o.range = 12 * T; } return o; },
   ult: ['유도탄', '다음 공격이 적을 추적하는 유도탄', [0, 10 * T], f => { f.st.homing = 1; f.fireCd = Math.min(f.fireCd, .2); }],
