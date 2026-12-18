@@ -174,13 +174,27 @@ function meUp(e) {
 /* ---------- save / try / sheet ---------- */
 function meToast(t) { if (typeof leaveNote !== 'function') return; leaveNote(t, 2200); const ns = document.querySelectorAll('.leaveNote'), e = ns[ns.length - 1]; if (e) e.style.zIndex = 95; }      // 2026-12-12: the note (z 60) was hidden under the editor (#meCv z 80), so 저장 / 해 보기 / check errors looked like nothing happened (user)
 function meSave() {
-  meClean(ME.map); const err = meCheck(ME.map); if (err) { meToast(err); return false; }
+  meClean(ME.map); meFixSpots(ME.map); const err = meCheck(ME.map); if (err) { meToast(err); return false; }
   const all = meLoadAll(), i = all.findIndex(m => m.id === ME.map.id);
   if (!ME.map.name) ME.map.name = '내 맵 ' + (all.length + (i < 0 ? 1 : 0));
   if (i >= 0) all[i] = ME.map; else all.unshift(ME.map);
   meSaveAll(all.slice(0, 30)); meKeep(); meToast('저장했어요'); ME.dirty = true; return true;
 }
 /* the map as a MAPS entry (try, and later online rooms): appended once per map id and reused */
+/* 2026-12-17 (user: 해 보기 characters stuck and blinking): start spots go on distinct open floor tiles with open floor beside them; a spot on a wall,
+   on another spot or boxed in moves to the nearest such tile (left half). */
+function meFixSpots(m) {
+  const ok = (c, r) => r > 0 && r < ME_H - 1 && c > 0 && c < ME_W - 1 && (m.rows[r][c] === '.' || m.rows[r][c] === 'g');
+  const roomy = (c, r) => ok(c, r) && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => ok(c + a, r + b)).length >= 2;
+  const used = new Set(), out = [];
+  for (const [c0, r0] of m.sp) {
+    const seen = new Set([c0 + ',' + r0]), q = [[c0, r0]]; let got = null;
+    while (q.length && !got) { const [c, r] = q.shift(); if (c < ME_W / 2 - 1 && roomy(c, r) && !used.has(c + ',' + r)) { got = [c, r]; break; }
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (c + a) + ',' + (r + b); if (!seen.has(k) && c + a >= 0 && c + a < ME_W && r + b >= 0 && r + b < ME_H) { seen.add(k); q.push([c + a, r + b]); } } }
+    if (got) { used.add(got.join(',')); out.push(got); }
+  }
+  m.sp = out; return m;
+}
 function meMapsEntry(m) {
   const id = 'my_' + m.id; let i = MAPS.findIndex(x => x.id === id);
   const e = { id, name: m.name || '내 맵', desc: '', th: ME_TH, rows: m.rows.slice(), full: 1, grid: m.rows.slice(), sp: m.sp.slice(0, (ME_MODES.find(x => x.id === m.mode) || ME_MODES[0]).n), my: 1 };
@@ -189,7 +203,7 @@ function meMapsEntry(m) {
   return i;
 }
 function meTry() {
-  meClean(ME.map); const err = meCheck(ME.map); if (err) { meToast(err); return; }
+  meClean(ME.map); meFixSpots(ME.map); const err = meCheck(ME.map); if (err) { meToast(err); return; }
   if (state !== 'menu' || NET.role) return;
   meKeep(); const idx = meMapsEntry(ME.map), mode = ME.map.mode;
   meShow(false); ME.tryOn = true;

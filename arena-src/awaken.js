@@ -73,7 +73,7 @@ AW_BOOST.samurai = {
     if (def.n === 3) {      // 검 던지기: three swords in a fan (TEMP fan .5 rad)
       const a = f.aim; emit(f, a, { skill: 1, dmg: 40, range: 5 * T, r: 10, spd: 1400, pierce: 99, shape: 'katana', count: 3, fan: .5 }); later(.35, () => { if (!f.dead) blink(f, a, 5 * T); }, f); return true;
     }
-    if (def.n === 4) { buff(f, 'parry', 1, 1); return true; }      // 흘려 베기 A: the stance lasts 1 s (TEMP); the counter hits everybody around (kits2.js onHurt)
+    if (def.n === 4) { f.st.parSrc = SRC; buff(f, 'parry', 1, 1); return true; }      // 흘려 베기 A: the stance lasts 1 s (TEMP); the counter hits everybody around (kits2.js onHurt)
   },
   sk(f, i, ang, def) {
     if (def.n === 1) withSrc('각성: 검기', () => emit(f, ang, { skill: 1, dmg: 54, range: 4 * T, r: 14, spd: 900, pierce: 99, shape: 'xwave' }));      // 십자 베기: an X-shaped sword wave flies on (4 tiles, same damage as the slash; TEMP)

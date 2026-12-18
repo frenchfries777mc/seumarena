@@ -1,7 +1,7 @@
 <title>SeumArena</title><script>/* 로비 사이드 탭 (user 2026-12-08): the lobby's side buttons go into one 메뉴 tab on the left, one per row, all the same size.
    Rows click the original (hidden) buttons, so every screen they open stays as it was. Dots copy the originals' dots. 맵 만들기 waits for the map editor (window.mapEditOpen). */
 (function(){
-const R=[['pass','시즌 패스','#3a2c10','passDot'],['karma','카르마 로드','#2a1a52','karmaDot'],['quest','일일 과제','#14301d','questDot'],['seasonBtn','Christmas on Mars','#241550','seasonDot'],['@a14','출석 이벤트','#5a1d14','@a14'],['@pv','비공개 게임','#12302c',''],
+const R=[['pass','시즌 패스','#3a2c10','passDot'],['karma','카르마 로드','#2a1a52','karmaDot'],['quest','일일 과제','#14301d','questDot'],['seasonBtn','Christmas on Mars','#241550','seasonDot'],['@pv','비공개 게임','#12302c',''],
  ['ptBtn','친구 · 파티','#11302c','ptDot'],['guild','길드','#12301f','guildDot'],['modeChip','랭크전','#33290c',''],['@map','맵 만들기','#12284d',''],['newsBtn','뉴스','#3a2710','newsDot'],['siteBtn','사이트','#12284d',''],['setLobbyBtn','설정','#232838','']];
 const css=`html body #topRight#topRight#topRight,html body #setLobbyBtn#setLobbyBtn{display:none!important}
 #stTab{position:fixed;z-index:60;left:0;top:50%;transform:translateY(-50%);width:58px;height:140px;border:0;border-radius:0 16px 16px 0;background:#1c2230;color:#cffff5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 13px 'IBM Plex Sans KR',sans-serif;cursor:pointer;padding:0}
@@ -119,36 +119,123 @@ body.mob #lobbyDuel canvas{filter:none}#lobbyCharName .ldNo{display:none;color:#
 .keys{margin:0;font-size:13px;line-height:1.65;color:#c9ced8;text-align:center;text-shadow:0 1px 4px rgba(0,0,0,.9);font-family:'IBM Plex Sans KR',sans-serif}
 .keys kbd{font:600 11px 'IBM Plex Sans KR',sans-serif;color:var(--text);background:rgba(20,23,31,.85);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
 
-/* character screen (Stickseum's weaponScreen) */
-#weaponScreen{width:min(880px,100%)}
-#weaponSearch{display:block;margin:4px auto 8px;width:min(260px,80%);padding:7px 12px;border-radius:10px;border:1px solid #3a4150;background:#171b24;color:#fff;font-size:14px;font-family:inherit;-webkit-user-select:text;user-select:text}
-#weaponGrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;max-height:min(540px,calc(var(--vh) - 250px));overflow-y:auto;overflow-x:hidden;padding:2px}
-@media (max-width:760px){#weaponGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}}
-.wpnCard{position:relative;background:var(--panel-2);border:2px solid var(--line);border-radius:10px;padding:5px 3px 7px;text-align:center;cursor:pointer;color:var(--text);
-  transition:border-color .12s ease;min-width:0}
-.wpnCard:hover{border-color:var(--accent-2)}
-.wpnCard.sel{border-color:var(--sel);box-shadow:0 0 10px rgba(255,211,77,.45)}
-.wpnCard.heroLock canvas{filter:grayscale(.85) brightness(.6)}.wpnCard .hLock{position:absolute;top:6px;left:0;right:0;font-size:11px;font-weight:700;color:#ffd34d;text-shadow:0 1px 2px #000}
-.hLockBox{background:rgba(255,211,77,.1);border:1px solid rgba(255,211,77,.45);border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:13px;line-height:1.5;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.hLockBox .hBuy{flex:0 0 auto}
-.wpnCard canvas{width:64px;height:64px;max-width:100%;display:block;margin:0 auto}
-.wpnCard .wn{font-weight:700;font-size:13px;line-height:1.2;overflow-wrap:anywhere}
-.wpnCard .wk{font-size:11px;color:var(--text-dim)}
-.wpnCard .wm{margin:3px 4px 0;font-size:11px;line-height:1.2}
-.wpnCard .wm b{display:block;color:var(--mc,#c8803a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wpnCard .wmBar{display:block;height:5px;margin-top:3px;border-radius:999px;background:#0d0f14;border:1px solid var(--line);overflow:hidden}
-.wpnCard .wmBar i{display:block;height:100%;background:var(--mc,#c8803a)}
-@media (max-width:760px){.wpnCard .wm{font-size:10px;margin:3px 1px 0} .wpnCard .wm b{white-space:normal;overflow-wrap:anywhere;letter-spacing:-.03em}}
+/* character window (user 2026-12-17, mockup https://claude.ai/artifact/ACodQovDr9kbe9ZHEdLHCm): full screen, the character big on the left, numbers + 특성 + skills on the right */
+#weaponScreen{--tr:#8a5cf0;--tr2:#b79bff;--slant:64px;--lw:440px;position:fixed;inset:0;z-index:30;width:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#14171f;overflow:hidden}
+#weaponScreen *{box-sizing:border-box}
+#weaponTitle{display:none}
+body:has(#weaponScreen.active) #stTab{display:none}
+#weaponBrowseBackBtn{left:28px;right:auto;top:16px;z-index:5;color:#dfe3ec;font-size:15px;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+#cwL{position:absolute;left:0;top:0;bottom:0;width:calc(var(--lw) + var(--slant));padding:16px 0 16px 28px;display:flex;flex-direction:column;background:radial-gradient(circle at 42% 52%,#3a3354 0%,#1d1a2b 62%,#15131f 100%)}
+#cwL::before{content:'';position:absolute;inset:0;background:var(--mc,#c8803a);opacity:.16;clip-path:polygon(18% 0,52% 0,34% 100%,0 100%)}
+#cwL>*{position:relative}
+#weaponPortraitName{margin:40px 0 0;font-size:46px;font-weight:700;line-height:1;text-align:left;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+#cwSub{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:600 14px 'IBM Plex Sans KR',sans-serif;color:#e8eaf0;text-shadow:0 1px 4px rgba(0,0,0,.9)}
+#cwSub i{font-style:normal;font-size:12px;color:#dfe3ec;background:rgba(12,14,19,.6);border-radius:999px;padding:2px 9px;text-shadow:none}
+#cwStage{flex:1;min-height:0;position:relative;width:var(--lw)}
+#cwStage::before{content:'';position:absolute;left:14%;right:28%;bottom:1.5%;height:7%;border-radius:50%;background:#0e0c16;opacity:.7}
+#weaponPortraitCanvas{position:absolute;left:0;bottom:0;width:100%;height:100%;background:none;border:0;border-radius:0}
+#cwMas{width:calc(var(--lw) - 58px);display:flex;align-items:center;gap:10px;background:#14121f;border-radius:12px;padding:8px 14px 8px 8px}
+#cwMas canvas{width:44px;height:44px;flex:none}
+#cwMas .mt{flex:1;min-width:0}
+#cwMas .mr{display:flex;align-items:center;gap:8px;font-size:15px}
+#cwMas .mr b{color:var(--mc);white-space:nowrap}
+#cwMas .mr span{flex:1;height:8px;border-radius:999px;background:#0a0c11;overflow:hidden}
+#cwMas .mr span i{display:block;height:100%;background:var(--mc);border-radius:999px}
+#cwMas .mr small{color:var(--text-dim);font:600 12px 'IBM Plex Sans KR',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#cwMas p{margin:3px 0 0;font:500 12px 'IBM Plex Sans KR',sans-serif;color:#a9b0c0}
+#weaponActions{width:calc(var(--lw) - 58px);margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#weaponActions .btn-primary{grid-column:1/-1;padding:14px 10px;font-size:17px}
+#weaponActions .btn-plain{padding:10px 8px;font-size:13.5px;white-space:nowrap}
+#cwEdge{position:absolute;top:0;bottom:0;right:0;left:calc(var(--lw) - 10px);background:linear-gradient(180deg,var(--blue),#8a5cf0 52%,var(--red));clip-path:polygon(var(--slant) 0,100% 0,100% 100%,0 100%)}
+#cwR{position:absolute;top:0;bottom:0;right:0;left:var(--lw);background:#14171f;clip-path:polygon(var(--slant) 0,100% 0,100% 100%,0 100%)}
+#cwBody{position:absolute;top:0;bottom:0;right:0;left:calc(var(--lw) + var(--slant));padding:22px 28px 22px 14px;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:12px}
+#cwBody::-webkit-scrollbar{display:none}
+#cwBody p{word-break:keep-all}
+#weaponScreen:not(.wDetail) #weaponDetail,#weaponScreen:not(.wDetail) #weaponLoadout{display:none}
 #weaponScreen.wDetail #weaponGrid,#weaponScreen.wDetail #weaponSearch{display:none}
-#weaponScreen:not(.wDetail) #weaponPortraitWrap{display:none}
-#weaponPortraitWrap{text-align:center;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:8px 18px;align-items:start}
-@media (max-width:760px){#weaponPortraitWrap{grid-template-columns:minmax(0,1fr)}}
-#weaponPortraitName{font-size:22px;font-weight:700;grid-column:1/-1}
-#weaponPortraitCanvas{background:radial-gradient(circle at 50% 35%,#3a3354 0%,#1d1a2b 70%);border:1px solid #4a4266;border-radius:8px;display:block;margin:0 auto;width:200px;max-width:100%;height:auto}
-#weaponDetail{text-align:left;font-size:14px;line-height:1.55;font-family:'IBM Plex Sans KR',sans-serif;min-width:0}
-#weaponDetail p{margin:0 0 8px}
-#weaponDetail strong{color:var(--sel);margin-right:6px}
-#weaponActions{grid-column:1/-1;display:flex;flex-direction:column;gap:6px}
-
+#weaponDetail{display:flex;flex-direction:column;gap:12px;text-align:left;font-family:'IBM Plex Sans KR',sans-serif;min-width:0}
+#weaponLoadout{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0}
+#weaponLoadout .loHead{grid-column:1/-1;margin-top:4px}
+#weaponLoadout .skRow{min-width:0}
+.cwStats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.cwStats div{background:var(--panel-2);border-radius:10px;padding:8px 12px 9px}
+.cwStats small{display:block;font:700 12px 'IBM Plex Sans KR',sans-serif;color:var(--sel)}
+.cwStats b{display:block;margin-top:1px;font-size:21px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cwStats b u{text-decoration:none;font:600 12px 'IBM Plex Sans KR',sans-serif;color:#a9b0c0;margin-left:3px}
+.cwTwo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cwTile{background:var(--panel-2);border-radius:10px;padding:10px 14px 12px;min-width:0}
+.cwTile small{display:flex;justify-content:space-between;font:700 12px 'IBM Plex Sans KR',sans-serif;color:var(--sel)}
+.cwTile small u{text-decoration:none;color:var(--text-dim);font-weight:600}
+.cwTile b{display:block;margin-top:2px;font-size:18px}
+.cwTile p{margin:3px 0 0;font:400 12.5px/1.5 'IBM Plex Sans KR',sans-serif;color:#c9ced8}
+.cwHead{font:600 13px/1.5 'IBM Plex Sans KR',sans-serif;color:var(--sel);margin-top:4px;display:flex;align-items:center;gap:6px}
+.cwHead.tr{color:var(--tr2)}
+#cwTraits{display:flex;flex-direction:column;gap:8px}
+.cwTr{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.cwTr.on{border-color:var(--tr);background:#1b1830}
+.cwTr svg.hex{width:52px;height:52px;flex:none}
+.cwTr .tt{flex:1;min-width:0}
+.cwTr .tt b{font-size:16px}
+.cwTr .tt i{font-style:normal;font:500 11px 'IBM Plex Sans KR',sans-serif;color:var(--text-dim);border:1px solid var(--line);border-radius:999px;padding:0 6px;margin-left:6px}
+.cwTr .tt p{margin:3px 0 0;font:400 12.5px/1.5 'IBM Plex Sans KR',sans-serif;color:#c9ced8}
+.cwTr button{flex:none;font:700 12px 'IBM Plex Sans KR',sans-serif;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text-dim);white-space:nowrap;cursor:pointer}
+.cwTr.on button{background:var(--tr);border-color:var(--tr);color:#fff}
+.cwTr.lock{background:#12141a;border-style:dashed}
+.cwTr.lock .tt>*{opacity:.5}
+.cwTr .need{flex:none;display:flex;align-items:center;gap:6px;font:700 12.5px 'IBM Plex Sans KR',sans-serif;color:#a9b0c0;white-space:nowrap}
+.cwTr .need canvas{width:30px;height:30px}
+.cwTr .need b{color:var(--mc)}
+#cwTraitsBox{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#cwTraitsBox .cwTr{flex-direction:row}
+#weaponSearch{display:block;align-self:flex-start;margin:0;width:260px;max-width:100%;padding:7px 12px;border-radius:10px;border:1px solid #3a4150;background:#171b24;color:#fff;font-size:14px;font-family:inherit;-webkit-user-select:text;user-select:text}
+#weaponGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.wpnCard{position:relative;background:var(--panel-2);border:0;border-radius:10px;padding:6px 6px 9px;text-align:center;cursor:pointer;color:var(--text);min-width:0;overflow:hidden;font:inherit}
+.wpnCard.sel::after{content:'';position:absolute;inset:0;border-radius:10px;box-shadow:inset 0 0 0 2px var(--sel);pointer-events:none}
+.wpnCard::before{content:'';position:absolute;left:-10%;right:-10%;top:0;height:74px;background:color-mix(in srgb,var(--mc,#c8803a) 26%,#1b1f2a);clip-path:polygon(0 0,100% 0,100% 62%,0 100%)}
+.wpnCard canvas.pc{position:relative;width:76px;height:76px;max-width:100%;display:block;margin:0 auto}
+.wpnCard canvas.ml{position:absolute;left:5px;top:5px;width:26px;height:26px}
+.wpnCard svg.hex{position:absolute;right:5px;top:5px;width:24px;height:24px}
+.wpnCard .wn{position:relative;font-weight:700;font-size:15px;line-height:1.2;overflow-wrap:anywhere}
+.wpnCard .wk{position:relative;font:500 11px 'IBM Plex Sans KR',sans-serif;color:var(--text-dim)}
+.wpnCard .wb{position:relative;display:block;height:5px;margin:5px 6px 0;border-radius:999px;background:#0d0f14;overflow:hidden}
+.wpnCard .wb i{display:block;height:100%;background:var(--mc,#c8803a)}
+.wpnCard.heroLock canvas.pc{filter:grayscale(.85) brightness(.6)}
+.wpnCard.heroLock::before{background:#20242f}
+.wpnCard.heroLock canvas.ml,.wpnCard.heroLock svg.hex{display:none}
+.wpnCard .hLock{position:absolute;top:6px;right:6px;font-size:11px;font-weight:700;color:#ffd34d;text-shadow:0 1px 2px #000}
+.hLockBox{background:rgba(255,211,77,.1);border:1px solid rgba(255,211,77,.45);border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:13px;line-height:1.5;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.hLockBox .hBuy{flex:0 0 auto}
+/* in a match: the 특성 badge sits left of the awakening bar, dim, lit while its effect works */
+#trBadge{position:fixed;z-index:5;left:calc(50% - min(90px,17vw) - 40px);bottom:calc(env(safe-area-inset-bottom,0px) + 2px);width:34px;height:34px;opacity:.55;pointer-events:none;transition:opacity .15s}
+#trBadge svg{display:block;width:100%;height:100%}
+#trBadge.on{opacity:1;filter:drop-shadow(0 0 6px #b79bff) brightness(1.15)}
+@media (max-height:520px){
+  #weaponScreen{--slant:34px;--lw:262px}
+  #weaponBrowseBackBtn{left:max(14px,env(safe-area-inset-left,0px));top:8px;font-size:13px;padding:2px}
+  #cwL{padding:8px 0 10px max(14px,env(safe-area-inset-left,0px))}
+  #weaponPortraitName{font-size:26px;margin-top:24px}
+  #cwSub{margin-top:4px;font-size:12px;gap:4px}#cwSub i{font-size:10.5px;padding:1px 7px}
+  #cwMas{width:calc(var(--lw) - 38px);padding:5px 10px 5px 5px;gap:7px;border-radius:10px}#cwMas canvas{width:32px;height:32px}#cwMas .mr{font-size:13px;gap:6px}#cwMas .mr small{font-size:10.5px}#cwMas p{font-size:10.5px;margin-top:1px}
+  #weaponActions{width:calc(var(--lw) - 38px);margin-top:6px;gap:6px}#weaponActions .btn-primary{padding:10px 8px;font-size:14px}#weaponActions .btn-plain{padding:8px 4px;font-size:11.5px}
+  #cwBody{padding:12px 16px 12px 6px;gap:8px}
+  #weaponDetail{gap:8px}
+  .cwStats{gap:6px}.cwStats div{padding:5px 9px 6px}.cwStats small{font-size:10.5px}.cwStats b{font-size:16px}.cwStats b u{font-size:10px;margin-left:2px}
+  .cwTwo{gap:6px}.cwTile{padding:7px 10px 8px}.cwTile small{font-size:10.5px}.cwTile b{font-size:15px}.cwTile p{font-size:11.5px}
+  .cwHead{font-size:12px;margin-top:0}
+  .cwTr{padding:7px 9px;gap:8px}.cwTr svg.hex{width:38px;height:38px}.cwTr .tt b{font-size:14px}.cwTr .tt p{font-size:11.5px}.cwTr button{padding:6px 9px;font-size:11px}.cwTr .need{font-size:11px;gap:4px}.cwTr .need canvas{width:24px;height:24px}
+  #cwTraitsBox{gap:6px}
+  #weaponLoadout{grid-template-columns:1fr;gap:6px}
+  #weaponGrid{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.wpnCard canvas.pc{width:58px;height:58px}.wpnCard::before{height:58px}.wpnCard .wn{font-size:13px}.wpnCard .wk{font-size:10px}.wpnCard canvas.ml{width:20px;height:20px;left:3px;top:3px}.wpnCard svg.hex{width:18px;height:18px;right:3px;top:3px}
+}
+@media (max-width:760px) and (min-height:521px){      /* a phone held upright: the character on top, the rest below, one scroll */
+  #weaponScreen{overflow-y:auto}
+  #cwL{position:relative;width:auto;height:380px;padding:14px 16px}
+  #cwStage{width:auto}#cwMas,#weaponActions{width:auto}
+  #cwEdge,#cwR{display:none}
+  #cwBody{position:relative;left:auto;top:auto;bottom:auto;right:auto;overflow:visible;padding:14px 12px 24px}
+  .cwStats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cwTwo,#cwTraitsBox,#weaponLoadout{grid-template-columns:1fr}
+  #weaponGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 /* map screen (Stickseum's mapCarousel) */
 #mapScreen{width:min(520px,100%)}
 #mapCarousel{display:flex;align-items:center;gap:8px;margin:10px 0}
@@ -286,7 +373,7 @@ html.inMatch,html.inMatch body{overscroll-behavior:none}      /* phones: no pull
 #sk1Btn{right:calc(max(16px, env(safe-area-inset-right, 0px)) + 98px);bottom:calc(env(safe-area-inset-bottom,0px) + 20px)}
 #sk2Btn{right:calc(max(16px, env(safe-area-inset-right, 0px)) + 88px);bottom:calc(env(safe-area-inset-bottom,0px) + 98px)}
 .skillBtn b{font-weight:700;font-size:12px;line-height:1.1;max-width:58px;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-family:'IBM Plex Sans KR',sans-serif;word-break:keep-all}
-#weaponLoadout{grid-column:1/-1;text-align:left;display:flex;flex-direction:column;gap:6px;font-family:'IBM Plex Sans KR',sans-serif}
+#weaponLoadout{text-align:left;font-family:'IBM Plex Sans KR',sans-serif}
 .loHead{font-size:13px;color:var(--sel);font-weight:600;line-height:1.5}
 .skRow{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .skRow.on{border-color:var(--accent-2)}
@@ -312,7 +399,6 @@ i.ic-cr{display:inline-block;width:1em;height:1em;vertical-align:-.15em;flex:non
 .skBtns button.skBuy.nope{animation:skNope .3s}
 @keyframes skNope{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 .kCr{position:absolute;right:4px;top:4px;z-index:3;display:inline-flex;align-items:center;gap:2px;padding:1px 5px;border-radius:999px;background:#0d1f1c;color:#7ff0dd;font:800 11px 'IBM Plex Sans KR',sans-serif;box-shadow:inset 0 0 0 1px #3fe0c8}
-#weaponScreen{max-height:calc(var(--vh) - 32px);overflow-y:auto}
 #soundBtn{position:fixed;z-index:6;right:max(16px, env(safe-area-inset-right, 0px));top:calc(env(safe-area-inset-top,0px) + 12px);
   background:rgba(20,22,28,.85);color:var(--text-dim);border:1px solid var(--line);border-radius:10px;padding:5px 9px;font:600 12px 'IBM Plex Sans KR',sans-serif;cursor:pointer}
 
@@ -792,21 +878,6 @@ body.touchUi canvas{touch-action:none}
   .backlink{position:static;display:block;margin:-10px -6px 4px auto}
 }
 /* character screen: confirm / back-to-list stay reachable while scrolling the skills */
-#weaponActions{flex-direction:row;position:sticky;bottom:-14px;z-index:2;margin:6px -14px -14px;padding:10px 14px 14px;background:linear-gradient(to bottom,rgba(26,29,38,0),var(--panel-2) 22%)}
-#weaponActions .btn-full{flex:1;width:auto;min-width:0;white-space:nowrap;font-size:12.5px;letter-spacing:0;padding-left:16px;padding-right:16px}
-#weaponActions #weaponLockBtn{flex:2.1}
-/* phone landscape: portrait + buttons stay pinned in the left column, so nothing sits on top of the character or the skill text */
-@media (max-height:520px) and (min-width:561px){
-  #weaponPortraitWrap{grid-template-columns:150px minmax(0,1fr);padding:10px;gap:6px 14px}
-  #weaponPortraitName{font-size:19px}
-  #weaponPortraitCanvas,#weaponActions{grid-column:1;grid-row:2 / span 2;align-self:start;position:sticky;top:0}
-  #weaponPortraitCanvas{width:auto;height:var(--pch);max-width:100%}
-  #weaponPortraitWrap{--pch:clamp(66px,calc(var(--vh) - 254px),150px)}      /* one height for the picture and the button column under it (2026-11-26: 3 buttons; the old min-height let the lock button cover the picture on low phones) */
-  #weaponActions{--ph:calc(var(--pch) + 44px);gap:6px;z-index:1;margin:var(--ph) 0 0;padding:0;background:none;flex-direction:column;top:var(--ph)}
-  #weaponActions .btn-full{flex:none;width:100%;padding:9px 8px;font-size:12.5px}
-  #weaponDetail{grid-column:2;grid-row:2}
-  #weaponLoadout{grid-column:2;grid-row:3}
-}
 /* match making: no empty gap, a spinner while there is nothing else to show */
 #roomCount:empty,#roomSlots:empty{display:none}
 #roomStatus{min-height:0}
@@ -863,15 +934,6 @@ body.touchUi canvas{touch-action:none}
 .devSeg{grid-column:2/4;display:flex;gap:6px;justify-self:end;width:100%;max-width:220px}
 .devSeg button{flex:1;min-height:38px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text-dim);font:700 14px 'IBM Plex Sans KR',sans-serif;cursor:pointer}
 .devSeg button.on{background:var(--accent-2);border-color:var(--accent-2);color:#062824}
-#devPick{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(6,8,12,.94);padding:16px}
-#devPick[hidden]{display:none}
-#devPick .devCard{display:flex;flex-direction:column;align-items:center;gap:18px}
-#devPick h2{margin:0;font-size:22px}
-#devPick .devOpts{display:flex;gap:14px}
-#devPick .devOpts button{width:min(150px,38vw);aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border-radius:16px;border:2px solid var(--line);background:var(--panel);color:var(--text);font:700 17px 'IBM Plex Sans KR',sans-serif;cursor:pointer}
-#devPick .devOpts button svg{width:46%;height:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#devPick .devOpts button.on{border-color:var(--accent-2);box-shadow:0 0 0 3px rgba(63,224,197,.22)}
-#devPick .devOpts button:hover{background:var(--panel-2)}
 .setBtns{display:flex;gap:8px;margin-top:12px}
 .setBtns button{flex:1;min-height:44px}
 .setBtns #setClose{flex:1.6}
@@ -1527,6 +1589,7 @@ body #topRight > #ptBtn{order:4!important}body #topRight > #quest{order:5!import
 
 <div id="setLangList" class="langList" role="listbox" hidden></div>
 <div id="awBar" hidden aria-hidden="true"><i></i><span>각성</span></div>
+<div id="trBadge" hidden aria-hidden="true"></div>
 <div id="hud" hidden>
   <div class="scorebar">
     <div class="score b"><small id="sbL">블루</small><span id="sb">0</span></div>
@@ -1570,7 +1633,6 @@ body #topRight > #ptBtn{order:4!important}body #topRight > #quest{order:5!import
     <label class="setRow"><span>배터리 절약</span><input id="setBat" class="setSwitch" type="checkbox" role="switch"></label>
     <label class="setRow mobOnly" id="setBszRow"><span>버튼 크기</span><input id="setBsz" type="range" min="70" max="150" step="5"><output id="setBszV"></output></label>
     <div class="setRow mobOnly" id="setBposRow"><span>버튼 위치</span><button class="btn-plain" id="setBpos" type="button">옮기기</button><span></span></div>
-    <div class="setRow" id="setDev"><span>기기</span><span class="devSeg"><button type="button" data-dev="mobile">모바일</button><button type="button" data-dev="pc">컴퓨터</button></span></div>
     <div class="setRow" id="setPcq"><span>화질</span><span class="devSeg"><button type="button" data-pcq="auto">자동</button><button type="button" data-pcq="high">높음</button><button type="button" data-pcq="low">낮음</button></span></div>
     <div class="setRow" id="setLangRow"><span>언어 · Language</span><button type="button" class="langBtn" aria-haspopup="listbox" aria-expanded="false"><span></span><i aria-hidden="true">▾</i></button></div>
     <div class="setRow" id="setTutRow"><span>튜토리얼</span><button class="btn-plain" id="setTut" type="button">다시 보기</button><span></span></div>
@@ -1580,10 +1642,6 @@ body #topRight > #ptBtn{order:4!important}body #topRight > #quest{order:5!import
   </div>
 </div>
 <div id="rotHint"><i></i>휴대폰을 가로로 돌려 주세요</div>
-<div id="devPick" hidden><div class="devCard" role="dialog" aria-modal="true" aria-labelledby="devTitle"><h2 id="devTitle">기기 선택</h2><div class="devOpts">
-  <button type="button" data-dev="mobile"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>모바일</button>
-  <button type="button" data-dev="pc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="12.5" rx="1.5"/><path d="M8.5 20.5h7M12 16.5v4"/></svg>컴퓨터</button>
-</div></div></div>
 <div id="diceBannerContainer"></div>
 
 <div id="rwFx" hidden><div class="rwRays"></div><div class="rwSpk"></div><div class="rwBox"><i class="rwIc"></i><canvas width="192" height="192" hidden></canvas></div><em class="rwTier"></em><b class="rwTxt"></b></div>
@@ -1755,19 +1813,24 @@ body #topRight > #ptBtn{order:4!important}body #topRight > #quest{order:5!import
   <div class="card" id="weaponScreen">
     <button class="backlink" id="weaponBrowseBackBtn" type="button">&larr; 뒤로가기</button>
     <h2 id="weaponTitle" style="text-align:center">캐릭터를 선택하세요</h2>
-    <div class="dq" id="duelLine" hidden></div>
-    <input id="weaponSearch" type="search" placeholder="캐릭터 검색" autocomplete="off">
-    <div id="weaponGrid"></div>
-    <div id="weaponPortraitWrap">
+    <div id="cwL">
       <div id="weaponPortraitName"></div>
-      <canvas id="weaponPortraitCanvas" width="400" height="460"></canvas>
-      <div id="weaponDetail"></div>
-      <div id="weaponLoadout"></div>
+      <div id="cwSub"></div>
+      <div id="cwStage"><canvas id="weaponPortraitCanvas" width="400" height="460"></canvas></div>
+      <div id="cwMas"></div>
       <div id="weaponActions">
         <button class="btn-primary btn-full" id="weaponLockBtn" type="button">선택 확정</button>
         <button class="btn-plain btn-full" id="weaponPracBtn" type="button"><svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-.12em;margin-right:6px" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>연습장</button>
         <button class="btn-plain btn-full" id="weaponBackListBtn" type="button">&larr; 목록으로</button>
       </div>
+    </div>
+    <div id="cwEdge"></div><div id="cwR"></div>
+    <div id="cwBody">
+      <div class="dq" id="duelLine" hidden></div>
+      <input id="weaponSearch" type="search" placeholder="캐릭터 검색" autocomplete="off">
+      <div id="weaponGrid"></div>
+      <div id="weaponDetail"></div>
+      <div id="weaponLoadout"></div>
     </div>
   </div>
 
