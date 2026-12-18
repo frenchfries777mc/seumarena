@@ -183,7 +183,7 @@ function drawBasicGuide(f) {
   if (touchMode) { if (!stickA || Math.hypot(stickA.dx, stickA.dy) <= .3) return; }      // phone: only while dragging
   else if (!mouse.down) return;      // PC: only while the button is held (release fires)
   SPEC_LW = 6; drawSpec(f, basicSpec(f), f.aim, 0, 0, '18,22,40', true, null); SPEC_LW = 2;      // dark under-pass so the white guide reads on bright floors (snow)
-  drawSpec(f, basicSpec(f), f.aim, 0, 0, '255,255,255', true, null);
+  drawSpec(f, basicSpec(f), f.aim, 0, 0, MINT, true, null);      // mint like the skill and ultimate pictures (user 2026-12-18; was white)
 }
 
 /* ---- input: press = look, release = fire ---- */
