@@ -23,8 +23,8 @@ function a14Draw() {
     w = document.createElement('div'); w.id = 'a14Win'; w.hidden = true;
     w.innerHTML = '<div class="a14S"><div class="a14Sky"></div><div class="a14Pl"></div><div class="a14Sn"></div><header><button class="a14X" type="button" aria-label="닫기">✕</button><h1>화성의 크리스마스 출석</h1><div class="a14P"></div></header><div class="a14G"></div><button class="a14Go" type="button"></button></div>';
     document.body.append(w);
-    w.addEventListener('click', e => { if (e.target.closest('.a14X') || e.target === w) { w.hidden = true; return; } if (e.target.closest('.a14Go') && a14Open()) { const g = a14Take(); a14Draw(); if (g && typeof rewardFx === 'function') rewardFx(g); } });
-    w.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') w.hidden = true; }, true);
+    w.addEventListener('click', e => { if (e.target.closest('.a14X') || e.target === w) { if (!w.closest('#tkScreen')) w.hidden = true; return; } if (e.target.closest('.a14Go') && a14Open()) { const g = a14Take(); a14Draw(); if (g && typeof rewardFx === 'function') rewardFx(g); } });
+    w.addEventListener('keydown', e => { if (w.closest('#tkScreen')) return; e.stopPropagation(); if (e.key === 'Escape') w.hidden = true; }, true);
   }
   const s = a14St(), open = a14Open(), G = w.querySelector('.a14G'); G.textContent = '';
   w.querySelector('.a14P').textContent = s.n + ' / ' + A14.length;

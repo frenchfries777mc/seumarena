@@ -68,11 +68,11 @@ function startMatchIn(id, humans) {      // setup() takes the lobby's modeChoice
 }
 function modeState() { try { if (typeof modeSnap === 'function') return modeSnap(); } catch (e) { quietErr(e); } }
 const roomId = k => NET_PREFIX + NET.mode + '-room-' + k;
-/* light network mode for phones / busy connections (the device setting 'seum_device' = 'mobile' | 'pc', set on first start and in the settings; before that: a touch screen counts as mobile).
+/* light network mode for phones / busy connections (the device as engine.js works it out: mobileMode).
    A light guest asks the host for 10 snapshots a second instead of 20, sends its controls 20 times a second instead of 30, and keeps a larger buffer against jitter */
-function netLite() { let v = null; try { v = localStorage.getItem('seum_device'); } catch (e) { quietErr(e); } if (v === 'mobile') return true; if (v === 'pc') return false; try { return matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0; } catch (e) { return false; } }
+function netLite() { try { return mobileMode(); } catch (e) { return false; } }
 let NET_LITE = netLite();
-window.netDeviceChanged = () => { NET_LITE = netLite(); };      // the device setting changed: used from the next room on
+window.netDeviceChanged = () => { NET_LITE = netLite(); };      // the device changed (a mouse plugged into a tablet...): used from the next room on
 let netToken = 0, netSq = 0, inHist = [], snapAcc = 0, snapTick = 0, inAcc = 0, mapSentAt = 0, netOut = null;
 
 /* 원 레프트: a host who leaves while others are still fighting (lobby / again / closing the tab after being knocked out) ends the match for them
@@ -195,7 +195,7 @@ function netProbeAll(tok) {
     if (netRanked()) { const p = netRankPick(R); if (p === -2) { finish(() => { closeAll(-1); netRetry(true); }); return true; } best = p; }      // ranked: the room whose player is close in points (or wait for one)
     if (best < 0) return false;
     joining = best; const r = R[best];
-    try { r.c.send(Object.assign({ ...(typeof pvHello === 'function' ? pvHello() : {}), t: 'hello', lite: NET_LITE ? 1 : 0, mode: NET.mode, hero: chosen, lo: loadoutOf(chosen), name: netName(), cos: myCos(chosen), line: myDuelLine(), uid: MYFR.uid || undefined, fr: MYFR.uid ? MYFR.fr.concat(typeof guildMates === 'function' ? guildMates() : []).slice(0, 560) : undefined }, typeof ptHello === 'function' ? ptHello() : null, netRanked() ? netRankHello() : null)); } catch (e) { r.s = 'busy'; joining = -1; return false; }
+    try { r.c.send(Object.assign({ ...(typeof pvHello === 'function' ? pvHello() : {}), t: 'hello', lite: NET_LITE ? 1 : 0, mode: NET.mode, hero: chosen, lo: loadoutOf(chosen), tr: traitOf(chosen), name: netName(), cos: myCos(chosen), line: myDuelLine(), uid: MYFR.uid || undefined, fr: MYFR.uid ? MYFR.fr.concat(typeof guildMates === 'function' ? guildMates() : []).slice(0, 560) : undefined }, typeof ptHello === 'function' ? ptHello() : null, netRanked() ? netRankHello() : null)); } catch (e) { r.s = 'busy'; joining = -1; return false; }
     r.jt = setTimeout(() => { if (alive() && joining === best) { r.s = 'busy'; joining = -1; decide(); } }, 4500);
     return true;
   };
@@ -285,7 +285,7 @@ function hostAccept(c, tok) {
       if (NET.members.some(x => x.conn === c)) return;
       const pt = ptCleanId(m.pt), pn = pt ? Math.max(1, Math.min(3, m.pn | 0)) : 1, held = pt && NET.ptRes && NET.ptRes[pt];      // a party member whose seat is kept / a party leader bringing pn people
       if (NET.phase !== 'wait' || (NET.pvCode ? m.pv !== NET.pvCode : !!m.pv && NET.members.length > 0) || (held ? hostN() >= NET.max : hostN() + hostRes() + pn > NET.max) || m.mode !== NET.mode || typeof m.hero !== 'string' || !Object.prototype.hasOwnProperty.call(HEROES, m.hero)) { try { c.send({ t: 'busy' }); } catch (e) { quietErr(e); } setTimeout(() => { try { c.close(); } catch (e) { quietErr(e); } }, 500); return; }
-      const mem = { conn: c, hero: m.hero, lo: Array.isArray(m.lo) ? m.lo : null, name: cleanName(m.name) || '게스트', cos: cleanCos(m.cos, m.hero), f: null, fi: -1, heard: performance.now(), inAt: 0, sq: 0, sqAt: 0, lite: !!m.lite, evq: [], mv: -1, line: Array.isArray(m.line) ? m.line.slice(0, DUEL_N).map(e => e && typeof e.hero === 'string' && Object.prototype.hasOwnProperty.call(HEROES, e.hero) ? { hero: e.hero, lo: Array.isArray(e.lo) ? e.lo.slice(0, 2) : null, cos: cleanCos(e.cos, e.hero) } : null).filter(Boolean) : null,
+      const mem = { conn: c, hero: m.hero, lo: Array.isArray(m.lo) ? m.lo : null, tr: Number.isInteger(m.tr) ? m.tr : -1, name: cleanName(m.name) || '게스트', cos: cleanCos(m.cos, m.hero), f: null, fi: -1, heard: performance.now(), inAt: 0, sq: 0, sqAt: 0, lite: !!m.lite, evq: [], mv: -1, line: Array.isArray(m.line) ? m.line.slice(0, DUEL_N).map(e => e && typeof e.hero === 'string' && Object.prototype.hasOwnProperty.call(HEROES, e.hero) ? { hero: e.hero, lo: Array.isArray(e.lo) ? e.lo.slice(0, 2) : null, cos: cleanCos(e.cos, e.hero) } : null).filter(Boolean) : null,
         uid: isUid(m.uid) ? m.uid : '', fr: Array.isArray(m.fr) ? m.fr.slice(0, 560).filter(isUid) : [], pt,
         tok: typeof m.tok === 'string' && m.tok.length < 4000 ? m.tok : '', rp: numIn(m.rp, 0, 1e6, 0), g: numIn(m.g, 0, 1e15, 0), grp: numIn(m.grp, -1, 1e6, -1), at: performance.now() };
       mem.line0 = mem.line;
@@ -349,7 +349,7 @@ function hostLobby() {
 function hostStart() {
   if (NET.phase !== 'wait') return;
   NET.phase = 'play';
-  const humans = (DED ? [] : [{ hero: chosen, lo: loadoutOf(chosen), local: true, cos: myCos(chosen), name: PROF.name, line: myDuelLine(), uid: MYFR.uid, fr: MYFR.fr }]).concat(NET.members.map(m => ({ hero: m.hero, lo: m.lo, remote: m, cos: m.cos, name: m.name, line: m.line, uid: m.uid, fr: m.fr, pt: m.pt })));
+  const humans = (DED ? [] : [{ hero: chosen, lo: loadoutOf(chosen), tr: traitOf(chosen), local: true, cos: myCos(chosen), name: PROF.name, line: myDuelLine(), uid: MYFR.uid, fr: MYFR.fr }]).concat(NET.members.map(m => ({ hero: m.hero, lo: m.lo, tr: m.tr, remote: m, cos: m.cos, name: m.name, line: m.line, uid: m.uid, fr: m.fr, pt: m.pt })));
   try { const md = modeEntry(NET.mode), tm = md && friendTeams(humans, md.teams | 0, md.per | 0); if (tm) humans.forEach((h, i) => { h.tm = tm[i]; }); } catch (e) { quietErr(e); }
   if (NET.pvCode && (modeEntry(NET.mode) || {}).teams === 2) { const per = modeEntry(NET.mode).per | 0, k = [0, 0]; humans.forEach(h => { if (h.remote && h.remote.pvt >= 0) { h.tm = h.remote.pvt; if (k[h.tm] >= per && k[1 - h.tm] < per) h.tm = 1 - h.tm; k[h.tm]++; } }); }      // 비공개 게임: the teams picked in the room
   const myI = NET.pvCode && NET.pvMy && typeof meUseCode === 'function' ? meUseCode(NET.pvMy, NET.mode) : -1;      // 비공개 게임 with the host's own map
