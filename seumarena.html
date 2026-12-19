@@ -19566,6 +19566,20 @@ function ivMs(f, id) {      // { i, name, col } or null (another player: not kno
     const i = lo + h % (hi - lo + 1); return { i, name: MASTERY[i].name, col: MASTERY[i].col };
   } catch (e) { return null; }
 }
+/* bots (user 2026-12-18): every bot wears its own body colour (different from the other bots; the team is still told by the foot ring + name colour), and never a mastery skin above its shown rank */
+{ const s1 = setup; setup = function () {
+    const r = s1.apply(this, arguments);
+    try {
+      const cols = COS_IDS('bcol').filter(id => !COSMETICS[id].shine && COSMETICS[id].color), left = cols.slice();
+      for (const f of fighters) {
+        if (!f || f.human || f.minion || !f.h0 || !f.cos || f.isPlayer) continue;
+        if (left.length) f.cos.col = left.splice(Math.floor(Math.random() * left.length), 1)[0]; else f.cos.col = pick(cols);
+        const it = f.cos.skin && COSMETICS[f.cos.skin];
+        if (it && it.mr) { const ms = ivMs(f, f.h0.id), need = [0, 18, 23, 28][it.mr]; if (!ms || ms.i < need) f.cos.skin = null; }
+      }
+    } catch (e) { quietErr(e); }
+    return r;
+  }; }
 function ivCast() {      // who stands on each side: { A: [...], E: [...], duel, nA, nE }
   const me = player, myTeam = me ? me.team : VIEW, list = fighters.filter(f => f && !f.minion && f.h0 && f.h0.id);
   const ent = (f, id, no) => { const mine = f === me, cos = f.cos || null; let col = TC(f.team); try { col = bodyColor(cos, col); } catch (e) {}
