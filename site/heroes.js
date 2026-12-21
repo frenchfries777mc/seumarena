@@ -1,4 +1,4 @@
-/* made by tools/gen-tips.js from the game (2026-12-19). Do not edit by hand: change the game or tools/tips-text.js and run it again. */
+/* made by tools/gen-tips.js from the game (2026-12-21). Do not edit by hand: change the game or tools/tips-text.js and run it again. */
 const HERO_DATA = [
  {
   "id": "sword",
