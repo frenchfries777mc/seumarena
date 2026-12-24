@@ -2,6 +2,12 @@
    Skill numbers and descriptions are NOT written here: tools/gen-tips.js reads them from the game and writes ../heroes.js.
    combo: [1스킬 칸, 2스킬 칸] by skill name. If a name stops existing in the game, gen-tips.js warns and the combo is left out. */
 module.exports = {
+  santa: {
+    role: '원거리 지원 · 범위',
+    play: ['터진 선물 상자에서 사탕이 떨어지면 아군이 주워 체력을 회복해요. 아군 근처에서 싸우세요.', '징글벨은 주변 아군을 빠르게 만들어요. 한타가 시작될 때 울리세요.', '석탄 한 덩이를 맞은 상대는 4초 동안 회복을 못 해요. 회복 캐릭터를 노리세요.'],
+    combo: ['썰매 질주', '선물 포장'], why: '썰매로 아군을 태워 들어가고, 선물 포장으로 위험한 상대를 잠깐 묶어요.',
+    vs: '궁극기로 하늘을 나는 동안 폭탄이 떨어지는 길을 피해 옆으로 움직이세요.'
+  },
   gloves: {
     role: '근접 난전',
     play: ['맞을수록 받는 피해가 줄고, 10번째에 빨라지고 세져요. 일부러 버티며 싸우다 그때 몰아치세요.', '가드는 올린 직후에 맞으면 다 막아요. 상대가 쏘는 순간에 맞춰 쓰세요.', '연타 러시가 끝날 때 KO 펀치가 나가요. 끝나는 순간 상대 앞에 있도록 붙어 있으세요.'],

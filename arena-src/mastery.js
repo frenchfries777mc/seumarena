@@ -11,7 +11,8 @@ const MR_TITLE = ['고수', '전설', '장인'], MR_SKN = ['마스터', '그랜�
 const mrHeroes = () => Object.keys(HEROES).filter(h => h !== 'plain' && HEROES[h].name);
 const mrSkin = (h, k) => 'mr' + k + '_' + h;
 for (const h of mrHeroes()) for (let k = 0; k < 3; k++) COSMETICS[mrSkin(h, k)] = { cat: 'skin', char: h, name: MR_SKN[k] + ' ' + HEROES[h].name, price: 0, mr: k + 1 };
-const mtName = id => { const p = String(id).split(':'); return HEROES[p[1]] ? HEROES[p[1]].name + ' ' + MR_TITLE[+p[2]] : ''; };
+const mtName = id => { if (id === 'mt:xmas') return '루돌프';      // 크리스마스 룰렛 칭호 (xmasev.js)
+  const p = String(id).split(':'); return HEROES[p[1]] ? HEROES[p[1]].name + ' ' + MR_TITLE[+p[2]] : ''; };
 const mrTaken = h => { if (!COS.mr || typeof COS.mr !== 'object') COS.mr = {}; return Array.isArray(COS.mr[h]) ? COS.mr[h] : (COS.mr[h] = []); };
 const mrOpen = h => { const n = masteryOf(h).i; for (let i = 1; i <= n; i++) if (!mrTaken(h).includes(i)) return true; return false; };
 const mrAnyOpen = () => mrHeroes().some(mrOpen);
