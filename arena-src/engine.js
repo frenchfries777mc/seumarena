@@ -143,7 +143,7 @@ const HP_SCALE = .5;      // 2026-11-13 (developer): every fighter's hp is halve
    heals and shields are not changed). ULT_CHG: the ultimate's cooldown runs this many times faster (hit refills and kill refills keep their seconds). */
 const DMG_BASIC = .8, DMG_SKILL = 1.5, DMG_ULT = 2.5, ULT_CHG = 2.2;      // 2026-12-11 later (user: skills a little lower, the ultimate at the centre): skill 2 -> 1.5, charge 1.8 -> 2.2
 const srcDmgMul = s => !s ? 1 : s === '기본 공격' ? DMG_BASIC : s.startsWith('궁극기') ? DMG_ULT : /^[12]스킬/.test(s) ? DMG_SKILL : 1;
-const WIN_SCORE = 10, MATCH_TIME = 150, MAX_HP = 600, ULT_CD = 45, ULT_KILL = 10, CD1 = 5, CD2 = 10, DASH_D = 3.2 * T, SPEED = 205;
+const WIN_SCORE = 10, MATCH_TIME = 150, MAX_HP = 600, ULT_CD = 45, ULT_KILL = 10, CD1 = 5, CD2 = 10, DASH_D = 3.2 * T, SPEED = 205 * .9;      // SPEED: base walking speed x0.9 (user 2026-12-24 "모든 캐릭터 기본 이동속도 줄여줘", TEMP; dash and skill moves have their own speeds and are unchanged)
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -167,7 +167,7 @@ let state = 'menu', time = 0, timeLeft = MATCH_TIME, score = [0, 0];
    DUEL.ent[team] = host-only { hero, lo, cos } per pick. */
 const DUEL_N = 3, DUEL = { line: null, li: [0, 0], ent: null };
 const TK_SEASON_END = Date.UTC(2026, 11, 3);      // the turkey season ended 2026-12-03 (user: the season is Knight of Night now); its skins are off sale, what players own stays
-const KN_SEASON_END = Date.UTC(2027, 1, 1);      // Knight of Night ends here: TEMP placeholder date (the user decides)
+const KN_SEASON_END = Date.UTC(2026, 11, 24);      // 2026-12-24 (user): all old events removed (Christmas on Mars window, draw, attendance, fun tabs). Was Date.UTC(2027, 1, 1)      // Knight of Night ends here: TEMP placeholder date (the user decides)
 const MODES = [
   { id: 'team', name: '팀 아웃', size: '3v3', teams: 2, per: 3, respawn: true, win: WIN_SCORE, time: MATCH_TIME, rounds: 0, maps: MAPS31.slice(), ready: true },
   { id: 'solo', name: '원 레프트', size: '8명', teams: 8, per: 1, respawn: false, win: 1, time: 150, rounds: 0, maps: [7, 8, 9, 10, 17, 19, 24], ready: true },
@@ -180,7 +180,7 @@ const MODES = [
   { id: 'hot4', name: '배틀 존', size: '4팀', teams: 4, per: 3, respawn: true, win: 100, time: 150, rounds: 0, maps: MAPS.map((m, i) => m.hot ? i : -1).filter(i => i >= 0), ready: true },
   { id: 'rank', name: '랭크전', size: '1v1', teams: 2, per: 1, respawn: false, win: DUEL_N, time: 0, rounds: DUEL_N, fog: 1, maps: MAPS31.slice(), ready: true, online: 1 },      // 2026-11-17 (user): ranked = 듀얼 배틀 rules, online only, no bots (rank.js)
   { id: 'turkey', name: '칠면조 잡기', size: '3v3', teams: 2, per: 3, respawn: true, win: 0, time: 180, rounds: 0, maps: MAPS.map((m, i) => m.tk ? i : -1).filter(i => i >= 0).concat(MAPS.some(m => m.tk) ? [] : [MAPS.findIndex(m => m.id === 'tk_empty')]), ready: Date.now() < TK_SEASON_END, event: 1 },      // 2026-11-25 (user): season event "The key of Turkey" (turkey.js). Its own maps only (tk:1 in MAPS, made by the user in the map maker); none yet = the blank arena tk_empty
-  { id: 'siege', name: '공성전', size: '5v5', teams: 2, per: 5, respawn: true, win: 0, time: 300, rounds: 0, maps: [11, 12, 13, 14, 15, 16, 25], ready: true, event: 1 },      // 2026-12-12 (user): SeumArena 1.1.1 event mode, replaces 거인 사냥 (siege block near the end). Same maps as 캡쳐 플래그
+  { id: 'siege', name: '공성전', size: '5v5', teams: 2, per: 5, respawn: true, win: 0, time: 300, rounds: 0, maps: [11, 12, 13, 14, 15, 16, 25], ready: false /* 2026-12-24 (user): old event removed */, event: 1 },      // 2026-12-12 (user): SeumArena 1.1.1 event mode, replaces 거인 사냥 (siege block near the end). Same maps as 캡쳐 플래그
   { id: 'gw', name: '길드 대항전', size: '3v3', teams: 2, per: 3, respawn: true, win: WIN_SCORE, time: MATCH_TIME, rounds: 0, maps: MAPS31.slice(), ready: true, online: 1 }      // 2026-11-17 (user): guild war = 팀 아웃 rules, Fri-Sun only (guild.js)
 ];
 const isDuelMode = id => id === 'duel' || id === 'rank';      // 랭크전 plays exactly like 듀얼 배틀
