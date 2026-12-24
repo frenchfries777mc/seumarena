@@ -236,7 +236,8 @@ function renderMapPreview(i, canvas) {
   } finally { MAP = sm; TH = st; tempWalls.clear(); for (const [k, v] of tw) tempWalls.set(k, v); [COLS, ROWS, WW, WH] = sz; }      // (put back even if drawing failed)
 }
 let specT = null;
-const camZoom = () => Math.min(W, H) / (10.5 * T) * ((H > W * 1.15 && W <= 600) || (W > H && H <= 520 && touchUi()) ? 1.5 : 1);      // the match zoom; phones (upright or sideways): zoom in so the fighters are bigger (1.2 -> 1.5 = x1.25, user 2026-12-12)
+const camZoom = () => Math.min(W, H) / (10.5 * T) * ((H > W * 1.15 && W <= 600) || (W > H && H <= 520 && touchUi()) ? PHONE_ZOOM : 1);      // the match zoom; phones (upright or sideways) zoom in a little so the fighters are bigger (1.2 -> 1.5 user 2026-12-12; 1.5 -> 1.15 user 2026-12-24 "화면에 보이는 범위 더 넓게", TEMP: one number)
+const PHONE_ZOOM = 1.15;
 function render() {
   if (!(render.n = (render.n | 0) + 1 & 15)) fitCanvas(); if (ctx.canvas !== cv) ctx = cv.getContext('2d');      // (window size changed without a resize event / a borrowed drawing target left behind)
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -1703,7 +1704,7 @@ RULE_ICO.siege = '<circle cx="8" cy="17" r="3.5"/><path d="M7 13l11-7 2 3.4-10 7
 
 /* ===== how to get the 3 new characters (user 2026-12-03): 부르트 = 카르마 로드 step NEW_UNLOCK.brute, 흑기사 = the season draw (NEW_UNLOCK.nkOdds a draw),
    현상금 사냥꾼 = NEW_UNLOCK.bounty gold. All TEMP numbers. Owned = COS.hu has the id (like 셰프). ===== */
-const NEW_UNLOCK = { brute: 1000, nkOdds: .03, bounty: 10000, icyOdds: .0075 };      // icyOdds: 아이시 from the Christmas on Mars draw (user 2026-12-12: 0.75%)
+const NEW_UNLOCK = { brute: 1000, nkOdds: .03, bounty: 10000, icyOdds: .0075, blob: 10000, icy: 10000 };      // blob / icy: gold (user 2026-12-24 "코인으로 사게", TEMP price)      // icyOdds: 아이시 from the Christmas on Mars draw (user 2026-12-12: 0.75%)
 function heroGive(id) { if (!Array.isArray(COS.hu)) COS.hu = []; if (!COS.hu.includes(id)) COS.hu.push(id); const card = document.getElementById('char-' + id); if (card) { card.classList.remove('heroLock'); const l = card.querySelector('.hLock'); if (l) l.remove(); } }
 const heroHas = id => Array.isArray(COS.hu) && COS.hu.includes(id);
 { const i = KARMA_ROAD.findIndex(r => r[0] === NEW_UNLOCK.brute); if (i >= 0) KARMA_ROAD[i] = [NEW_UNLOCK.brute, 'hero', 'brute', 1]; }
@@ -1727,16 +1728,15 @@ const heroHas = id => Array.isArray(COS.hu) && COS.hu.includes(id);
 { const o2 = tkOddsRows; tkOddsRows = function () { const rows = o2.apply(this, arguments); if (!HEROES.icy || heroHas('icy')) return rows; const p = NEW_UNLOCK.icyOdds; rows.forEach(r => { r[1] *= 1 - p; }); rows.unshift(['아이시 (새 캐릭터)', p, '#8de8ff']); return rows; }; }
 /* the lock box on the character page */
 { const cl = chefLockUi; chefLockUi = function (id) {
-    if (!NEW_LOCKED.includes(id) || id === 'blob') return cl.apply(this, arguments);      // 블롭: only from the 14-day attendance (attend14.js writes its box)
+    if (!NEW_LOCKED.includes(id)) return cl.apply(this, arguments);      // 블롭: only from the 14-day attendance (attend14.js writes its box)
     const btn = document.getElementById('weaponLockBtn'), d = document.getElementById('weaponDetail'); if (!btn || !d) return;
     btn.disabled = true; const box = document.createElement('div'); box.className = 'hLockBox';
     if (id === 'brute') { btn.textContent = '🔒 카르마 로드에서 얻기'; box.textContent = '카르마 로드 ' + NEW_UNLOCK.brute.toLocaleString('en-US') + ' 카르마 보상으로 얻어요. (지금 ' + (COS.karma | 0).toLocaleString('en-US') + ')'; }
     else if (id === 'nightknight') { btn.textContent = '🔒 시즌 뽑기에서 얻기'; box.textContent = 'Christmas on Mars 시즌 뽑기에서 낮은 확률로 나와요.'; }
-    else if (id === 'icy') { btn.textContent = '🔒 시즌 뽑기에서 얻기'; box.textContent = 'Christmas on Mars 시즌 뽑기에서 0.75% 확률로 나와요.'; }
-    else if (id !== 'bounty') { btn.textContent = '🔒 잠김'; box.textContent = '아직 얻을 수 없어요. 얻는 방법은 곧 열려요.'; }      // a new locked character never falls through to the gold price
+    else if (!['bounty', 'blob', 'icy'].includes(id)) { btn.textContent = '🔒 잠김'; box.textContent = '아직 얻을 수 없어요. 얻는 방법은 곧 열려요.'; }      // a new locked character never falls through to the gold price
     else {
       btn.textContent = '🔒 잠김'; box.textContent = '골드로 얻을 수 있어요.';
-      const p = NEW_UNLOCK.bounty, b = document.createElement('button'); b.type = 'button'; b.className = 'skBuy hBuy'; b.id = 'heroBuy-' + id;
+      const p = NEW_UNLOCK[id], b = document.createElement('button'); b.type = 'button'; b.className = 'skBuy hBuy'; b.id = 'heroBuy-' + id;
       b.innerHTML = '<span>얻기</span><i class="coin"></i><b></b>'; b.querySelector('b').textContent = p.toLocaleString('en-US'); if ((COS.gold | 0) < p) b.classList.add('poor');
       b.addEventListener('click', () => {
         if ((COS.gold | 0) < p) { b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); return; }
@@ -1751,7 +1751,7 @@ const heroHas = id => Array.isArray(COS.hu) && COS.hu.includes(id);
 /* ===== event-only characters (user 2026-12-10): a character that only came from an event can be bought for EVENT_HERO_CR crystals once that event is over
    (the version moved on). To add one later: put its id and an "event still running" test in EVENT_HEROES. Players who own it keep it (COS.hu). ===== */
 const EVENT_HERO_CR = 1000;
-const EVENT_HEROES = { chef: () => tkOn(), nightknight: () => false, icy: () => knOn() };      // icy: Christmas on Mars draw (TEMP: same season end as now)
+const EVENT_HEROES = { chef: () => tkOn(), nightknight: () => false, };      // icy: was the Christmas on Mars draw; since 2026-12-24 bought with gold (NEW_UNLOCK.icy)      // icy: Christmas on Mars draw (TEMP: same season end as now)
 const eventHeroBuyable = id => !!EVENT_HEROES[id] && !EVENT_HEROES[id]();
 { const cl = chefLockUi; chefLockUi = function (id) {
     if (!eventHeroBuyable(id)) return cl.apply(this, arguments);

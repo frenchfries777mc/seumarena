@@ -136,6 +136,7 @@ function drawSpec(f, s, a, tx, ty, col, ready, move) {
       for (const m of marks) { ctx.beginPath(); ctx.arc(m[0], m[1], 7, 0, 6.3); ctx.stroke(); }
       break;
     }
+    case 'lobfan': { for (let i = 0; i < s.n; i++) { const b = a + (s.n > 1 ? (i / (s.n - 1) - .5) * s.fan : 0); capsule(x, y, b, 20, s.len, 10); circle(x + Math.cos(b) * s.len, y + Math.sin(b) * s.len, s.r); } break; }
     case 'lob': { const d = s.over ? s.len : rayLen(x, y, a, s.len); capsule(x, y, a, 20, d, 10); circle(x + Math.cos(a) * d, y + Math.sin(a) * d, s.r); break; }
     case 'lineTo': { const dd = Math.min(s.max, Math.hypot(tx - f.x, ty - y)), d = rayLen(x, y, a, Math.max(40, dd)); capsule(x, y, a, 20, d, 12); circle(x + Math.cos(a) * d, y + Math.sin(a) * d, s.r); break; }
     case 'ground': {

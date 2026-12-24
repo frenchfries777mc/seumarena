@@ -40,21 +40,18 @@ for i,x in enumerate(D['ATT']): A(f"- {i+1}일차: {rw(x)}")
 A(f"\n## 시즌 패스\n\n- 레벨당 XP {D['PASS_STEP']}, 승리 +{D['PASS_WIN']} XP\n")
 for x in D['PASS']: A(f"- {x[0]}레벨: {rw(x[1:])}")
 A('\n시즌 한정 스킨: '+' · '.join(f"{k} 시즌 {', '.join(CN(s) for s in v.get('skins',[]))}" for k,v in D['SEASONS'].items()))
-A('\n## Christmas on Mars 시즌 (이벤트)\n')
-A('- 별 조각은 이벤트 모드 공성전에서 주운 포탄 조각만큼 받아요.')
-A('- 시즌 뽑기권(별 조각): '+', '.join(f"{a}장 {b}개" for a,b in D['TK_TIX']))
-A('- 뽑기에서 나오는 것: '+'; '.join(f"{x[5]} {x[2]}~{x[3]} (가중치 {x[0]})" for x in D['TK_DRAW']))
-try: A(f"- 새 캐릭터 아이시: 시즌 뽑기에서 {round(D['NEW_UNLOCK']['icyOdds']*100,2)}% 확률")
-except Exception: pass
-A('- 시즌 스킨(별 조각): '+', '.join(f"{CN(s)} {p}" for s,p in D['TK_SKINS']))
+A('\n## 크리스마스 이벤트\n')
+A('- 새 캐릭터 산타 할아버지: 이벤트 선물로 무료로 받아요 (로비에서 한 번 뜨는 선물 창).')
 try:
-  import datetime; A(f"- 시즌 끝: {datetime.datetime.fromtimestamp(D['KN_SEASON_END']/1000, datetime.timezone.utc).strftime('%Y-%m-%d')} (UTC)")
+  import datetime; A(f"- 이벤트 끝: {datetime.datetime.fromtimestamp(D['XR']['end']/1000, datetime.timezone.utc).strftime('%Y-%m-%d')} (UTC)")
+  A(f"- 양말: 경기마다 {D['XR']['play']}개, 이기면 {D['XR']['win']}개. 처음에 {D['XR']['start']}개를 받아요.")
+  A(f"- 선물 룰렛: 1번 양말 {D['XR']['one']}개, 10번 양말 {D['XR']['ten']}개")
+  tot=sum(x[2] for x in D['XR_L'])
+  A('- 룰렛에서 나오는 것: '+', '.join(f"{x[1]} {round(x[2]/tot*100,1)}%" for x in D['XR_L']))
 except Exception: pass
+A('- 크리스마스 마을: 최대 30명이 함께 걷는 마을이에요. 눈싸움, 눈사람 굴리기, 썰매 언덕, 스케이트 연못, 트리 장식, 선물 배달, 단체 사진을 할 수 있어요.')
+A(f"- 블롭, 아이시는 골드 {D['NEW_UNLOCK'].get('blob',10000):,}으로 얻을 수 있어요.")
 A('- 이벤트가 끝난 이벤트 캐릭터(셰프, 흑기사)는 크리스탈 1000개로 얻어요.')
-if isinstance(D.get('A14'),list):
-  A(f"\n### 화성의 크리스마스 출석 ({len(D['A14'])}일)\n")
-  A('하루에 한 번 받아요. 마지막 날 보상이 블롭이에요.\n')
-  for i,x in enumerate(D['A14']): A(f"- {i+1}일차: {rw(x)}")
 A('\n## 랭크 (1:1 결투, 서버 전용)\n')
 A('- 등급(이름, 단계 수): '+', '.join(f"{t[0]} {t[1]}" for t in D['RK_TIERS']))
 A(f"- 단계당 점수 {D['RK_STEP']} · 밴 시간 {D['RK_BAN_S']}초")
@@ -123,7 +120,7 @@ for f in ['index.html','tips.html','community.html']:
 TOC="""## 목차
 
 - [캐릭터](#캐릭터-한눈에-보기)
-- [버전](#버전) · [모드](#모드) · [맵](#맵) · [카르마 로드](#카르마-로드) · [상자](#상자) · [출석](#출석-보상7일) · [시즌 패스](#시즌-패스) · [Christmas on Mars 시즌](#christmas-on-mars-시즌-이벤트)
+- [버전](#버전) · [모드](#모드) · [맵](#맵) · [카르마 로드](#카르마-로드) · [상자](#상자) · [출석](#출석-보상7일) · [시즌 패스](#시즌-패스) · [크리스마스 이벤트](#크리스마스-이벤트)
 - [랭크](#랭크-11-결투-서버-전용) · [숙련도](#숙련도마스터리) · [길드](#길드) · [업적·칭호](#업적과-칭호) · [상점](#상점-가격) · [꾸미기 전부](#모든-꾸미기-아이템) 
 - [뉴스](#뉴스) · [패치노트](#패치노트) · [사이트](#사이트-frenchfries777comseumarenasite)
 """

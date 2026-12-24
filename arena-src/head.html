@@ -1,7 +1,7 @@
 <title>SeumArena</title><script>/* 로비 사이드 탭 (user 2026-12-08): the lobby's side buttons go into one 메뉴 tab on the left, one per row, all the same size.
    Rows click the original (hidden) buttons, so every screen they open stays as it was. Dots copy the originals' dots. 맵 만들기 waits for the map editor (window.mapEditOpen). */
 (function(){
-const R=[['pass','시즌 패스','#3a2c10','passDot'],['karma','카르마 로드','#2a1a52','karmaDot'],['quest','일일 과제','#14301d','questDot'],['seasonBtn','Christmas on Mars','#241550','seasonDot'],['@pv','비공개 게임','#12302c',''],
+const R=[['pass','시즌 패스','#3a2c10','passDot'],['karma','카르마 로드','#2a1a52','karmaDot'],['quest','일일 과제','#14301d','questDot'],['@xr','크리스마스','#5a1418','@xr'],['@vl','크리스마스 마을','#1d3a5a',''],['seasonBtn','Christmas on Mars','#241550','seasonDot'],['@pv','비공개 게임','#12302c',''],
  ['ptBtn','친구 · 파티','#11302c','ptDot'],['guild','길드','#12301f','guildDot'],['modeChip','랭크전','#33290c',''],['@map','맵 만들기','#12284d',''],['newsBtn','뉴스','#3a2710','newsDot'],['siteBtn','사이트','#12284d',''],['setLobbyBtn','설정','#232838','']];
 const css=`html body #topRight#topRight#topRight,html body #setLobbyBtn#setLobbyBtn{display:none!important}
 #stTab{position:fixed;z-index:60;left:0;top:50%;transform:translateY(-50%);width:58px;height:140px;border:0;border-radius:0 16px 16px 0;background:#1c2230;color:#cffff5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 13px 'IBM Plex Sans KR',sans-serif;cursor:pointer;padding:0}
@@ -21,8 +21,8 @@ const RKIC='<svg viewBox="0 0 24 24"><path d="M5 4h14v5a7 7 0 01-14 0z" fill="#f
 const PVIC='<svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3" fill="#3fe0c5"/><path d="M8 10V7a4 4 0 018 0v3" stroke="#3fe0c5" stroke-width="2.6" fill="none"/><circle cx="12" cy="16" r="2" fill="#0b2a25"/></svg>';
 const SETIC='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#9aa3b5"/><circle cx="12" cy="12" r="3" fill="#151a26"/></svg>';
 const $=id=>document.getElementById(id);
-const on=el=>{if(el==='@a14')return typeof window.a14Dot==='function'&&window.a14Dot();const d=el&&$(el);return !!d&&!d.hidden&&getComputedStyle(d).display!=='none';};
-function icon(id){if(id==='@map')return MAPIC;if(id==='@a14')return '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3" fill="#ff6b4a"/><rect x="3" y="5" width="18" height="5" rx="2" fill="#c23a22"/><rect x="7" y="2.5" width="2.4" height="5" rx="1" fill="#fff"/><rect x="14.6" y="2.5" width="2.4" height="5" rx="1" fill="#fff"/><path d="M8 15l3 3 5-6" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';if(id==='@pv')return PVIC;if(id==='modeChip')return RKIC;if(id==='setLobbyBtn')return SETIC;const o=$(id),s=o&&o.querySelector('svg,img,canvas');if(!s)return '';if(s.tagName==='CANVAS'){try{return '<img alt="" src="'+s.toDataURL()+'">';}catch(e){return '';}}return s.outerHTML;}
+const on=el=>{if(el==='@xr')return typeof window.xrDot==='function'&&window.xrDot();if(el==='@a14')return typeof window.a14Dot==='function'&&window.a14Dot();const d=el&&$(el);return !!d&&!d.hidden&&getComputedStyle(d).display!=='none';};
+function icon(id){if(id==='@map')return MAPIC;if(id==='@vl')return '<svg viewBox="0 0 24 24"><path d="M3 12 12 4l9 8h-3v8H6v-8z" fill="#e9d8bf"/><path d="M2 12.5 12 3.5l10 9" stroke="#fff" stroke-width="2.4" fill="none" stroke-linejoin="round"/><rect x="10" y="14" width="4" height="6" rx="1" fill="#7a4224"/></svg>';if(id==='@xr')return '<svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="13" rx="2" fill="#e8343a"/><rect x="10.5" y="9" width="3" height="13" fill="#ffd34d"/><rect x="3" y="7" width="18" height="4" rx="1.5" fill="#ff5a5a"/><ellipse cx="8.5" cy="5.5" rx="3.5" ry="2" fill="#ffd34d"/><ellipse cx="15.5" cy="5.5" rx="3.5" ry="2" fill="#ffd34d"/></svg>';if(id==='@a14')return '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3" fill="#ff6b4a"/><rect x="3" y="5" width="18" height="5" rx="2" fill="#c23a22"/><rect x="7" y="2.5" width="2.4" height="5" rx="1" fill="#fff"/><rect x="14.6" y="2.5" width="2.4" height="5" rx="1" fill="#fff"/><path d="M8 15l3 3 5-6" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';if(id==='@pv')return PVIC;if(id==='modeChip')return RKIC;if(id==='setLobbyBtn')return SETIC;const o=$(id),s=o&&o.querySelector('svg,img,canvas');if(!s)return '';if(s.tagName==='CANVAS'){try{return '<img alt="" src="'+s.toDataURL()+'">';}catch(e){return '';}}return s.outerHTML;}
 function init(){
  if($('stTab')||!$('topRight'))return !!$('stTab');
  const st=document.createElement('style');st.textContent=css;document.head.append(st);
@@ -31,6 +31,8 @@ function init(){
  document.body.append(t,p);
  t.onclick=()=>{draw();p.hidden=false;};
  p.addEventListener('click',e=>{if(e.target===p||e.target.closest('.x')){p.hidden=true;return;}const r=e.target.closest('.stR');if(!r)return;p.hidden=true;const id=r.dataset.id;
+  if(id==='@xr'){if(typeof window.xrOpen==='function')window.xrOpen();return;}
+  if(id==='@vl'){if(typeof window.vlOpen==='function')window.vlOpen();return;}
   if(id==='@a14'){if(typeof window.a14Open==='function')window.a14Open();return;}
   if(id==='@pv'){if(typeof window.pvOpenMenu==='function')window.pvOpenMenu();return;}
   if(id==='@map'){if(typeof window.mapEditOpen==='function')window.mapEditOpen();else{const n=document.createElement('div');n.className='leaveNote';n.textContent='맵 만들기는 곧 열려요.';document.body.append(n);setTimeout(()=>n.remove(),2200);}return;}
@@ -38,7 +40,7 @@ function init(){
  p.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')p.hidden=true;},true);
  setInterval(tick,500);return true;}
 function draw(){const box=p().querySelector('.p');box.querySelectorAll('.stR').forEach(x=>x.remove());
- for(const [id,lab,c,dot] of R){if(id[0]!=='@'&&!$(id))continue;if(id==='@pv'&&typeof window.pvOpenMenu!=='function')continue;if(id==='@a14'&&typeof window.a14Open!=='function')continue;if(id==='ptBtn'&&$(id).hidden)continue;
+ for(const [id,lab,c,dot] of R){if(id[0]!=='@'&&!$(id))continue;if(id==='@pv'&&typeof window.pvOpenMenu!=='function')continue;if(id==='@a14'&&typeof window.a14Open!=='function')continue;if(id==='@vl'&&typeof window.vlOpen!=='function')continue;if(id==='@xr'&&typeof window.xrOpen!=='function')continue;if((id==='ptBtn'||id==='seasonBtn')&&$(id).hidden)continue;
   const b=document.createElement('button');b.type='button';b.className='stR';b.dataset.id=id;b.style.setProperty('--c',c);
   b.innerHTML='<span class="ic">'+icon(id)+'</span><span></span>'+(id==='@map'?'<span class="nw">NEW</span>':on(dot)?'<span class="d"></span>':'');b.children[1].textContent=lab;box.append(b);}}
 const p=()=>$('stPan');
