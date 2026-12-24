@@ -3,6 +3,21 @@ D=json.load(open('/tmp/guide/tables.json'))
 P='/mnt/project-files/seumarena/docs/characters-ai.md'
 CH=open(P).read()
 KIND={'g':'골드','cr':'크리스탈','rx':'랜덤 캐릭터 숙련도','cx':'고른 캐릭터 숙련도','px':'시즌 패스 XP','box':'상자','ebox':'에픽 상자','skin':'스킨','su':'잠긴 스킬 해금','tl':'칠면조 다리'}
+
+CODEY=r'([A-Z][A-Z0-9]*_[A-Z0-9_]+|[\w.-]+\.(?:sql|js|json|css|html|py|sh)\b|supabase|Supabase|SQL|sa-host)'
+PLAIN=[(r'폰 보이는 범위 넓힘[^,\n]*','폰에서 화면이 더 넓게 보여요'),(r'최대 30명 오픈 월드[^)]*','최대 30명이 함께 돌아다니는 마을')]
+def plain_words(b):      # guide patch notes: no code names, file names or server words
+  for a,c in PLAIN: b=re.sub(a,c,b)
+  b=re.sub(r'\s*\([^()\n]*'+CODEY+r'[^()\n]*\)','',b)
+  out=[]
+  for l in b.splitlines():
+    if re.search(CODEY,l):
+      m=re.match(r'(\s*(?:-\s*|\*\*[^*]*\*\*:?\s*)?)(.*)',l); l=m.group(1)+', '.join(x.strip() for x in m.group(2).split(',') if not re.search(CODEY,x))
+      if l.count('(') != l.count(')'): continue
+      if re.fullmatch(r'\s*(-|\*\*.*\*\*:?)?\s*',l): continue
+    out.append(l)
+  return '\n'.join(out)
+
 def rw(x):
   if not isinstance(x,list) or not x: return str(x)
   k=KIND.get(x[0],x[0]); v=[str(a) for a in x[1:] if a not in (0,None)]
@@ -14,7 +29,7 @@ def J(v): return '```json\n'+json.dumps(v,ensure_ascii=False,indent=1)[:6000]+'\
 L=[]; A=L.append
 A('\n---\n\n# 게임 시스템\n')
 
-A(f"## 버전\n\n- 앱 버전(APP_VER): {D['APP_VER']} · 시즌 번호(GAME_VER): {D['GAME_VER']}\n")
+A(f"## 버전\n\n- 앱 버전: {D['APP_VER']} · 시즌 번호: {D['GAME_VER']}\n")
 # modes
 A('## 모드\n'); A('| id | 이름 | 인원 | 팀 수 | 부활 | 승리 점수 | 시간(초) | 라운드 | 맵 번호 |'); A('|---|---|---|---|---|---|---|---|---|')
 SHOWN=[m for m in D['MODES'] if m.get('ready')!=False]
@@ -106,6 +121,7 @@ try:
     if '공략집 자동 갱신' in ti or 'Update SeumArena guide' in ti: continue
     b=re.split(r'\n#+\s*(점검|테스트|Test|검증|확인)',b)[0].strip(); b=re.sub(r'(?m)^#+\s*(.+)$',r'**\1**',b)
     b=re.sub(r',?\s*\(?임시(값)?\)?','',b); b='\n'.join(l for l in b.splitlines() if not re.search(r'TEMP|코드에서|확인 못|테스트|봇 경기 \d+판',l))
+    b=plain_words(b)
     A(f"### {t[:10]} · {ti}\n\n{b[:2500]}\n")
 
 except Exception as e: pass
