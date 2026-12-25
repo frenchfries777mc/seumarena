@@ -54,8 +54,9 @@
     if (typeof shakeFrom === 'function') shakeFrom(C.x, C.y, 9, 900);
   }
   /* time steps with the game (pauses with it) */
-  { const st = step; step = function (dt) {
-      const r = st.apply(this, arguments);
+  { const st = step; step = function (dt) { const r = st.apply(this, arguments); nxTick(dt); return r; }; }
+  { const gs = guestStep; guestStep = function (dt) { const r = gs.apply(this, arguments); nxTick(dt); return r; }; }      // (online guests: the same ice show)
+  function nxTick(dt) { const r = undefined;
       if (!(dt > 0)) return r;
       const live = NX.casts.some(C => time < C.end + .4);
       NX.vig += ((live ? 1 : 0) - NX.vig) * Math.min(1, dt * (live ? 6 : 3));
@@ -72,7 +73,18 @@
       for (const k of NX.flakes) { k.life -= dt; k.h -= k.vz * dt; k.sw += dt * 2; if (k.h < 0) { k.h = rr(200, 280); k.a = rr(0, TAU); k.d = Math.sqrt(Math.random()) * k.c.r; } }
       NX.flakes = NX.flakes.filter(k => k.life > 0 && !k.c.gone);
       return r;
-    }; }
+    }
+  /* online guests: strikes come over the net as plain rows; the icy ones (colour #a1e2ff) get their cast back here, and each one that ends lands as an impact */
+  { const ap = applySnap; let G = [];
+    applySnap = function (snap) { const r = ap.apply(this, arguments);
+      try {
+        const now = strikes.filter(k => k.col === '#a1e2ff'), next = [];
+        for (const k of now) { let o = G.find(g => !g.used && Math.abs(g.x - k.x) < 2 && Math.abs(g.y - k.y) < 2); if (!o) { o = { x: k.x, y: k.y, sx: rr(-14, 14), max: k.max }; o.C = NX.casts.find(C => !C.done && time - C.t0 < .3 && Math.hypot(C.x - k.x, C.y - k.y) < IC.ultArea * 1.5); if (!o.C) { o.C = { x: k.x, y: k.y, r: IC.ultArea, t0: time, total: 0, landed: 0, end: time + k.max + .2, rot: rr(0, TAU), aw: false, gone: 0, gst: [] }; NX.casts.push(o.C); for (let i = 0; i < 46; i++) NX.flakes.push({ c: o.C, a: rr(0, TAU), d: Math.sqrt(Math.random()) * o.C.r, h: rr(40, 260), vz: rr(55, 110), sw: rr(0, TAU), s: rr(1.4, 3.2), life: rr(1.4, 2.6) }); } o.C.total++; o.C.gst.push(o); const q = o.C.gst; o.C.x = q.reduce((a, b) => a + b.x, 0) / q.length; o.C.y = q.reduce((a, b) => a + b.y, 0) / q.length; o.C.end = Math.max(o.C.end, time + k.max + .2); }
+          o.used = 1; k.nx = o.C; k.sx = o.sx; next.push(o); }
+        for (const g of G) if (!g.used) { try { impact(g, g.C); } catch (e) { quietErr(e); } }
+        for (const o of next) o.used = 0; G = next;
+      } catch (e) { quietErr(e); }
+      return r; }; }
   /* the frost magic circle on the floor */
   function circle(c, C) {
     const age = time - C.t0, tail = time - C.end;

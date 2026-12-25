@@ -145,3 +145,9 @@ function drawIceWind(z) {
   c.restore();
 }
 { const dz = drawZoneArt; drawZoneArt = function (z) { if (z && z.kind === 'icewind') { drawIceWind(z); return true; } return dz.apply(this, arguments); }; }
+
+/* online guests (user 2026-12-25: the ball count did not change): the host now sends how many body balls are left and the frost stacks, the guest draws them */
+{ const sf = snapFighter; snapFighter = function (f) { const s = sf.apply(this, arguments); if (f.st && f.st.ib) s.ib = f.st.ib.length; if (f.st && f.st.icF && f.st.icF.n) s.icf = f.st.icF.n; return s; }; }
+{ const ap = applySnap; applySnap = function (snap) { const r = ap.apply(this, arguments);
+    try { snap.f.forEach((d, i) => { const f = fighters[i]; if (!f || !f.st) return; if (d.ib) { const seg = f.mhp / IC.seg; f.st.ib = Array.from({ length: d.ib }, () => seg); } if (d.icf) f.st.icF = { n: d.icf }; }); } catch (e) { quietErr(e); }
+    return r; }; }

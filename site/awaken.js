@@ -539,5 +539,11 @@ const AW_DATA = {
   "basic": [],
   "skills": [],
   "ult": null
+ },
+ "santa": {
+  "cond": "",
+  "basic": [],
+  "skills": [],
+  "ult": null
  }
 };
