@@ -56,6 +56,18 @@ function xrGive(i) {
 /* ---------- drawing (the mockup's own shapes) ---------- */
 const XR_W = 1280, XR_H = 720;
 let xrC = null, xrCv = null, xrTab = 0, xrBase = -Math.PI / 2 - Math.PI / 16, xrAnim = null, xrRes = null, xrHit = [], xrRaf = 0;
+/* the game's own reward / currency pictures (user 2026-12-26 "진짜 재화 아이콘으로"): the same ones as the karma road and the lobby (CSS .ic-cr .ic-box .ic-ebox .ic-xpC .ic-xpR pictures, the #mi-karma symbol); gold coin and guild coin are drawn like their CSS */
+const xrIm = {};
+function xrPic(key) {
+  if (key in xrIm) return xrIm[key];
+  let src = null;
+  try {
+    if (key === 'karma') { const sy = document.getElementById('mi-karma'); if (sy) src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' + sy.innerHTML + '</svg>'); }
+    else { const el = document.createElement('i'); el.className = 'rwI ' + key; el.style.cssText = 'position:fixed;left:-99px;top:-99px;width:48px;height:48px'; document.body.append(el); const m = /url\(["']?([^"')]+)["']?\)/.exec(getComputedStyle(el).backgroundImage); el.remove(); if (m) src = m[1]; }
+  } catch (e) { quietErr(e); }
+  if (!src) return (xrIm[key] = null);
+  const im = new Image(); im.onload = () => { try { if (xrCv && xrCv.isConnected && xrCv.parentNode && !xrCv.parentNode.hidden) xrDraw(); } catch (e) { quietErr(e); } }; im.src = src; return (xrIm[key] = im);
+}
 function xrDraw() {
   const c = xrC; if (!c) return; const W = XR_W, H = XR_H;
   const C = (f, x, y, r) => { c.fillStyle = f; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
@@ -69,12 +81,9 @@ function xrDraw() {
     if (k === 'santa') { c.beginPath(); c.arc(0, 0, 24, 0, 7); c.clip(); C('#ffd34d', 0, 0, 24); fig('santa', 0, 36, .6, 'skin_santa_xs', '#ffb020'); }
     else if (['icy', 'blob', 'skg', 'skw'].includes(k)) { c.beginPath(); c.arc(0, 0, 24, 0, 7); c.clip(); C('#1d3a2a', 0, 0, 24); const h = { icy: 'icy', blob: 'blob', skg: 'gloves', skw: 'wizard' }[k]; fig(h, 0, 36, .6, k === 'skg' ? 'skin_gloves_xs' : k === 'skw' ? 'skin_wizard_xs' : null); }
     else if (k === 'title') { RR('#ffd34d', -24, -12, 48, 24, 8); C('#ff3b3b', 0, 0, 7); }
-    else if (k === 'ebox') gift(0, 0, 34, '#ffd34d', '#e8343a'); else if (k === 'box') gift(0, 0, 30, '#3fe0c5', '#ff4d5a');
-    else if (k === 'cr100' || k === 'cr30') { c.fillStyle = '#b98cff'; c.beginPath(); c.moveTo(0, -18); c.lineTo(15, 0); c.lineTo(0, 18); c.lineTo(-15, 0); c.fill(); if (k === 'cr100') { c.fillStyle = '#d9c2ff'; c.beginPath(); c.moveTo(12, -16); c.lineTo(20, -6); c.lineTo(12, 4); c.lineTo(4, -6); c.fill(); } }
-    else if (k === 'xpc' || k === 'xpr') { C(k === 'xpc' ? '#3fe0c5' : '#ff9a3d', 0, 0, 18); T('XP', 0, 7, 16, '#0b2a25'); }
-    else if (k === 'karma') { c.fillStyle = '#9a85ff'; c.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; c.lineTo(Math.cos(a) * 18, Math.sin(a) * 18); } c.fill(); C('#fff', 0, 0, 6); }
-    else if (k === 'gc') { C('#3fd18a', 0, 0, 18); RR('#0d3a24', -6, -8, 12, 16, 3); }
-    else if (k === 'g1000') { C('#ffd34d', -5, 3, 15); C('#ffd34d', 6, -4, 15); C('#fff3a0', 2, -9, 5); }
+    else if (k === 'g1000') { const gr = c.createRadialGradient(-6, -7, 0, 0, 0, 22); gr.addColorStop(0, '#fff3b0'); gr.addColorStop(.18, '#fff3b0'); gr.addColorStop(.38, '#ffd34d'); gr.addColorStop(1, '#d99a1c'); c.fillStyle = gr; c.beginPath(); c.arc(0, 0, 21, 0, 7); c.fill(); c.strokeStyle = '#a86e0c'; c.lineWidth = 3.4; c.beginPath(); c.arc(0, 0, 19.3, 0, 7); c.stroke(); }
+    else if (k === 'gc') { C('#2a9d8f', 0, 0, 21); c.fillStyle = '#ffd34d'; c.beginPath(); const P = [[.5, 0], [1, .18], [.92, .62], [.5, 1], [.08, .62], [0, .18]]; P.forEach(([px, py], j) => { const X = -10.5 + px * 21, Y = -12.6 + py * 26; j ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.fill(); }
+    else if (k !== 's') { const key = { ebox: 'ic-ebox', box: 'ic-box', cr100: 'ic-cr', cr30: 'ic-cr', xpc: 'ic-xpC', xpr: 'ic-xpR', karma: 'karma' }[k], im = key && xrPic(key); if (im && im.complete && im.naturalWidth) { const z = k === 'karma' ? 40 : k === 'ebox' || k === 'box' ? 46 : 42; c.drawImage(im, -z / 2, -z / 2, z, z); } }
     else if (k === 's') { C('rgba(0,0,0,.25)', 0, 0, 20); sock(0, 0, 32); }
     c.restore(); };
   xrSt(); xrHit = [];

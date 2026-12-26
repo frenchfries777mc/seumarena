@@ -92,6 +92,30 @@ function drawRoseFx() {
   }
 }
 function fx(type, x, y, ex) { if (tkCur) { ex = tkFx(type, x, y, ex); } else if (awCur && ex && (ex.color || ex.col)) { ex = Object.assign({}, ex); if (ex.color) ex.color = awGold(ex.color); if (ex.col) ex.col = awGold(ex.col); } fxPlay('sp', type, Math.round(x), Math.round(y), ex || {}); }
+/* 2026-12-26 (user: no plain rings): skillring = a material per effect colour (gold sun, void swirl, slime, ice, star dust, night curtain, fire) */
+(function(){ const sp0 = spawnFx0; const R=(a,b)=>a+Math.random()*(b-a);
+spawnFx0 = function(e){ if(e.type!=='skillring') return sp0.apply(this, arguments);
+  const x=e.x,y=e.y,r=e.r||120,c=(e.color||'#ffd34d').toLowerCase();
+  const K = {'#ffd34d':'sun','#9a9aa8':'void','#7be35a':'slime','#a6ff3d':'slime','#9fe0ff':'ice','#e9d8ff':'star','#8f96ff':'night'}[c] || 'blast';
+  if(K==='sun'){ addP({x,y,life:.35,color:'#fff3b0',shape:'flash',size:r*1.6});
+    for(let i=0;i<18;i++){const a=i/18*6.283+R(-.1,.1),s=r*R(4,6.5);addP({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s*.6,life:R(.4,.6),size:R(9,14),color:i%3?'#ffd34d':'#ffffff',shape:'streak',drag:3});}
+    for(let i=0;i<14;i++){const a=R(0,6.283),d=R(.2,.9)*r;addP({x:x+Math.cos(a)*d,y:y+Math.sin(a)*d*.55,vy:-R(60,160),life:R(.6,1),size:R(5,8),color:'#ffe680'});} }
+  else if(K==='void'){ for(let i=0;i<20;i++){const a=R(0,6.283),d=r*R(.8,1.3),px=x+Math.cos(a)*d,py=y+Math.sin(a)*d*.6;addP({x:px,y:py,vx:(x-px)*3,vy:(y-py)*3,life:.33,size:R(4,7),color:i%2?'#b48cff':'#ffffff',shape:'streak'});}
+    for(let i=0;i<10;i++){const a=R(0,6.283);addP({x:x+Math.cos(a)*r*.4,y:y+Math.sin(a)*r*.25,vx:Math.cos(a)*40,vy:-R(20,60),life:R(.7,1.1),size:R(12,22),color:i%2?'#6b6f80':'#8a7aa8',shape:'smoke',add:false,drag:1});}
+    for(let i=0;i<8;i++){const a=i/8*6.283;addP({x:x+Math.cos(a)*r*.9,y:y+Math.sin(a)*r*.5,x2:x+Math.cos(a+.9)*r*.3,y2:y+Math.sin(a+.9)*r*.18,life:.35,color:i%2?'#b48cff':'#ffffff',shape:'slash',size:12});} }
+  else if(K==='slime'){ for(let i=0;i<22;i++){const a=R(-3.1,0),s=R(120,330)*r/60;addP({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,grav:900,gy:y+R(0,20),life:R(.5,.8),size:R(5,11),color:i%3?c:'#e8ffd0',add:false,drag:.5});}
+    for(let i=0;i<6;i++){const a=R(0,6.283),d=R(0,r*.7);addP({x:x+Math.cos(a)*d,y:y+Math.sin(a)*d*.5,vy:-R(10,40),life:R(.6,1),size:R(9,16),color:'#5fbf3c',shape:'smoke',add:false});} }
+  else if(K==='ice'){ 
+    for(let i=0;i<24;i++){const a=i/24*6.283,s=r*R(2.5,4);addP({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s*.6,life:R(.5,.7),size:R(12,18),color:i%2?'#e9fbff':'#7fd0ff',shape:'streak',drag:4});}
+    for(let i=0;i<24;i++){const a=R(0,6.283),d=R(0,r);addP({x:x+Math.cos(a)*d,y:y+Math.sin(a)*d*.55-R(20,80),vy:R(30,70),vx:R(-20,20),life:R(.8,1.3),size:R(3,6),color:'#ffffff'});} }
+  else if(K==='star'){ for(let k=0;k<2;k++) addP({x,y,x2:x+(k?-1:1)*r,y2:y-(k?-1:1)*r*.4,life:.35,color:k?'#ffffff':c,shape:'slash',size:18});
+    for(let i=0;i<20;i++){const a=R(0,6.283),d=R(.3,1)*r;addP({x:x+Math.cos(a)*d,y:y+Math.sin(a)*d*.55,life:R(.5,1),size:R(4,8),color:i%3?'#fff6c8':c,vy:-R(5,30)});} }
+  else if(K==='night'){ for(let i=0;i<7;i++){const cx=(i/6-.5)*r*1.4;addP({x:x+cx,y:y+30,life:R(.9,1.3),size:R(22,30),r1:R(r*.9,r*1.4),color:i%2?'#3b3f9a':'#8f96ff',shape:'curtain',rot:0});}
+    for(let i=0;i<22;i++){const a=R(0,6.283),d=R(0,r);addP({x:x+Math.cos(a)*d,y:y+Math.sin(a)*d*.55-R(0,60),life:R(.6,1.2),size:R(4,7),color:'#fff3b0'});} }
+  else { for(let i=0;i<12;i++){const a=R(0,6.283),s=R(80,260);addP({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s*.6-60,grav:300,life:R(.35,.6),size:R(10,18),color:i%2?'#ff7a3a':'#ffcf6a',shape:'fire'});}
+    for(let i=0;i<8;i++){const a=R(0,6.283);addP({x:x+Math.cos(a)*r*.5,y:y+Math.sin(a)*r*.3,vy:-R(20,50),life:R(.7,1),size:R(14,24),color:'#6b5a50',shape:'smoke',add:false});}
+    for(let i=0;i<10;i++){const a=R(0,6.283),s=r*R(4,6);addP({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s*.6,life:.25,size:R(4,7),color:'#fff',shape:'streak',drag:3});} }
+};})();
 const fxAt = (f, type, ex) => fx(type, f.x, f.y + BODY, Object.assign({ gy: f.y + 16 }, ex));
 /* a line effect from a to b, built pointing right and turned */
 function fxLine(type, x0, y0, x1, y1, ex) { const d = Math.hypot(x1 - x0, y1 - y0) || 1, a = Math.atan2(y1 - y0, x1 - x0); fx(type, x0, y0, Object.assign({ x2: Math.round(x0 + d), y2: Math.round(y0), rot: +a.toFixed(3), dir: 1 }, ex)); }

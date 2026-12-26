@@ -391,6 +391,7 @@ function snapFighter(f) {
   if (s0.neck) st.nk = r2(time - s0.neck);
   for (const k of ['g', 'chip', 'stack', 'pz', 'over', 'heat', 'pn']) if (s0[k]) st[k] = r2(s0[k]);
   if (s0.morph) st.morph = 1;
+  if (s0.bgSl && s0.bgSl.by && !s0.bgSl.by.dead) st.bs = [ix(s0.bgSl.by), r2(s0.bgSl.t - time)];      // 블롭 점액 (2026-12-26: guests never saw the slime chain)
   if (s0.hand != null) st.hd = s0.hand;      // 사무라이: which hand swings (guests draw it too)
   const s = { h: f.h.id, h0: f.h0.id, tm: f.team, x: Math.round(f.x), y: Math.round(f.y), a: r2(f.aim), hp: Math.ceil(f.hp), mh: f.mhp, d: f.dead ? 1 : 0, rt: r1(f.respawnT),
     fm: f.form || 0, sw: r2(f.swing), sp: r2(f.spin), sh: Math.round(f.shield), iv: f.inv > 0 ? 1 : 0, bb, st, k: f.kos, as: f.ast | 0, de: f.deaths, lf: r1(Math.min(9, time - f.lastFire)), lh: r1(Math.min(9, time - f.lastHit)), hu: f.human ? 1 : 0 };
@@ -402,7 +403,7 @@ function snapFighter(f) {
 }
 function hostSnap() {
   const s = { t: 's', tl: r1(timeLeft), sc: score, f: fighters.map(snapFighter),
-    b: bullets.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.svx || 0), Math.round(b.svy || 0), r2(b.ang), b.shape, b.team, r1(b.r), b.wid || 0, b.wid && b.owner && typeof b.owner === 'object' ? fighters.indexOf(b.owner) : -1]),
+    b: bullets.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.svx || 0), Math.round(b.svy || 0), r2(b.ang), b.shape, b.team, r1(b.r), b.wid || 0, b.owner && typeof b.owner === 'object' ? fighters.indexOf(b.owner) : -1]),
     z: zones.map(z => [Math.round(z.x), Math.round(z.y), Math.round(z.r), r1(Math.min(z.t, 99)), z.col, z.op || 0, z.kind || 0, z.key ? 1 : 0, z.team, z.hidden ? 1 : 0, z.dr ? 1 : 0]),
     m: minions.map(m => [m.kind, Math.round(m.x), Math.round(m.y), m.team, Math.ceil(m.hp), m.max, m.hit ? 1 : 0, r2(m.aim || m.a || 0), m.sw ? r2(time - m.sw) : 9, m.side || 0]),
     k: strikes.map(k => [Math.round(k.x), Math.round(k.y), Math.round(k.r), r2(k.t), r2(k.max), k.col]),
@@ -529,12 +530,14 @@ function applySnap(s) {
     f.b = {}; NET_BUFFS.forEach((k, j) => { if (d.bb & (1 << j)) f.b[k] = { t: 1, v: k === 'charm' ? { team: 1 - d.tm } : 1 }; });
     const st = d.st; f.st = { hat: st.hat ? { x: st.hat[0], y: st.hat[1] } : null, orb: st.orb ? { n: st.orb, t: 1, m: st.om || 5 } : null, dr: st.dr, fsh: st.fsh ? { hp: 1 } : null, neck: st.nk != null ? time - st.nk : 0, morph: st.morph ? 1 : null, th: st.th, mk: st.mk, hand: st.hd };
     for (const k of ['g', 'chip', 'stack', 'pz', 'over', 'heat', 'pn']) f.st[k] = st[k] || 0;
+    f.bsI = st.bs ? st.bs : null;
     f.net = d.cd || null;
     if (me) NET.ps = d.cd && d.cd.pm && !d.d ? { x: d.x, y: d.y, ak: d.cd.ak | 0, ao: d.cd.ao || 0, sp: d.cd.pm } : null;
     if (d.cd) { f.sk = (d.cd.sk || []).map(k => f.h.skills.find(x => x.n === k) || null); f.ucd = d.cd.u; f.dcd = d.cd.d; f.scd = d.cd.s.slice(); }
     if (d.em) { f.em = d.em[0]; f.emT = time + d.em[1]; } else f.emT = 0;
   });
   fighters.length = s.f.length;
+  for (const f of fighters) if (f && f.st) f.st.bgSl = f.bsI && fighters[f.bsI[0]] ? { by: fighters[f.bsI[0]], t: time + f.bsI[1] } : null;
   for (const f of fighters) { f.st.thread = f.st.th >= 0 ? fighters[f.st.th] : null; f.st.mark = f.st.mk >= 0 ? fighters[f.st.mk] : null; }
   const ob = bullets;
   bullets = s.b.map(b => ({ x: b[0], y: b[1], vx: b[2], vy: b[3], ang: b[4], shape: b[5], team: b[6], r: b[7], wid: b[8] || null, oi: b[9] >= 0 ? b[9] : null }));

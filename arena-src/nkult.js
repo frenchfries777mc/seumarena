@@ -54,11 +54,14 @@ function nwTick() {
     const sv = { fighters, bullets, minions, zones, strikes, parts, rings, texts, swings, particles };
     const mine = x => nwRealm(x) === v;
     const pair = v ? [v.a, v.b] : [];
-    const near = p => pair.some(g => Math.hypot(p.x - g.x, p.y - g.y) < 260);
+    const outs = v ? sv.fighters.filter(g => !mine(g) && !g.dead) : [];
+    const dd = (p, g) => Math.hypot(p.x - g.x, p.y - g.y);
+    const near = p => { const a = Math.min(...pair.map(g => dd(p, g))); return a < 260 && !outs.some(g => dd(p, g) < a); };      // 2026-12-26 (user: others' effects showed inside): an effect closer to someone outside belongs to them
+    const own = b => b.owner && typeof b.owner === 'object' ? b.owner : (b.oi != null ? sv.fighters[b.oi] : null);
     try {
       NWV = v;
       fighters = sv.fighters.filter(mine);
-      bullets = sv.bullets.filter(b => mine(b.owner));
+      bullets = sv.bullets.filter(b => { const o = own(b); return o ? mine(o) : !!v && near(b); });      // a guest's bullets carry the shooter's place (oi), older servers send none: then by place
       minions = v ? [] : sv.minions.filter(m => !m.by || mine(m.by));
       zones = v ? [] : sv.zones.filter(z => !z.by || mine(z.by));
       strikes = v ? [] : sv.strikes.filter(s => !s.by || mine(s.by));
@@ -99,3 +102,6 @@ for (const n of ['drawHotZone', 'drawRopes', 'drawFleet', 'drawWallMarks', 'draw
     return r;
   }; }
 { const ne0 = nwEnd; nwEnd = function (id) { if (id && id.net) { const i = NW_LIST.indexOf(id); if (i >= 0) NW_LIST.splice(i, 1); return; } return ne0.apply(this, arguments); }; }      // a guest's copy: the server decides the reward
+/* bots (user 2026-12-26: bots play 흑기사 and 네온 too well; measured: a bot's 네온 점멸 caught a side-stepping player 86-92 % of the time, other aimed ults ~25 %):
+   a bot aimed these two ults at the exact spot, now with the same aim error as its basic shots */
+{ const uu = useUlt; useUlt = function (f) { if (f && f.ai && !f.human && !f.remote && f.h && (f.h.id === 'shade' || f.h.id === 'nightknight') && f.ucd <= 0) { const L = f.ai.lv || AI_LV; f.aim += rnd(-1, 1) * (L.aim || .29) * (f.h.id === 'shade' ? 2 : 1.3); } return uu.apply(this, arguments); }; }
