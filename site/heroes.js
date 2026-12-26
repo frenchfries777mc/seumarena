@@ -1,9 +1,9 @@
-/* made by tools/gen-tips.js from the game (2026-12-25). Do not edit by hand: change the game or tools/tips-text.js and run it again. */
+/* made by tools/gen-tips.js from the game (2026-12-26). Do not edit by hand: change the game or tools/tips-text.js and run it again. */
 const HERO_DATA = [
  {
   "id": "sword",
   "name": "기사",
-  "hp": 4789,
+  "hp": 6400,
   "melee": true,
   "range": 1.7,
   "dmg": 384,
@@ -775,7 +775,7 @@ const HERO_DATA = [
   },
   "ult": {
    "name": "쌍검 난무",
-   "d": "가장 가까운 적(4칸 안)에게 붙어 1.5초 동안 12번 베기 (11번 45 + 마지막 X자 405, 합 900, 마지막에 밀쳐냄) · 그동안 기본 공격은 나가지 않음 · 그동안 상대는 30% 느려지고, 멀어지면 순간이동으로 따라붙음 · 무적 아님, 기절하면 끊김"
+   "d": "가장 가까운 적(4칸 안)에게 붙어 1.5초 동안 12번 베기 (11번 38 + 마지막 X자 340, 합 758, 마지막에 밀쳐냄) · 그동안 기본 공격은 나가지 않음 · 그동안 상대는 30% 느려지고, 멀어지면 순간이동으로 따라붙음 · 무적 아님, 기절하면 끊김"
   },
   "skills": [
    {

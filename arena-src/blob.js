@@ -122,7 +122,8 @@ function blobArt(c, col, face, f) {
 let BG_F = null;
 { const ds = drawStick; drawStick = function (c, id, col, ang, walk, swing, t, cos) { if (id !== 'blob') return ds.apply(this, arguments); c.save(); c.scale(.72, .72); try { blobArt(c, col, Math.cos(ang) >= 0 ? 1 : -1, BG_F); } finally { c.restore(); } }; }
 { const df = drawFighter; drawFighter = function (f) {
-    if (f.h && f.h.id === 'blob') { BG_F = f; if (!f.dead) bgDrawChains(f); } else BG_F = null;
+    if (f.h && f.h.id === 'blob') BG_F = f; else BG_F = null;
+    { const o = f.st && f.st.bgSl && f.st.bgSl.by; if (o && bgSlimed(f, o) && bgFoes(o)[0] === f) bgDrawChains(o); }      // 2026-12-26 (user: chain not seen): drawn with the first slimed enemy, so it shows even when the blob itself is hidden in a bush or dead
     try { df.apply(this, arguments); } finally { BG_F = null; }
     if (f.dead || !f.st || !f.st.bgSl) return;
     const o = f.st.bgSl.by; if (!o || !bgSlimed(f, o)) return;

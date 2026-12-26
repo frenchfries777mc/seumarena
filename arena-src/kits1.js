@@ -24,7 +24,7 @@ const taken3 = f => f.recent.reduce((s, r) => s + r[1], 0);
 
 const skyStrike = (f, x, y) => { const cp = conceptOfSkin(skinOf(f.cos, 'sword')); fx('swordfall', x, y, { dur: .6, gold: cp === 'gold', thor: cp === 'thor' }); strike(f, x, y, 80, .6, s => { fx('swordhit', s.x, s.y, { gold: cp === 'gold' }); const hit = circ(f, s.x, s.y, 80, 59, { kb: 160 });      /* 2026-12-12 one-hit trim (was 80: one sword took 87-100 % of a 3000-health character) */ awGain(f, 'sky', hit.filter(e => !e.minion).length); }, '#dfe6f0'); };      // 천검: one sword falls (awaken.js also counts the enemies it hit for the 기사 awakening)
 hero('sword', { p: ['기사도', '상대에게 피해를 줄 때마다 5% 확률로 120 추가 피해'],
-  spd: () => .9,      // 2026-12-25 (user: 기사 이동속도 더더 느리게; TEMP x0.9 on top of the base x0.9)
+  spd: () => .72,      // 2026-12-25 (user: 기사 이동속도 -28 %, of the normal walking speed; TEMP)
   onDeal(f, e, d, o) { if (!o.extra && Math.random() < .05) damage(e, 10, f, { extra: 1, raw: 1 }); },
   ult: ['천검', '가장 가까운 상대(없으면 조준한 곳) 머리 위에서 대형 검이 떨어져 범위 안의 적에게 708 피해', [0, 9 * T], f => { const p = nearest(f, 9 * T, null, 0, false) || aimPt(f, 6 * T); f.st.awP = { x: p.x, y: p.y }; skyStrike(f, p.x, p.y); }],
   skills: [
