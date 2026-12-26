@@ -302,7 +302,8 @@ function maFind(c) {
       const H = MAP_ART.H, cut = [];
       for (let r = 0; r < e.rows; r++) for (let cc = 0; cc < e.snap[r].length; cc++) {
         const was = e.snap[r][cc], now = MAP[r][cc];
-        if (was === '#' && now !== '#') { maRubble(e, cc, r); const x = cc * T, y = r * T; mvPatch(e, e.w, x - 2, y - H - 3, x + T + 2, y + T + 2); mvPatch(e, e.f, x - 8, y - 8, x + 2 * T + 2, y + 2 * T + 2); }      // rubble: the wall leaves the wall picture, the floor under it is patched
+        if (was === '#' && now !== '#') { maRubble(e, cc, r); const x = cc * T, y = r * T; { const wx0 = x - T - 3, wy0 = y - T - H - 3, wx1 = x + 2 * T + 3, wy1 = y + 2 * T + 3; try { maRepaint(e, e.w, MAP_ART.walls, wx0, wy0, wx1, wy1); } catch (er) { quietErr(er); } mvPatch(e, e.w, wx0, wy0, wx1, wy1); }      // 2026-12-26: the wall pictures around the broken tile are painted again by the real painter (the old cut left 1-2 px slivers of the wall's edge, cut off the top of the wall below it, and drew the wall behind with its own front style)
+          mvPatch(e, e.f, x - 8, y - 8, x + 2 * T + 2, y + 2 * T + 2); }      // rubble: the wall leaves the wall picture, the floor under it is patched
         else if (was === 'g' && now !== 'g' && now !== 'G') { const q = cut.find(q => cc >= q[0] - 3 && cc <= q[2] + 3 && r >= q[1] - 3 && r <= q[3] + 3); if (q) { q[0] = Math.min(q[0], cc); q[1] = Math.min(q[1], r); q[2] = Math.max(q[2], cc); q[3] = Math.max(q[3], r); } else cut.push([cc, r, cc, r]); }
       }
       for (const [c0, r0, c1, r1] of cut) try {      // bushes next to each other (a bomb): one rectangle
