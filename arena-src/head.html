@@ -39,14 +39,15 @@ function init(){
   const o=$(id);if(o)o.click();});
  p.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')p.hidden=true;},true);
  setInterval(tick,500);return true;}
+const shown=id=>{if(id[0]!=='@'&&!$(id))return false;if(id==='@pv'&&typeof window.pvOpenMenu!=='function')return false;if(id==='@a14'&&typeof window.a14Open!=='function')return false;if(id==='@vl'&&typeof window.vlOpen!=='function')return false;if(id==='@xr'&&typeof window.xrOpen!=='function')return false;if((id==='ptBtn'||id==='seasonBtn')&&$(id).hidden)return false;return true;};      // 2026-12-28: the tab's number counts only rows that are on the panel (an ended season kept its dot and showed 1 forever)
 function draw(){const box=p().querySelector('.p');box.querySelectorAll('.stR').forEach(x=>x.remove());
- for(const [id,lab,c,dot] of R){if(id[0]!=='@'&&!$(id))continue;if(id==='@pv'&&typeof window.pvOpenMenu!=='function')continue;if(id==='@a14'&&typeof window.a14Open!=='function')continue;if(id==='@vl'&&typeof window.vlOpen!=='function')continue;if(id==='@xr'&&typeof window.xrOpen!=='function')continue;if((id==='ptBtn'||id==='seasonBtn')&&$(id).hidden)continue;
+ for(const [id,lab,c,dot] of R){if(!shown(id))continue;
   const b=document.createElement('button');b.type='button';b.className='stR';b.dataset.id=id;b.style.setProperty('--c',c);
-  b.innerHTML='<span class="ic">'+icon(id)+'</span><span></span>'+(id==='@map'?'<span class="nw">NEW</span>':on(dot)?'<span class="d"></span>':'');b.children[1].textContent=lab;box.append(b);}}
+  b.innerHTML='<span class="ic">'+icon(id)+'</span><span></span>'+(on(dot)?'<span class="d"></span>':'');b.children[1].textContent=lab;box.append(b);}}
 const p=()=>$('stPan');
 function tick(){const tr=$('topRight'),t=$('stTab');if(!tr||!t)return;
  const lobby=!tr.hidden&&$('menuScreen')&&$('menuScreen').classList.contains('active')&&!(window.__arena&&window.__arena.state!=='menu');t.hidden=!lobby;if(!lobby)p().hidden=true;
- const n=R.filter(r=>r[3]&&on(r[3])).length,c=t.querySelector('.n');c.hidden=!n;c.textContent=n;}
+ const n=R.filter(r=>r[3]&&shown(r[0])&&on(r[3])).length,c=t.querySelector('.n');c.hidden=!n;c.textContent=n;}
 const go=()=>{if(!init())setTimeout(go,300);};
 if(document.readyState==='loading')addEventListener('DOMContentLoaded',go);else go();
 })();</script>
