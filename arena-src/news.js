@@ -180,6 +180,7 @@ function newsTick() {
   if (newsAsked !== 'done' && Date.now() - newsT0 < 4000) return;
   const lob = document.getElementById('lobby'), menu = document.getElementById('menuScreen'), set = document.getElementById('settings');
   if (document.hidden || document.getElementById('introCv') || !lob || lob.hidden || !menu || !menu.classList.contains('active') || (set && !set.hidden)) return;
+  { const me = document.getElementById('meCv'); if (me && !me.hidden) return; }      // 2026-12-28: not while the map maker is open (it covered the pop-up, which then stayed over the 해 보기 match and took every touch)
   newsPopped = true;
   if (newsUnread().some(n => n.popup !== false)) newsOpen(true);
 }
