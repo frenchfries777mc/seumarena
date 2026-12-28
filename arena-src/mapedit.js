@@ -217,6 +217,7 @@ function meTry() {
    froze the world), always shows the play buttons, and has a 나가기 button at the top left that goes back to the editor at any time. */
 function meTryUi() {
   try { if (typeof IV === 'object' && IV) { IV.until = 0; IV.on = false; } const iv = document.getElementById('ivp'); if (iv) iv.remove(); } catch (e) { quietErr(e); }
+  try { if (typeof newsOpen === 'function') newsOpen(false); } catch (e) { quietErr(e); }      // a window left open under the editor (the news pop-up) would sit over the match and take every touch
   if (state === 'play') { try { showPlayUi(true); } catch (e) { quietErr(e); } }
   meTryBar(state === 'play');
 }
