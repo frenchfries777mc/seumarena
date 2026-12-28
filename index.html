@@ -15767,10 +15767,10 @@ const SN_GC = [['#e8343a', '#ffd24a'], ['#2fae5a', '#ffffff'], ['#4dd2ff', '#ff7
 const snMates = f => fighters.filter(e => !e.dead && !e.minion && teamOf(e) === teamOf(f));
 const snDuel = () => typeof isDuelMode === 'function' && isDuelMode(curMode) ? SN.need * AW_DUEL_K / 15 : 1;      // duel: 15 hits
 function snPop(f, x, y, dmg, r, big) {      // a gift bursts: random toy + confetti
-  const hh = boom(f, x, y, r, dmg, { col: '#ffd24a', kb: 90 }) || [];
+  trSelfJump(f, x, y, r); const hh = circ(f, x, y, r, dmg, { kb: 90, col: '#ffd24a' }) || [];      // damage only: the big gold ring boom() draws covered walls and players, the gift's own confetti is the picture
   if (hh.length) awGain(f, 'sngift', hh.length * snDuel());
   SN.pops.push({ x, y, t0: time, toy: Math.floor(Math.random() * 3), r });
-  if (fxInView(x, y)) for (const c of ['#ff4d4d', '#ffc21a', '#4dd2ff', '#9dff6a', '#ff7bd9']) burst(x, y, c, big ? 7 : 4, 320);
+  if (fxInView(x, y)) for (const c of ['#ff4d4d', '#ffc21a', '#4dd2ff', '#9dff6a', '#ff7bd9']) burst(x, y, c, big ? 3 : 1, 260);
   if (Math.random() < SN.candy) zone({ by: f, x: x + rnd(-14, 14), y: y + rnd(-10, 10), r: 16, t: 8, kind: 'sncandy', fn: z => { for (const a of snMates(f)) if (inZone(z, a) && a.hp < a.mhp) { heal(a, SN.candyH); z.dead = true; break; } } });
   return hh;
 }
@@ -15905,11 +15905,11 @@ SHAPE_WID.sngift = 'pistol'; SHAPE_WID.sncoal = 'pistol'; SHAPE_WID.snribbon = '
     return dz.apply(this, arguments);
   }; }
 { const db = drawBall; drawBall = function (c) { db.apply(this, arguments);
-    for (let i = SN.pops.length - 1; i >= 0; i--) { const p = SN.pops[i], k = (time - p.t0) / .7; if (k > 1 || k < 0) { SN.pops.splice(i, 1); continue; }
-      c.save(); c.globalAlpha = (1 - k) * (1 - k) * .4; snC(c, '#fff0b4', p.x, p.y, p.r * (.3 + k * .5)); c.globalAlpha = 1 - k;
+    for (let i = SN.pops.length - 1; i >= 0; i--) { const p = SN.pops[i], k = (time - p.t0) / .5; if (k > 1 || k < 0) { SN.pops.splice(i, 1); continue; }
+      c.save(); c.globalAlpha = (1 - k) * .7;
       const cols = ['#ff4d4d', '#ffc21a', '#4dd2ff', '#9dff6a', '#ff7bd9', '#fff'];
-      for (let j = 0; j < 18; j++) { const a = j * 2.399, d = p.r * (.3 + k) * Math.sqrt((j + .5) / 18); c.save(); c.translate(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * .8 - k * 10); c.rotate(a * 3 + k * 6); c.fillStyle = cols[j % 6]; c.fillRect(-4, -1.8, 8, 3.6); c.restore(); }
-      const ty = p.y - 10 - k * 34; c.translate(p.x, ty); c.scale(1.4, 1.4);
+      for (let j = 0; j < 10; j++) { const a = j * 2.399, d = p.r * (.15 + k * .5) * Math.sqrt((j + .5) / 10); c.save(); c.translate(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * .8 - k * 10); c.rotate(a * 3 + k * 6); c.fillStyle = cols[j % 6]; c.fillRect(-3, -1.4, 6, 2.8); c.restore(); }
+      const ty = p.y - 10 - k * 34; c.translate(p.x, ty); c.scale(.8, .8);
       if (p.toy === 0) { c.fillStyle = '#e8343a'; c.beginPath(); c.roundRect(-14, -8, 28, 10, 4); c.fill(); c.fillStyle = '#ff8a8a'; c.beginPath(); c.roundRect(-7, -14, 14, 7, 3); c.fill(); snC(c, '#2b2b33', -8, 3, 4); snC(c, '#2b2b33', 8, 3, 4); }
       else if (p.toy === 1) { const b = '#b07a45'; snC(c, b, 0, 0, 9); snC(c, b, 0, -13, 7); snC(c, b, -6, -19, 3); snC(c, b, 6, -19, 3); snC(c, '#e9c79a', 0, -11, 3); snC(c, '#2b2b33', -2.5, -15, 1.2); snC(c, '#2b2b33', 2.5, -15, 1.2); }
       else { c.rotate(-.4); c.fillStyle = '#4dd2ff'; c.beginPath(); c.moveTo(0, -14); c.lineTo(6, 0); c.lineTo(6, 8); c.lineTo(-6, 8); c.lineTo(-6, 0); c.closePath(); c.fill(); c.fillStyle = '#ffc21a'; c.beginPath(); c.moveTo(-4, 8); c.lineTo(0, 16); c.lineTo(4, 8); c.fill(); }
