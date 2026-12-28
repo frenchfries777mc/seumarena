@@ -8609,7 +8609,7 @@ function bombArc(b) {
   b._tr = tr;
   return { k, h: H * 4 * k * (1 - k), dh: H * 4 * (1 - 2 * k) / Math.max(1, b._tot), H };
 }
-function bombFrame() { bombPrev = []; for (const b of bullets) if ((b.shape === 'bomb' || b.shape === 'redball' || b.shape === 'tklob') && b._sx !== undefined) bombPrev.push({ x: b.x, y: b.y, sx: b._sx, sy: b._sy, tot: b._tot, tr: b._tr || 0, team: b.team }); }
+function bombFrame() { bombPrev = []; for (const b of bullets) if ((b.shape === 'bomb' || b.shape === 'redball' || b.shape === 'tklob' || b.shape === 'sngift') && b._sx !== undefined) bombPrev.push({ x: b.x, y: b.y, sx: b._sx, sy: b._sy, tot: b._tot, tr: b._tr || 0, team: b.team }); }
 /* ---------- 더블 킬 · 트리플 킬 (Stickseum's showMultiKillBig): kills within 6 s of each other add up; everybody sees it, bigger when it is mine ---------- */
 const MK_WIN = 6, MK_NAMES = ['', '', '더블 킬', '트리플 킬', '쿼드라 킬', '펜타 킬'];
 const MK_TIERS = { 2: { c: '#ffd34d', px: 64, n: 22 }, 3: { c: '#ff9f43', px: 84, n: 34 }, 4: { c: '#ff5d5d', px: 104, n: 48 }, 5: { c: '#d58bff', px: 124, n: 64 } };
@@ -15874,11 +15874,11 @@ drawStick = function (c, id, col, ang, walk, swing, t, cos) { if (id !== 'santa'
   }; }
 SHAPE_WID.sngift = 'pistol'; SHAPE_WID.sncoal = 'pistol'; SHAPE_WID.snribbon = 'pistol';
 { const dsh = drawShot; drawShot = function (b) {
-    if (b.shape === 'sngift') { if (!b.l0) b.l0 = b.life + 1; const u = 1 - b.life / b.l0, h = Math.sin(u * Math.PI) * 110, sc = 1 + Math.sin(u * Math.PI) * .45;
-      ctx.save(); ctx.globalAlpha = .25; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 8, 10 - h / 25, 4 - h / 60, 0, 0, 6.3); ctx.fill(); ctx.restore();
-      snGiftArt(ctx, b.x, b.y - h, 1.1 * sc, (b.id || 0) % 5, u * 6); return; }
-    if (b.shape === 'sncoal') { snC(ctx, '#1d1d22', b.x, b.y, 8); snC(ctx, '#ff5a1f', b.x + 2, b.y - 2, 2.5); return; }
-    if (b.shape === 'snribbon') { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(time * 12); ctx.fillStyle = '#ff7bd9'; ctx.beginPath(); ctx.ellipse(-6, 0, 7, 4, 0, 0, 6.3); ctx.ellipse(6, 0, 7, 4, 0, 0, 6.3); ctx.fill(); snC(ctx, '#ffd24a', 0, 0, 3.5); ctx.restore(); return; }
+    if (b.shape === 'sngift') { const A = bombArc(b), sc = 1 + .45 * Math.sin(A.k * Math.PI), s0 = 1 - .5 * A.h / Math.max(1, A.H);      // same arc as the other thrown bombs (guests too): up from the hand, down onto the spot
+      ctx.save(); ctx.globalAlpha = .22 + .2 * s0; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 12, 11 * s0, 4.5 * s0, 0, 0, 6.3); ctx.fill(); ctx.restore();
+      snGiftArt(ctx, b.x, b.y - A.h, 1.1 * sc, (b.id || 0) % 5, A.k * 6); return true; }
+    if (b.shape === 'sncoal') { snC(ctx, '#1d1d22', b.x, b.y, 8); snC(ctx, '#ff5a1f', b.x + 2, b.y - 2, 2.5); return true; }
+    if (b.shape === 'snribbon') { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(time * 12); ctx.fillStyle = '#ff7bd9'; ctx.beginPath(); ctx.ellipse(-6, 0, 7, 4, 0, 0, 6.3); ctx.ellipse(6, 0, 7, 4, 0, 0, 6.3); ctx.fill(); snC(ctx, '#ffd24a', 0, 0, 3.5); ctx.restore(); return true; }
     return dsh.apply(this, arguments);
   }; }
 { const dz = drawZoneArt; drawZoneArt = function (z) {
@@ -15892,7 +15892,7 @@ SHAPE_WID.sngift = 'pistol'; SHAPE_WID.sncoal = 'pistol'; SHAPE_WID.snribbon = '
   }; }
 { const db = drawBall; drawBall = function (c) { db.apply(this, arguments);
     for (let i = SN.pops.length - 1; i >= 0; i--) { const p = SN.pops[i], k = (time - p.t0) / .7; if (k > 1 || k < 0) { SN.pops.splice(i, 1); continue; }
-      c.save(); c.globalAlpha = (1 - k) * .55; snC(c, '#fff0b4', p.x, p.y, p.r * (.4 + k * .8)); c.globalAlpha = 1 - k;
+      c.save(); c.globalAlpha = (1 - k) * (1 - k) * .4; snC(c, '#fff0b4', p.x, p.y, p.r * (.3 + k * .5)); c.globalAlpha = 1 - k;
       const cols = ['#ff4d4d', '#ffc21a', '#4dd2ff', '#9dff6a', '#ff7bd9', '#fff'];
       for (let j = 0; j < 18; j++) { const a = j * 2.399, d = p.r * (.3 + k) * Math.sqrt((j + .5) / 18); c.save(); c.translate(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * .8 - k * 10); c.rotate(a * 3 + k * 6); c.fillStyle = cols[j % 6]; c.fillRect(-4, -1.8, 8, 3.6); c.restore(); }
       const ty = p.y - 10 - k * 34; c.translate(p.x, ty); c.scale(1.4, 1.4);
@@ -17905,7 +17905,7 @@ function xgShow() {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'xgGo'; b.textContent = '받기';
   box.append(cv, b); w.append(box); document.body.append(w); xgDraw(cv);
   if (document.fonts && document.fonts.load) document.fonts.load("400 20px 'Black Han Sans'").then(() => xgDraw(cv), () => {});
-  b.onclick = () => { heroGive('santa'); COS.xg = 1; COS.xnew = 1; saveCos(); w.remove(); try { sfx(880, .18, 'triangle', .06); } catch (e) { quietErr(e); } xnTag(); };
+  b.onclick = () => { heroGive('santa'); COS.xg = 1; saveCos(); w.remove(); try { sfx(880, .18, 'triangle', .06); } catch (e) { quietErr(e); } };
   w.addEventListener('keydown', e => e.stopPropagation(), true);
 }
 function xgCheck() {
@@ -17918,14 +17918,7 @@ function xgCheck() {
     xgShow();
   } catch (e) { quietErr(e); }
 }
-/* NEW tag on the santa card until it is picked */
-function xnTag() {
-  const card = document.getElementById('char-santa'); if (!card) return;
-  let t = card.querySelector('.xnNew'); const on = !!COS.xnew;
-  if (on && !t) { t = document.createElement('span'); t.className = 'xnNew'; t.textContent = 'NEW'; card.append(t); } else if (!on && t) t.remove();
-  if (on && chosen === 'santa') { COS.xnew = 0; saveCos(); if (t) t.remove(); }
-}
-setInterval(() => { xgCheck(); xnTag(); }, 1000);
+setInterval(xgCheck, 1000);
 { const st = document.createElement('style'); st.textContent = `
 #xrWin{position:fixed;inset:0;z-index:65;background:#0b1a12;display:grid;place-items:center;outline:none}#xrWin[hidden]{display:none}
 #xrWin canvas{display:block;touch-action:manipulation;cursor:pointer}
@@ -17933,7 +17926,6 @@ setInterval(() => { xgCheck(); xnTag(); }, 1000);
 #xgWin .xgBox{position:relative;width:min(620px,92vw,calc((100vh - 24px) * 620 / 600));aspect-ratio:620/600}
 #xgWin canvas{width:100%;height:100%;display:block}
 #xgWin .xgGo{position:absolute;left:50%;bottom:-1.5%;transform:translateX(-50%);width:40%;height:11%;border:0;border-radius:26px;background:#3fd18a;box-shadow:0 6px 0 #2a8a5a;color:#0d3a24;font:400 clamp(18px,3.4vw,32px) 'Black Han Sans','IBM Plex Sans KR',sans-serif;cursor:pointer}
-.xnNew{position:absolute;top:-6px;right:-6px;z-index:3;background:#e94d4d;color:#fff;border-radius:12px;padding:1px 8px;font:400 14px 'Black Han Sans',sans-serif;pointer-events:none}
 .rwI.ic-xsock{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-20 -24 40 44'%3E%3Cpath d='M-8-18H8V6Q8 18-6 18H-14Q-20 10-12 4H-8Z' fill='%23e8343a'/%3E%3Crect x='-11' y='-22' width='22' height='9' rx='4' fill='%23fff'/%3E%3C/svg%3E") center/contain no-repeat}`; document.head.append(st); }
 RW_ICON.xs = 'ic-xsock'; RW_ICON.gc = 'gcoin';
 window.__xr = { cos: () => COS, has: id => heroHas(id), cl: v => { CL = v; } };      // test handle
