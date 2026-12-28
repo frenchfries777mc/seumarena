@@ -128,11 +128,11 @@ drawStick = function (c, id, col, ang, walk, swing, t, cos) { if (id !== 'santa'
   }; }
 SHAPE_WID.sngift = 'pistol'; SHAPE_WID.sncoal = 'pistol'; SHAPE_WID.snribbon = 'pistol';
 { const dsh = drawShot; drawShot = function (b) {
-    if (b.shape === 'sngift') { if (!b.l0) b.l0 = b.life + 1; const u = 1 - b.life / b.l0, h = Math.sin(u * Math.PI) * 110, sc = 1 + Math.sin(u * Math.PI) * .45;
-      ctx.save(); ctx.globalAlpha = .25; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 8, 10 - h / 25, 4 - h / 60, 0, 0, 6.3); ctx.fill(); ctx.restore();
-      snGiftArt(ctx, b.x, b.y - h, 1.1 * sc, (b.id || 0) % 5, u * 6); return; }
-    if (b.shape === 'sncoal') { snC(ctx, '#1d1d22', b.x, b.y, 8); snC(ctx, '#ff5a1f', b.x + 2, b.y - 2, 2.5); return; }
-    if (b.shape === 'snribbon') { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(time * 12); ctx.fillStyle = '#ff7bd9'; ctx.beginPath(); ctx.ellipse(-6, 0, 7, 4, 0, 0, 6.3); ctx.ellipse(6, 0, 7, 4, 0, 0, 6.3); ctx.fill(); snC(ctx, '#ffd24a', 0, 0, 3.5); ctx.restore(); return; }
+    if (b.shape === 'sngift') { const A = bombArc(b), sc = 1 + .45 * Math.sin(A.k * Math.PI), s0 = 1 - .5 * A.h / Math.max(1, A.H);      // same arc as the other thrown bombs (guests too): up from the hand, down onto the spot
+      ctx.save(); ctx.globalAlpha = .22 + .2 * s0; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 12, 11 * s0, 4.5 * s0, 0, 0, 6.3); ctx.fill(); ctx.restore();
+      snGiftArt(ctx, b.x, b.y - A.h, 1.1 * sc, (b.id || 0) % 5, A.k * 6); return true; }
+    if (b.shape === 'sncoal') { snC(ctx, '#1d1d22', b.x, b.y, 8); snC(ctx, '#ff5a1f', b.x + 2, b.y - 2, 2.5); return true; }
+    if (b.shape === 'snribbon') { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(time * 12); ctx.fillStyle = '#ff7bd9'; ctx.beginPath(); ctx.ellipse(-6, 0, 7, 4, 0, 0, 6.3); ctx.ellipse(6, 0, 7, 4, 0, 0, 6.3); ctx.fill(); snC(ctx, '#ffd24a', 0, 0, 3.5); ctx.restore(); return true; }
     return dsh.apply(this, arguments);
   }; }
 { const dz = drawZoneArt; drawZoneArt = function (z) {
@@ -146,7 +146,7 @@ SHAPE_WID.sngift = 'pistol'; SHAPE_WID.sncoal = 'pistol'; SHAPE_WID.snribbon = '
   }; }
 { const db = drawBall; drawBall = function (c) { db.apply(this, arguments);
     for (let i = SN.pops.length - 1; i >= 0; i--) { const p = SN.pops[i], k = (time - p.t0) / .7; if (k > 1 || k < 0) { SN.pops.splice(i, 1); continue; }
-      c.save(); c.globalAlpha = (1 - k) * .55; snC(c, '#fff0b4', p.x, p.y, p.r * (.4 + k * .8)); c.globalAlpha = 1 - k;
+      c.save(); c.globalAlpha = (1 - k) * (1 - k) * .4; snC(c, '#fff0b4', p.x, p.y, p.r * (.3 + k * .5)); c.globalAlpha = 1 - k;
       const cols = ['#ff4d4d', '#ffc21a', '#4dd2ff', '#9dff6a', '#ff7bd9', '#fff'];
       for (let j = 0; j < 18; j++) { const a = j * 2.399, d = p.r * (.3 + k) * Math.sqrt((j + .5) / 18); c.save(); c.translate(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * .8 - k * 10); c.rotate(a * 3 + k * 6); c.fillStyle = cols[j % 6]; c.fillRect(-4, -1.8, 8, 3.6); c.restore(); }
       const ty = p.y - 10 - k * 34; c.translate(p.x, ty); c.scale(1.4, 1.4);

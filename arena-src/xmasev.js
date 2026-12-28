@@ -194,7 +194,7 @@ function xgShow() {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'xgGo'; b.textContent = '받기';
   box.append(cv, b); w.append(box); document.body.append(w); xgDraw(cv);
   if (document.fonts && document.fonts.load) document.fonts.load("400 20px 'Black Han Sans'").then(() => xgDraw(cv), () => {});
-  b.onclick = () => { heroGive('santa'); COS.xg = 1; COS.xnew = 1; saveCos(); w.remove(); try { sfx(880, .18, 'triangle', .06); } catch (e) { quietErr(e); } xnTag(); };
+  b.onclick = () => { heroGive('santa'); COS.xg = 1; saveCos(); w.remove(); try { sfx(880, .18, 'triangle', .06); } catch (e) { quietErr(e); } };
   w.addEventListener('keydown', e => e.stopPropagation(), true);
 }
 function xgCheck() {
@@ -207,14 +207,7 @@ function xgCheck() {
     xgShow();
   } catch (e) { quietErr(e); }
 }
-/* NEW tag on the santa card until it is picked */
-function xnTag() {
-  const card = document.getElementById('char-santa'); if (!card) return;
-  let t = card.querySelector('.xnNew'); const on = !!COS.xnew;
-  if (on && !t) { t = document.createElement('span'); t.className = 'xnNew'; t.textContent = 'NEW'; card.append(t); } else if (!on && t) t.remove();
-  if (on && chosen === 'santa') { COS.xnew = 0; saveCos(); if (t) t.remove(); }
-}
-setInterval(() => { xgCheck(); xnTag(); }, 1000);
+setInterval(xgCheck, 1000);
 { const st = document.createElement('style'); st.textContent = `
 #xrWin{position:fixed;inset:0;z-index:65;background:#0b1a12;display:grid;place-items:center;outline:none}#xrWin[hidden]{display:none}
 #xrWin canvas{display:block;touch-action:manipulation;cursor:pointer}
@@ -222,7 +215,6 @@ setInterval(() => { xgCheck(); xnTag(); }, 1000);
 #xgWin .xgBox{position:relative;width:min(620px,92vw,calc((100vh - 24px) * 620 / 600));aspect-ratio:620/600}
 #xgWin canvas{width:100%;height:100%;display:block}
 #xgWin .xgGo{position:absolute;left:50%;bottom:-1.5%;transform:translateX(-50%);width:40%;height:11%;border:0;border-radius:26px;background:#3fd18a;box-shadow:0 6px 0 #2a8a5a;color:#0d3a24;font:400 clamp(18px,3.4vw,32px) 'Black Han Sans','IBM Plex Sans KR',sans-serif;cursor:pointer}
-.xnNew{position:absolute;top:-6px;right:-6px;z-index:3;background:#e94d4d;color:#fff;border-radius:12px;padding:1px 8px;font:400 14px 'Black Han Sans',sans-serif;pointer-events:none}
 .rwI.ic-xsock{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-20 -24 40 44'%3E%3Cpath d='M-8-18H8V6Q8 18-6 18H-14Q-20 10-12 4H-8Z' fill='%23e8343a'/%3E%3Crect x='-11' y='-22' width='22' height='9' rx='4' fill='%23fff'/%3E%3C/svg%3E") center/contain no-repeat}`; document.head.append(st); }
 RW_ICON.xs = 'ic-xsock'; RW_ICON.gc = 'gcoin';
 window.__xr = { cos: () => COS, has: id => heroHas(id), cl: v => { CL = v; } };      // test handle
