@@ -1,16 +1,16 @@
 /* ===== 산타 할아버지 (user spec 2026-12-24; passive, skills, awaken condition picked by Claude, all numbers TEMP). TEST BUILD ONLY. ===== */
 WEAPON_PERSONA_NAME.santa = '산타 할아버지';
 WEAPONS.santa = { id: 'santa', name: '선물 꾸러미', kind: 'gun', dmg: 30, cd: 1.6, bulletSpeed: 620, life: 1.5, shape: 'sngift', desc: '선물 3개' };
-const SN = { gD: 45, gR: 70, fuse: .6, fuseAw: .3, uD: 40, uR: 90, uGap: .8, uGapAw: .45, uT: 8, candy: .3, candyH: 60, need: 20,
+const SN = { gD: 45, gR: 70, fuse: .6, fuseAw: .3, uD: 40, uR: 90, uGap: .8, uGapAw: .45, uT: 8, candy: .15, candyH: 60, need: 20,
   dashD: 20, chimR: 7, jingle: 4, coal: 36, coalT: 4, wrapT: 1, wrapD: 30, pops: [] };
 const SN_GC = [['#e8343a', '#ffd24a'], ['#2fae5a', '#ffffff'], ['#4dd2ff', '#ff7bd9'], ['#ffc21a', '#e8343a'], ['#9a85ff', '#ffffff']];
 const snMates = f => fighters.filter(e => !e.dead && !e.minion && teamOf(e) === teamOf(f));
 const snDuel = () => typeof isDuelMode === 'function' && isDuelMode(curMode) ? SN.need * AW_DUEL_K / 15 : 1;      // duel: 15 hits
 function snPop(f, x, y, dmg, r, big) {      // a gift bursts: random toy + confetti
-  trSelfJump(f, x, y, r); const hh = circ(f, x, y, r, dmg, { kb: 90, col: '#ffd24a' }) || [];      // damage only: the big gold ring boom() draws covered walls and players, the gift's own confetti is the picture
+  const hh = boom(f, x, y, r, dmg, { col: '#ffd24a', kb: 90 }) || [];
   if (hh.length) awGain(f, 'sngift', hh.length * snDuel());
-  zone({ by: f, x, y, r, t: .55, t0: .55, kind: 'snpop', fn: () => {} });      // the burst picture: a zone is sent to guests too (its radius = the blast radius)
-  if (fxInView(x, y)) for (const c of ['#ff4d4d', '#ffc21a', '#4dd2ff', '#9dff6a', '#ff7bd9']) burst(x, y, c, big ? 3 : 1, 260);
+  zone({ by: f, x, y, r, t: .7, t0: .7, kind: 'snpop', fn: () => {} });      // the burst picture: a zone is sent to guests too (its radius = the blast radius)
+  if (fxInView(x, y)) for (const c of ['#ff4d4d', '#ffc21a', '#4dd2ff', '#9dff6a', '#ff7bd9']) burst(x, y, c, big ? 7 : 4, 320);
   if (Math.random() < SN.candy) zone({ by: f, x: x + rnd(-14, 14), y: y + rnd(-10, 10), r: 16, t: 8, kind: 'sncandy', fn: z => { for (const a of snMates(f)) if (inZone(z, a) && a.hp < a.mhp) { heal(a, SN.candyH); z.dead = true; break; } } });
   return hh;
 }
@@ -66,15 +66,12 @@ function snGiftArt(c, x, y, s, k, rot) { c.save(); c.translate(x, y); c.rotate(r
   c.fillStyle = a; c.fillRect(-8, -8, 16, 16); c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(-8, 2, 16, 6);
   c.fillStyle = b; c.fillRect(-1.8, -8, 3.6, 16); c.fillRect(-8, -1.8, 16, 3.6);
   c.beginPath(); c.ellipse(-3.5, -10, 3.5, 2.2, -.5, 0, 6.3); c.ellipse(3.5, -10, 3.5, 2.2, .5, 0, 6.3); c.fill(); c.restore(); }
-function snPopArt(c, z) {      // a gift bursts: one thin shock ring that shows the blast size, a little confetti and a toy. Light, so walls and players stay readable
-  const k = clamp(1 - z.t / z.t0, 0, 1), e = 1 - (1 - k) * (1 - k), R = z.r * (.2 + .8 * e), h = Math.abs(Math.round(z.x * 13 + z.y * 7));
-  c.save(); c.globalAlpha = (1 - k) * .85; c.lineWidth = 2 + 5 * (1 - k); c.strokeStyle = '#ffd24a'; c.beginPath(); c.arc(z.x, z.y, R, 0, 6.3); c.stroke();
-  c.globalAlpha = (1 - k) * .9; c.lineWidth = 1.5; c.strokeStyle = '#fff'; c.beginPath(); c.arc(z.x, z.y, R * .94, 0, 6.3); c.stroke();
-  c.globalAlpha = (1 - k) * (1 - k) * .16; c.fillStyle = '#fff0b4'; c.beginPath(); c.arc(z.x, z.y, R, 0, 6.3); c.fill();
+function snPopArt(c, z) {      // a gift bursts: glow, confetti and a toy (original look; a zone, so guests see it too)
+  const k = clamp(1 - z.t / z.t0, 0, 1), h = Math.abs(Math.round(z.x * 13 + z.y * 7));
+  c.save(); c.globalAlpha = (1 - k) * .55; snC(c, '#fff0b4', z.x, z.y, z.r * (.4 + k * .8)); c.globalAlpha = 1 - k;
   const cols = ['#ff4d4d', '#ffc21a', '#4dd2ff', '#9dff6a', '#ff7bd9', '#fff'];
-  c.globalAlpha = 1 - k;
-  for (let j = 0; j < 12; j++) { const a = j * 2.399 + h, d = z.r * (.2 + .6 * e) * (.6 + (j % 4) * .13); c.save(); c.translate(z.x + Math.cos(a) * d, z.y + Math.sin(a) * d * .8 - k * 8); c.rotate(a * 3 + k * 6); c.fillStyle = cols[j % 6]; c.fillRect(-3, -1.4, 6, 2.8); c.restore(); }
-  c.translate(z.x, z.y - 8 - k * 30); c.scale(.85, .85); const toy = h % 3;
+  for (let j = 0; j < 18; j++) { const a = j * 2.399, d = z.r * (.3 + k) * Math.sqrt((j + .5) / 18); c.save(); c.translate(z.x + Math.cos(a) * d, z.y + Math.sin(a) * d * .8 - k * 10); c.rotate(a * 3 + k * 6); c.fillStyle = cols[j % 6]; c.fillRect(-4, -1.8, 8, 3.6); c.restore(); }
+  c.translate(z.x, z.y - 10 - k * 34); c.scale(1.4, 1.4); const toy = h % 3;
   if (toy === 0) { c.fillStyle = '#e8343a'; c.beginPath(); c.roundRect(-14, -8, 28, 10, 4); c.fill(); c.fillStyle = '#ff8a8a'; c.beginPath(); c.roundRect(-7, -14, 14, 7, 3); c.fill(); snC(c, '#2b2b33', -8, 3, 4); snC(c, '#2b2b33', 8, 3, 4); }
   else if (toy === 1) { const b = '#b07a45'; snC(c, b, 0, 0, 9); snC(c, b, 0, -13, 7); snC(c, b, -6, -19, 3); snC(c, b, 6, -19, 3); snC(c, '#e9c79a', 0, -11, 3); snC(c, '#2b2b33', -2.5, -15, 1.2); snC(c, '#2b2b33', 2.5, -15, 1.2); }
   else { c.rotate(-.4); c.fillStyle = '#4dd2ff'; c.beginPath(); c.moveTo(0, -14); c.lineTo(6, 0); c.lineTo(6, 8); c.lineTo(-6, 8); c.lineTo(-6, 0); c.closePath(); c.fill(); c.fillStyle = '#ffc21a'; c.beginPath(); c.moveTo(-4, 8); c.lineTo(0, 16); c.lineTo(4, 8); c.fill(); }

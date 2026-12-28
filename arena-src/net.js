@@ -390,6 +390,7 @@ function snapFighter(f) {
   if (s0.fsh) st.fsh = 1;
   if (s0.neck) st.nk = r2(time - s0.neck);
   for (const k of ['g', 'chip', 'stack', 'pz', 'over', 'heat', 'pn']) if (s0[k]) st[k] = r2(s0[k]);
+  for (const k of ['snU', 'snSk', 'snHide', 'snJ', 'snCoal', 'snWrap']) if (s0[k] > time) st[k] = r2(s0[k] - time);      // 산타: sleigh, chimney, bell, coal, wrap are drawn by guests too (time left)
   if (s0.morph) st.morph = 1;
   if (s0.bgSl && s0.bgSl.by && !s0.bgSl.by.dead) st.bs = [ix(s0.bgSl.by), r2(s0.bgSl.t - time)];      // 블롭 점액 (2026-12-26: guests never saw the slime chain)
   if (s0.hand != null) st.hd = s0.hand;      // 사무라이: which hand swings (guests draw it too)
@@ -530,6 +531,7 @@ function applySnap(s) {
     f.b = {}; NET_BUFFS.forEach((k, j) => { if (d.bb & (1 << j)) f.b[k] = { t: 1, v: k === 'charm' ? { team: 1 - d.tm } : 1 }; });
     const st = d.st; f.st = { hat: st.hat ? { x: st.hat[0], y: st.hat[1] } : null, orb: st.orb ? { n: st.orb, t: 1, m: st.om || 5 } : null, dr: st.dr, fsh: st.fsh ? { hp: 1 } : null, neck: st.nk != null ? time - st.nk : 0, morph: st.morph ? 1 : null, th: st.th, mk: st.mk, hand: st.hd };
     for (const k of ['g', 'chip', 'stack', 'pz', 'over', 'heat', 'pn']) f.st[k] = st[k] || 0;
+    for (const k of ['snU', 'snSk', 'snHide', 'snJ', 'snCoal', 'snWrap']) f.st[k] = st[k] ? time + st[k] : 0;
     f.bsI = st.bs ? st.bs : null;
     f.net = d.cd || null;
     if (me) NET.ps = d.cd && d.cd.pm && !d.d ? { x: d.x, y: d.y, ak: d.cd.ak | 0, ao: d.cd.ao || 0, sp: d.cd.pm } : null;
