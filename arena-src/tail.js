@@ -1809,11 +1809,11 @@ function wpWeapon(c, wid, lose, t, poseId, cp) {      // 현상금 사냥꾼 and
     else if (poseId === 'pose_cheer' || !WIN_POSES[poseId]) drawHeldWeapon(c, wid, .3, -.95, 16, -58 + Math.sin(t * 5) * 5, 0, cp);
   } catch (e) { quietErr(e); } c.restore();
 }
-function brutePose(c, t, cos, win) {
+function brutePose(c, t, cos, win, id) {
   const col = c.fillStyle; c.save();
   if (win) { const bob = Math.abs(Math.sin(t * 5)) * 8; c.translate(0, -bob); c.scale(1 + Math.sin(t * 10) * .03, 1 - Math.sin(t * 10) * .03); }
   else { c.translate(3, 3); c.rotate(.18 + Math.sin(t * 1.6) * .03); }
-  c.shadowBlur = 0; drawStick(c, 'brute', col, 0, 0, 0, t, cos); c.restore();
+  c.shadowBlur = 0; drawStick(c, id || 'brute', col, 0, 0, 0, t, cos); c.restore();
   if (!win) { const dr = (t * 1.2) % 1; c.save(); c.globalAlpha = .7 * (1 - dr); c.fillStyle = '#8fd3ff'; c.beginPath(); c.arc(14, -40 + dr * 16, 2.2, 0, 7); c.fill(); c.restore(); }
 }
 function wpRun(c, wid, cos, lose, t, draw, poseId, cp) {
@@ -1826,12 +1826,13 @@ function wpRun(c, wid, cos, lose, t, draw, poseId, cp) {
     c.save(); c.setTransform(m); c.shadowBlur = 0; wpWeapon(c, wid, lose, t, poseId, cp); c.restore();
   });
 }
+const OWN_BODY = new Set(['brute', 'blob', 'icy']);      // no stick body: the win / lose pose is the character's own art (2026-12-28: 블롭 and 아이시 showed a plain stick figure)
 { const dw = drawWinPose; drawWinPose = function (c, poseId, t, wid, tint, cp) {
-    const cos = wpCos(wid); if (wid === 'brute') return brutePose(c, t, cos, true);
+    const cos = wpCos(wid); if (OWN_BODY.has(wid)) return brutePose(c, t, cos, true, wid);
     const a = arguments; wpRun(c, wid, cos, false, t, () => dw.apply(this, a), poseId, cp);
   }; }
 { const dl = drawLosePose; drawLosePose = function (c, t, wid, tint, cp) {
-    const cos = wpCos(wid); if (wid === 'brute') return brutePose(c, t, cos, false);
+    const cos = wpCos(wid); if (OWN_BODY.has(wid)) return brutePose(c, t, cos, false, wid);
     const a = arguments; wpRun(c, wid, cos, true, t, () => dl.apply(this, a), null, cp);
   }; }
 /* the head pieces of 현상금 사냥꾼 and 흑기사 were drawn where a standing head is, so on a leaning pose the hat floated: move them to the real head */

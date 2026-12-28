@@ -53,14 +53,15 @@ function init(){
   const o=$(id);if(o)o.click();});
  p.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')p.hidden=true;},true);
  setInterval(tick,500);return true;}
+const shown=id=>{if(id[0]!=='@'&&!$(id))return false;if(id==='@pv'&&typeof window.pvOpenMenu!=='function')return false;if(id==='@a14'&&typeof window.a14Open!=='function')return false;if(id==='@vl'&&typeof window.vlOpen!=='function')return false;if(id==='@xr'&&typeof window.xrOpen!=='function')return false;if((id==='ptBtn'||id==='seasonBtn')&&$(id).hidden)return false;return true;};      // 2026-12-28: the tab's number counts only rows that are on the panel (an ended season kept its dot and showed 1 forever)
 function draw(){const box=p().querySelector('.p');box.querySelectorAll('.stR').forEach(x=>x.remove());
- for(const [id,lab,c,dot] of R){if(id[0]!=='@'&&!$(id))continue;if(id==='@pv'&&typeof window.pvOpenMenu!=='function')continue;if(id==='@a14'&&typeof window.a14Open!=='function')continue;if(id==='@vl'&&typeof window.vlOpen!=='function')continue;if(id==='@xr'&&typeof window.xrOpen!=='function')continue;if((id==='ptBtn'||id==='seasonBtn')&&$(id).hidden)continue;
+ for(const [id,lab,c,dot] of R){if(!shown(id))continue;
   const b=document.createElement('button');b.type='button';b.className='stR';b.dataset.id=id;b.style.setProperty('--c',c);
-  b.innerHTML='<span class="ic">'+icon(id)+'</span><span></span>'+(id==='@map'?'<span class="nw">NEW</span>':on(dot)?'<span class="d"></span>':'');b.children[1].textContent=lab;box.append(b);}}
+  b.innerHTML='<span class="ic">'+icon(id)+'</span><span></span>'+(on(dot)?'<span class="d"></span>':'');b.children[1].textContent=lab;box.append(b);}}
 const p=()=>$('stPan');
 function tick(){const tr=$('topRight'),t=$('stTab');if(!tr||!t)return;
  const lobby=!tr.hidden&&$('menuScreen')&&$('menuScreen').classList.contains('active')&&!(window.__arena&&window.__arena.state!=='menu');t.hidden=!lobby;if(!lobby)p().hidden=true;
- const n=R.filter(r=>r[3]&&on(r[3])).length,c=t.querySelector('.n');c.hidden=!n;c.textContent=n;}
+ const n=R.filter(r=>r[3]&&shown(r[0])&&on(r[3])).length,c=t.querySelector('.n');c.hidden=!n;c.textContent=n;}
 const go=()=>{if(!init())setTimeout(go,300);};
 if(document.readyState==='loading')addEventListener('DOMContentLoaded',go);else go();
 })();</script>
@@ -20342,11 +20343,11 @@ function wpWeapon(c, wid, lose, t, poseId, cp) {      // 현상금 사냥꾼 and
     else if (poseId === 'pose_cheer' || !WIN_POSES[poseId]) drawHeldWeapon(c, wid, .3, -.95, 16, -58 + Math.sin(t * 5) * 5, 0, cp);
   } catch (e) { quietErr(e); } c.restore();
 }
-function brutePose(c, t, cos, win) {
+function brutePose(c, t, cos, win, id) {
   const col = c.fillStyle; c.save();
   if (win) { const bob = Math.abs(Math.sin(t * 5)) * 8; c.translate(0, -bob); c.scale(1 + Math.sin(t * 10) * .03, 1 - Math.sin(t * 10) * .03); }
   else { c.translate(3, 3); c.rotate(.18 + Math.sin(t * 1.6) * .03); }
-  c.shadowBlur = 0; drawStick(c, 'brute', col, 0, 0, 0, t, cos); c.restore();
+  c.shadowBlur = 0; drawStick(c, id || 'brute', col, 0, 0, 0, t, cos); c.restore();
   if (!win) { const dr = (t * 1.2) % 1; c.save(); c.globalAlpha = .7 * (1 - dr); c.fillStyle = '#8fd3ff'; c.beginPath(); c.arc(14, -40 + dr * 16, 2.2, 0, 7); c.fill(); c.restore(); }
 }
 function wpRun(c, wid, cos, lose, t, draw, poseId, cp) {
@@ -20359,12 +20360,13 @@ function wpRun(c, wid, cos, lose, t, draw, poseId, cp) {
     c.save(); c.setTransform(m); c.shadowBlur = 0; wpWeapon(c, wid, lose, t, poseId, cp); c.restore();
   });
 }
+const OWN_BODY = new Set(['brute', 'blob', 'icy']);      // no stick body: the win / lose pose is the character's own art (2026-12-28: 블롭 and 아이시 showed a plain stick figure)
 { const dw = drawWinPose; drawWinPose = function (c, poseId, t, wid, tint, cp) {
-    const cos = wpCos(wid); if (wid === 'brute') return brutePose(c, t, cos, true);
+    const cos = wpCos(wid); if (OWN_BODY.has(wid)) return brutePose(c, t, cos, true, wid);
     const a = arguments; wpRun(c, wid, cos, false, t, () => dw.apply(this, a), poseId, cp);
   }; }
 { const dl = drawLosePose; drawLosePose = function (c, t, wid, tint, cp) {
-    const cos = wpCos(wid); if (wid === 'brute') return brutePose(c, t, cos, false);
+    const cos = wpCos(wid); if (OWN_BODY.has(wid)) return brutePose(c, t, cos, false, wid);
     const a = arguments; wpRun(c, wid, cos, true, t, () => dl.apply(this, a), null, cp);
   }; }
 /* the head pieces of 현상금 사냥꾼 and 흑기사 were drawn where a standing head is, so on a leaning pose the hat floated: move them to the real head */
