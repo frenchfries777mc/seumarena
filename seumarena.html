@@ -15756,7 +15756,7 @@ const snDuel = () => typeof isDuelMode === 'function' && isDuelMode(curMode) ? S
 function snPop(f, x, y, dmg, r, big) {      // a gift bursts: random toy + confetti
   trSelfJump(f, x, y, r); const hh = circ(f, x, y, r, dmg, { kb: 90, col: '#ffd24a' }) || [];      // damage only: the big gold ring boom() draws covered walls and players, the gift's own confetti is the picture
   if (hh.length) awGain(f, 'sngift', hh.length * snDuel());
-  SN.pops.push({ x, y, t0: time, toy: Math.floor(Math.random() * 3), r });
+  zone({ by: f, x, y, r, t: .55, t0: .55, kind: 'snpop', fn: () => {} });      // the burst picture: a zone is sent to guests too (its radius = the blast radius)
   if (fxInView(x, y)) for (const c of ['#ff4d4d', '#ffc21a', '#4dd2ff', '#9dff6a', '#ff7bd9']) burst(x, y, c, big ? 3 : 1, 260);
   if (Math.random() < SN.candy) zone({ by: f, x: x + rnd(-14, 14), y: y + rnd(-10, 10), r: 16, t: 8, kind: 'sncandy', fn: z => { for (const a of snMates(f)) if (inZone(z, a) && a.hp < a.mhp) { heal(a, SN.candyH); z.dead = true; break; } } });
   return hh;
@@ -15813,6 +15813,19 @@ function snGiftArt(c, x, y, s, k, rot) { c.save(); c.translate(x, y); c.rotate(r
   c.fillStyle = a; c.fillRect(-8, -8, 16, 16); c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(-8, 2, 16, 6);
   c.fillStyle = b; c.fillRect(-1.8, -8, 3.6, 16); c.fillRect(-8, -1.8, 16, 3.6);
   c.beginPath(); c.ellipse(-3.5, -10, 3.5, 2.2, -.5, 0, 6.3); c.ellipse(3.5, -10, 3.5, 2.2, .5, 0, 6.3); c.fill(); c.restore(); }
+function snPopArt(c, z) {      // a gift bursts: one thin shock ring that shows the blast size, a little confetti and a toy. Light, so walls and players stay readable
+  const k = clamp(1 - z.t / z.t0, 0, 1), e = 1 - (1 - k) * (1 - k), R = z.r * (.2 + .8 * e), h = Math.abs(Math.round(z.x * 13 + z.y * 7));
+  c.save(); c.globalAlpha = (1 - k) * .85; c.lineWidth = 2 + 5 * (1 - k); c.strokeStyle = '#ffd24a'; c.beginPath(); c.arc(z.x, z.y, R, 0, 6.3); c.stroke();
+  c.globalAlpha = (1 - k) * .9; c.lineWidth = 1.5; c.strokeStyle = '#fff'; c.beginPath(); c.arc(z.x, z.y, R * .94, 0, 6.3); c.stroke();
+  c.globalAlpha = (1 - k) * (1 - k) * .16; c.fillStyle = '#fff0b4'; c.beginPath(); c.arc(z.x, z.y, R, 0, 6.3); c.fill();
+  const cols = ['#ff4d4d', '#ffc21a', '#4dd2ff', '#9dff6a', '#ff7bd9', '#fff'];
+  c.globalAlpha = 1 - k;
+  for (let j = 0; j < 12; j++) { const a = j * 2.399 + h, d = z.r * (.2 + .6 * e) * (.6 + (j % 4) * .13); c.save(); c.translate(z.x + Math.cos(a) * d, z.y + Math.sin(a) * d * .8 - k * 8); c.rotate(a * 3 + k * 6); c.fillStyle = cols[j % 6]; c.fillRect(-3, -1.4, 6, 2.8); c.restore(); }
+  c.translate(z.x, z.y - 8 - k * 30); c.scale(.85, .85); const toy = h % 3;
+  if (toy === 0) { c.fillStyle = '#e8343a'; c.beginPath(); c.roundRect(-14, -8, 28, 10, 4); c.fill(); c.fillStyle = '#ff8a8a'; c.beginPath(); c.roundRect(-7, -14, 14, 7, 3); c.fill(); snC(c, '#2b2b33', -8, 3, 4); snC(c, '#2b2b33', 8, 3, 4); }
+  else if (toy === 1) { const b = '#b07a45'; snC(c, b, 0, 0, 9); snC(c, b, 0, -13, 7); snC(c, b, -6, -19, 3); snC(c, b, 6, -19, 3); snC(c, '#e9c79a', 0, -11, 3); snC(c, '#2b2b33', -2.5, -15, 1.2); snC(c, '#2b2b33', 2.5, -15, 1.2); }
+  else { c.rotate(-.4); c.fillStyle = '#4dd2ff'; c.beginPath(); c.moveTo(0, -14); c.lineTo(6, 0); c.lineTo(6, 8); c.lineTo(-6, 8); c.lineTo(-6, 0); c.closePath(); c.fill(); c.fillStyle = '#ffc21a'; c.beginPath(); c.moveTo(-4, 8); c.lineTo(0, 16); c.lineTo(4, 8); c.fill(); }
+  c.restore(); }
 function snSleigh(c, x, y, s, dir) { c.save(); c.translate(x, y); c.scale(s * dir, s);
   snDeer(c, 74, -8, 1, 0); snDeer(c, 46, 0, 0, 1.6);
   c.strokeStyle = '#ffd24a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(20, -6); c.lineTo(42, 0); c.moveTo(20, -6); c.lineTo(62, -8); c.stroke();
@@ -15884,6 +15897,7 @@ SHAPE_WID.sngift = 'pistol'; SHAPE_WID.sncoal = 'pistol'; SHAPE_WID.snribbon = '
   }; }
 { const dz = drawZoneArt; drawZoneArt = function (z) {
     if (z && z.kind === 'sngift') { const k = 1 - z.t / z.t0, sh = k > .6 ? Math.sin(time * 50) * 3 * k : 0; snGiftArt(ctx, z.x + sh, z.y, 1.3 + (k > .8 ? (k - .8) * 2 : 0), z.k != null ? z.k : z.x * 7 + z.y, 0); return true; }
+    if (z && z.kind === 'snpop') { snPopArt(ctx, z); return true; }
     if (z && z.kind === 'sndrop') { const k = z.t / z.t0; snGiftArt(ctx, z.x, z.y - k * 76, 1.4, z.k != null ? z.k : z.x * 7 + z.y, k * 3); return true; }
     if (z && z.kind === 'sncandy') { ctx.save(); ctx.translate(z.x, z.y); ctx.rotate(time * 2); snC(ctx, '#fff', 0, 0, 9); ctx.strokeStyle = '#e8343a'; ctx.lineWidth = 3; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, 0, 6, i * 2.1, i * 2.1 + 1); ctx.stroke(); }
       ctx.fillStyle = '#e8343a'; ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-16, -5); ctx.lineTo(-16, 5); ctx.fill(); ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(16, -5); ctx.lineTo(16, 5); ctx.fill(); ctx.restore(); return true; }
@@ -15891,18 +15905,6 @@ SHAPE_WID.sngift = 'pistol'; SHAPE_WID.sncoal = 'pistol'; SHAPE_WID.snribbon = '
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(z.x - 19, z.y - 31, 38, 7, 3); ctx.fill(); ctx.fillStyle = '#1d1d22'; ctx.fillRect(z.x - 12, z.y - 29, 24, 3); return true; }
     return dz.apply(this, arguments);
   }; }
-{ const db = drawBall; drawBall = function (c) { db.apply(this, arguments);
-    for (let i = SN.pops.length - 1; i >= 0; i--) { const p = SN.pops[i], k = (time - p.t0) / .5; if (k > 1 || k < 0) { SN.pops.splice(i, 1); continue; }
-      c.save(); c.globalAlpha = (1 - k) * .7;
-      const cols = ['#ff4d4d', '#ffc21a', '#4dd2ff', '#9dff6a', '#ff7bd9', '#fff'];
-      for (let j = 0; j < 10; j++) { const a = j * 2.399, d = p.r * (.15 + k * .5) * Math.sqrt((j + .5) / 10); c.save(); c.translate(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * .8 - k * 10); c.rotate(a * 3 + k * 6); c.fillStyle = cols[j % 6]; c.fillRect(-3, -1.4, 6, 2.8); c.restore(); }
-      const ty = p.y - 10 - k * 34; c.translate(p.x, ty); c.scale(.8, .8);
-      if (p.toy === 0) { c.fillStyle = '#e8343a'; c.beginPath(); c.roundRect(-14, -8, 28, 10, 4); c.fill(); c.fillStyle = '#ff8a8a'; c.beginPath(); c.roundRect(-7, -14, 14, 7, 3); c.fill(); snC(c, '#2b2b33', -8, 3, 4); snC(c, '#2b2b33', 8, 3, 4); }
-      else if (p.toy === 1) { const b = '#b07a45'; snC(c, b, 0, 0, 9); snC(c, b, 0, -13, 7); snC(c, b, -6, -19, 3); snC(c, b, 6, -19, 3); snC(c, '#e9c79a', 0, -11, 3); snC(c, '#2b2b33', -2.5, -15, 1.2); snC(c, '#2b2b33', 2.5, -15, 1.2); }
-      else { c.rotate(-.4); c.fillStyle = '#4dd2ff'; c.beginPath(); c.moveTo(0, -14); c.lineTo(6, 0); c.lineTo(6, 8); c.lineTo(-6, 8); c.lineTo(-6, 0); c.closePath(); c.fill(); c.fillStyle = '#ffc21a'; c.beginPath(); c.moveTo(-4, 8); c.lineTo(0, 16); c.lineTo(4, 8); c.fill(); }
-      c.restore(); }
-  }; }
-
 { const bs = basicSpec; basicSpec = function (f) { if (f && f.h && f.h.id === 'santa') return R('lobfan', { len: f.h.range * bombFrac(f), r: SN.gR, n: f.awT > 0 ? 5 : 3, fan: f.awT > 0 ? Math.PI * 2 / 3 : Math.PI / 3 }); return bs.apply(this, arguments); }; }
 /* result screen (win / lose pose): hat + beard on the head, coat in front, sack behind */
 function snHead(c) {      // head centre (0,-52)
