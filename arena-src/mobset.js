@@ -1,10 +1,11 @@
 /* ---------- settings: 배터리 절약, touch button size and place (kept in seumArenaSet: bat, bsz, bpos) ---------- */
 const BPOS_IDS = ['dashBtn', 'sk1Btn', 'sk2Btn', 'ultBtn'];
+const MOB_BTN_K = .8;
 function mobSetApply() {
   const on = document.body.classList.contains('touchUi');
   for (const id of BPOS_IDS) {
     const b = $(id), p = (SET.bpos || {})[id];
-    b.style.scale = on && SET.bsz !== 100 ? String(SET.bsz / 100) : '';
+    b.style.scale = on ? String(SET.bsz / 100 * MOB_BTN_K) : '';      // MOB_BTN_K: phone buttons were too big (user 2026-12-29), smaller at 100 %
     b.style.translate = on && p ? Math.round(p[0]) + 'px ' + Math.round(p[1]) + 'px' : '';
   }
 }

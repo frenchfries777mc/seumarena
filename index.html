@@ -463,11 +463,11 @@ body.touchUi #sk2Btn{right:calc(var(--sr) + 118px);bottom:calc(var(--sb) + 185px
 body.touchUi #dashBtn{width:62px;height:62px;right:calc(var(--sr) + 42px);bottom:calc(var(--sb) + 197px)}
 .skillBtn.cancel span,#ultBtn.cancel span{background:#ff5d5d!important;color:#fff!important}.skillBtn.cancel small{color:#fff!important}
 @media (max-height:440px){      /* phones held sideways: emote/chat/settings sit in a row beside 소리 켬 instead of a column that ran into the attack stick and skill 2 */
-  body.touchUi .miniBtn{width:36px;height:36px;font-size:17px}
+  body.touchUi .miniBtn{width:30px;height:30px;font-size:14px}
   body.touchUi #emoteBtn,body.touchUi #chatBtn,body.touchUi #setBtn{top:calc(env(safe-area-inset-top,0px) + 8px)}
   body.touchUi #setBtn{right:calc(max(16px, env(safe-area-inset-right, 0px)) + 66px)}
-  body.touchUi #chatBtn{right:calc(max(16px, env(safe-area-inset-right, 0px)) + 106px)}
-  body.touchUi #emoteBtn{right:calc(max(16px, env(safe-area-inset-right, 0px)) + 146px)}
+  body.touchUi #chatBtn{right:calc(max(16px, env(safe-area-inset-right, 0px)) + 100px)}
+  body.touchUi #emoteBtn{right:calc(max(16px, env(safe-area-inset-right, 0px)) + 134px)}
 }
 @media (max-height:340px){
   body.touchUi #sk2Btn{right:calc(var(--sr) + 105px);bottom:calc(var(--sb) + 178px)}
@@ -20501,11 +20501,12 @@ window.__arena = { get minions() { return minions; }, get RD() { return RD; }, g
   setChar(id) { chosen = id; }, setMode(m) { modeChoice = m; }, awStart() { awStart(player); }, awOf: () => player && ({ T: player.awT, G: player.awG }), setMap(i) { mapChoice = i; }, tileAt: (x, y) => tile(Math.floor(x / T), Math.floor(y / T)), auto(v) { AUTO = v; }, nearest, angTo, get NET() { return NET; }, get VIEW() { return VIEW; }, get PV() { return { sk: PV.sk, ult: PV.ult, dash: PV.dash }; }, get bullets() { return bullets; }, BALL, offline() { netReset(); startMatch(null); } };
 /* ---------- settings: 배터리 절약, touch button size and place (kept in seumArenaSet: bat, bsz, bpos) ---------- */
 const BPOS_IDS = ['dashBtn', 'sk1Btn', 'sk2Btn', 'ultBtn'];
+const MOB_BTN_K = .8;
 function mobSetApply() {
   const on = document.body.classList.contains('touchUi');
   for (const id of BPOS_IDS) {
     const b = $(id), p = (SET.bpos || {})[id];
-    b.style.scale = on && SET.bsz !== 100 ? String(SET.bsz / 100) : '';
+    b.style.scale = on ? String(SET.bsz / 100 * MOB_BTN_K) : '';      // MOB_BTN_K: phone buttons were too big (user 2026-12-29), smaller at 100 %
     b.style.translate = on && p ? Math.round(p[0]) + 'px ' + Math.round(p[1]) + 'px' : '';
   }
 }
