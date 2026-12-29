@@ -15771,7 +15771,7 @@ const SN_GC = [['#e8343a', '#ffd24a'], ['#2fae5a', '#ffffff'], ['#4dd2ff', '#ff7
 const snMates = f => fighters.filter(e => !e.dead && !e.minion && teamOf(e) === teamOf(f));
 const snDuel = () => typeof isDuelMode === 'function' && isDuelMode(curMode) ? SN.need * AW_DUEL_K / 15 : 1;      // duel: 15 hits
 function snPop(f, x, y, dmg, r, big) {      // a gift bursts: random toy + confetti
-  const hh = boom(f, x, y, r, dmg, { col: '#ffd24a', kb: 90 }) || [];
+  const hh = boom(f, x, y, r, dmg, { col: '#ffd34d', kb: 90 }) || [];
   if (hh.length) awGain(f, 'sngift', hh.length * snDuel());
   zone({ by: f, x, y, r, t: .7, t0: .7, kind: 'snpop', fn: () => {} });      // the burst picture: a zone is sent to guests too (its radius = the blast radius)
   if (fxInView(x, y)) for (const c of ['#ff4d4d', '#ffc21a', '#4dd2ff', '#9dff6a', '#ff7bd9']) burst(x, y, c, big ? 7 : 4, 320);
