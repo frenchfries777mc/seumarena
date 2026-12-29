@@ -7,7 +7,7 @@ KIND={'g':'골드','cr':'크리스탈','rx':'랜덤 캐릭터 숙련도','cx':'�
 CODEY=r'([A-Z][A-Z0-9]*_[A-Z0-9_]+|[\w.-]+\.(?:sql|js|json|css|html|py|sh)\b|supabase|Supabase|SQL|sa-host)'
 PLAIN=[(r'폰 보이는 범위 넓힘[^,\n]*','폰에서 화면이 더 넓게 보여요'),(r'최대 30명 오픈 월드[^)]*','최대 30명이 함께 돌아다니는 마을')]
 def plain_words(b):      # guide patch notes: no code names, file names or server words
-  b=b.replace('그림 색 번호(k)','그림 색 정보'); b=re.sub(r'"undefined\s+is\s+not\s+iterable"\s*','',b)
+  b=b.replace('그림 색 번호(k)','그림 색 정보'); b=re.sub(r'\s*\(#[0-9a-fA-F]{3,8}\)','',b); b=re.sub(r'"undefined\s+is\s+not\s+iterable"\s*','',b)
   for a,c in PLAIN: b=re.sub(a,c,b)
   b=re.sub(r'\s*\([^()\n]*'+CODEY+r'[^()\n]*\)','',b)
   out=[]
